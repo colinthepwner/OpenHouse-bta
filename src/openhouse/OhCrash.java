@@ -144,12 +144,14 @@ public final class OhCrash {
                 String t = l.trim();
                 if (t.startsWith("at ")) {
 
-                    if (frames++ < 6 && (t.startsWith("at openhouse.") || t.startsWith("at knot//openhouse.") || t.contains("/openhouse."))) return true;
+                    if (frames++ < 6 && (t.startsWith("at openhouse.") || t.startsWith("at knot//openhouse.") || t.contains("/openhouse.") || t.contains("rube7."))) return true;
                     continue;
                 }
                 frames = 0;
                 String low = t.toLowerCase(java.util.Locale.ROOT);
                 if (low.contains("[openhouse") || low.contains("openhouse.") || low.contains("openhouse/")) return true;
+
+                if (low.contains("rube7/") || low.contains("rube7.")) return true;
             }
             return false;
         }
@@ -562,7 +564,12 @@ public final class OhCrash {
 
             "does not have an assigned '#", "could not be found!", "Expand VBO Buffer",
 
+            "Could not locate block model data for id", "Could not find model for id", "does not have assigned texture data",
+
             "not on this BTA: ", "not on 7.3 (skipped): ", "failed on 7.3 (skipped from now on): " };
+
+    static final String[] OWN_QUIET = { "Windows Firewall blocks" };
+    static final String HEALED = "left out of the server's copy now, trying again";
 
     static final Map<String, int[]> soft = new LinkedHashMap<>();
     static final java.util.Set<String> softSent = new java.util.HashSet<>();
@@ -579,9 +586,12 @@ public final class OhCrash {
                 return;
             }
             lastTraceKey = null;
+
+            if (l.contains(HEALED)) for (Map.Entry<String, int[]> e : soft.entrySet()) if (e.getKey().contains("[world server] ")) e.getValue()[1] = 0;
             for (String n : NOISE) if (l.contains(n)) return;
             boolean trig = false, ctx = false;
             for (String t : TRIGGER) if (l.contains(t)) { trig = true; break; }
+            if (trig) for (String q : OWN_QUIET) if (l.contains(q)) { trig = false; break; }
             if (!trig) for (String c : CONTEXT) if (l.contains(c)) { ctx = true; break; }
 
             if (ctx && l.contains(" missing, ") && l.contains(" 0 missing, 0 missing classes")) ctx = false;

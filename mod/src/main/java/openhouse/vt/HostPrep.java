@@ -63,6 +63,17 @@ public final class HostPrep {
             System.out.println(m.getName() + " is an older BTA's mod (it uses " + why + ")");
             old.add(m);
         }
+
+        List<File> both = new ArrayList<>();
+        for (File m : mods) if (g.contains(m) || fits.contains(m) || old.contains(m)) both.add(m);
+        Set<File> was_old = new HashSet<>(old);
+        for (java.util.Map.Entry<File, File> e : Twice.losers(both, m -> !was_old.contains(m), m -> false).entrySet()) {
+            File m = e.getKey(), by = e.getValue();
+            fits.remove(m); old.remove(m);
+            said.add("@drop " + m.getAbsolutePath());
+            said.add("@bench " + m.getAbsolutePath());
+            said.add("@say mods/" + m.getName() + " and mods/" + by.getName() + " are the same mod. " + by.getName() + " is the " + (was_old.contains(m) && !was_old.contains(by) ? "one made for this BTA" : "newer one") + ", so the other is left out of this run.");
+        }
         built_on(fits, old);
         File[] stale = out.listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part"));
         if (stale != null) for (File f : stale) f.delete();

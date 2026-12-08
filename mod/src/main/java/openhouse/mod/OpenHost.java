@@ -691,9 +691,10 @@ public final class OpenHost {
 
     static final Map<File, File> SWAP = new java.util.LinkedHashMap<>();
     static final Set<File> DROP = new java.util.LinkedHashSet<>();
+    static final Set<String> BENCH = new java.util.LinkedHashSet<>();
     static final List<File> ALSO = new ArrayList<>();
     static void sort_mods(File self, File mods, File data, List<File> loader, File serverJar) {
-        SWAP.clear(); DROP.clear(); ALSO.clear();
+        SWAP.clear(); DROP.clear(); ALSO.clear(); BENCH.clear();
         if (ver == null || !ver.name.startsWith("8") || "false".equals(System.getProperty("openhouse.sortMods"))) return;
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null || jars.length == 0) return;
@@ -729,14 +730,15 @@ public final class OpenHost {
                         if (from != null) { SWAP.put(from.getAbsoluteFile(), u); from = null; } else ALSO.add(u);
                     }
                     else if (l.startsWith("@drop ")) DROP.add(new File(l.substring(6)).getAbsoluteFile());
+                    else if (l.startsWith("@bench ")) BENCH.add(new File(l.substring(7)).getName());
                     else if (l.startsWith("@say ")) say(l.substring(5));
                     else if (l.startsWith("@fail ")) { say("(couldn't sort the mods by BTA version: " + l.substring(6) + ". They're loaded as they are.)"); w.println(l); }
                     else w.println(l);
                 }
             }
-            if (p.waitFor() != 0) { SWAP.clear(); DROP.clear(); ALSO.clear(); }
+            if (p.waitFor() != 0) { SWAP.clear(); DROP.clear(); ALSO.clear(); BENCH.clear(); }
         } catch (IOException e) {
-            SWAP.clear(); DROP.clear(); ALSO.clear();
+            SWAP.clear(); DROP.clear(); ALSO.clear(); BENCH.clear();
             say("(couldn't sort the mods by BTA version: " + e.getMessage() + ". They're loaded as they are.)");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -798,6 +800,8 @@ public final class OpenHost {
         out.add("-Dfabric.modsFolder=" + empty.getAbsolutePath());
         out.add("-Dfabric.addMods=" + add);
         out.add("-Dopenhouse.openhost.mods=" + mods.getAbsolutePath());
+
+        if (!BENCH.isEmpty()) out.add("-Dopenhouse.openhost.benched=" + String.join("/", BENCH));
         return out;
     }
 

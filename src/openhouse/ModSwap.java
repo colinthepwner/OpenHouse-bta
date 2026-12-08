@@ -27,7 +27,10 @@ public final class ModSwap {
         try { while (in.read() >= 0) { } } catch (Exception ignored) { }
         Thread.sleep(500);
         until = System.currentTimeMillis() + 60000;
-        for (int i = 4; i < sep; i += 2) swap(new File(args[i]), new File(args[i + 1]), backups);
+        for (int i = 4; i < sep; i += 2) {
+            if (args[i + 1].equals("-")) aside(new File(args[i]));
+            else swap(new File(args[i]), new File(args[i + 1]), backups);
+        }
         if (!cmd.isEmpty()) {
             cmd_log.getParentFile().mkdirs();
             new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true).redirectOutput(cmd_log).start();
@@ -56,6 +59,12 @@ public final class ModSwap {
             return;
         }
         log("updated " + old.getName() + " -> " + dest.getName() + " (old one in " + backups + ")");
+    }
+
+    static void aside(File old) throws InterruptedException {
+        File off = new File(old.getPath() + ".disabled");
+        if (moveSoon(old, off)) log("set " + old.getName() + " aside as " + off.getName());
+        else log("couldn't set " + old.getName() + " aside, it stays");
     }
 
     static long until;

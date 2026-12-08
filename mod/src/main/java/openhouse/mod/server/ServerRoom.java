@@ -650,6 +650,9 @@ public final class ServerRoom {
 
             mods.removeIf(m -> openhouse.mod.OpenHouseMod.MOD_ID.equals(m.id));
 
+            java.util.Set<String> benched = new java.util.HashSet<>(java.util.Arrays.asList(System.getProperty("openhouse.openhost.benched", "").split("/")));
+            mods.removeIf(m -> benched.contains(m.file));
+
             java.io.File tp = new java.io.File(FabricLoader.getInstance().getGameDir().toFile(), "texturepacks");
             java.util.List<openhouse.ModShare.Mod> packs = openhouse.ModShare.texturePacks(tp);
 

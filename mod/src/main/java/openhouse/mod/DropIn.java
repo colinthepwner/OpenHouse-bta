@@ -35,15 +35,81 @@ final class DropIn {
         String c = openhouse.gate.Gate.copy();
 
         if (!(c.isEmpty() || c.equals("7") || c.equals("731") || c.equals("730") || c.equals("72") || c.equals("71"))) return false;
-        return !jars().isEmpty() || !strays().isEmpty();
+        java.util.Map<File, File> out = twice();
+        List<File> j = jars();
+        j.removeAll(out.keySet());
+        if (!j.isEmpty() || !strays().isEmpty()) return true;
+
+        return out_running(out);
+    }
+
+    static java.util.Map<File, File> twice_was = new java.util.HashMap<>();
+    static String twice_key;
+    static synchronized java.util.Map<File, File> twice() {
+        File ov = folder();
+        List<File> all = jars();
+        java.util.Collections.sort(all);
+        File[] f = LocalServer.modsFolder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        if (f == null) return new java.util.HashMap<>();
+        java.util.Arrays.sort(f);
+        File self = null;
+        try { self = Rtc.self(); } catch (Exception ignored) { }
+        for (File x : f) if (x.isFile() && !x.equals(self)) all.add(x);
+        StringBuilder k = new StringBuilder();
+        for (File x : all) k.append(x.getPath()).append('|').append(x.length()).append('|').append(x.lastModified()).append(';');
+        if (k.toString().equals(twice_key)) return twice_was;
+        java.util.Map<File, File> out = new java.util.HashMap<>();
+        try {
+
+            all.removeIf(x -> { String[] m = openhouse.vt.Twice.meta(x); return m != null && OpenHouseMod.MOD_ID.equals(m[0]); });
+            boolean eight = openhouse.gate.Gate.copy().isEmpty();
+            Set<File> old = new HashSet<>(eight ? old_in_mods() : new ArrayList<File>());
+            out = openhouse.vt.Twice.losers(all, x -> ov.equals(x.getParentFile()) ? eight && fits_here(x) : !old.contains(x), x -> ov.equals(x.getParentFile()));
+            for (java.util.Map.Entry<File, File> e : out.entrySet())
+                OpenHouseMod.LOG.info("{} and {} are the same mod: {} runs, the other sits this one out", e.getKey().getName(), e.getValue().getName(), e.getValue().getName());
+        } catch (Throwable e) {
+            OpenHouseMod.LOG.info("couldn't look for mods that are there twice: {}", e.toString());
+        }
+        twice_key = k.toString();
+        twice_was = out;
+        return out;
+    }
+
+    static boolean fits_here(File x) {
+        try {
+            openhouse.vt.Live.copy("8");
+            List<File> game = new ArrayList<>();
+            game.add(new File(Class.forName("net.minecraft.client.Minecraft").getProtectionDomain().getCodeSource().getLocation().toURI()));
+            String gv = LocalServer.gameVersion();
+            File srv = Rtc.btaServerIfThere(new File(OpenHouseMod.dataDir(), "lib"), gv);
+            if (srv != null) game.add(srv);
+            openhouse.Bta.V v = openhouse.Bta.byName(gv);
+            return why_old(x, game, srv == null, v != null && v.is8() && v.server_sha == null) == null;
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
+    static boolean out_running(java.util.Map<File, File> out) {
+        if (out.isEmpty()) return false;
+        try {
+            for (ServerMods.Entry e : ServerMods.loaded()) for (File x : out.keySet()) if (x.getAbsoluteFile().equals(e.jar)) return true;
+        } catch (Throwable ignored) { }
+        return false;
     }
 
     static final java.util.Properties STRAY = new java.util.Properties();
     static boolean stray_read;
 
-    static File stray_notes() { return new File(OpenHouseMod.dataDir(), "strays2.properties"); }
+    static File stray_notes() { return new File(OpenHouseMod.dataDir(), "strays3.properties"); }
 
     static List<File> strays() {
+        List<File> l = old_in_mods();
+        if (!l.isEmpty()) l.removeAll(twice().keySet());
+        return l;
+    }
+
+    static List<File> old_in_mods() {
         List<File> l = new ArrayList<>();
         if (!openhouse.gate.Gate.copy().isEmpty()) return l;
         File[] f = LocalServer.modsFolder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
@@ -76,9 +142,7 @@ final class DropIn {
                             File srv = Rtc.btaServerIfThere(new File(OpenHouseMod.dataDir(), "lib"), gv);
                             if (srv != null) game.add(srv); else no_srv = true;
                         }
-                        String why = openhouse.vt.Live.is_lib(x) ? null : openhouse.vt.Live.why_foreign(x, game);
-                        if (why != null && no_srv && why.startsWith("net/minecraft/server/")) why = null;
-                        if (why != null && newer && says_8(x)) { OpenHouseMod.LOG.info("{} is an 8.0 mod using {}, which this newer BTA changed: left as it is", x.getName(), why); why = null; }
+                        String why = why_old(x, game, no_srv, newer);
                         if (why != null) OpenHouseMod.LOG.info("{} in the mods folder is an older BTA's mod (it uses {})", x.getName(), why);
                         was = why != null ? "y" : "n";
                     } catch (Throwable e) {
@@ -98,6 +162,13 @@ final class DropIn {
             if (fresh) try (java.io.OutputStream out = Files.newOutputStream(stray_notes().toPath())) { STRAY.store(out, null); } catch (Exception ignored) { }
         }
         return l;
+    }
+
+    static String why_old(File x, List<File> game, boolean no_srv, boolean newer) throws Exception {
+        String why = openhouse.vt.Live.is_lib(x) ? null : openhouse.vt.Live.why_foreign(x, game);
+        if (why != null && no_srv && why.startsWith("net/minecraft/server/")) why = null;
+        if (why != null && newer && says_8(x)) { OpenHouseMod.LOG.info("{} is an 8.0 mod using {}, which this newer BTA changed: left as it is", x.getName(), why); why = null; }
+        return why;
     }
 
     static boolean says_8(File jar) {
@@ -123,14 +194,15 @@ final class DropIn {
     }
 
     static boolean dropped(String name) {
-        if (new File(folder(), name).isFile()) return true;
+        File d = new File(folder(), name);
+        if (d.isFile() && !twice().containsKey(d)) return true;
         for (File x : strays()) if (x.getName().equals(name)) return true;
         return false;
     }
 
     static File at(String name) {
         File f = new File(folder(), name);
-        return f.isFile() ? f : new File(LocalServer.modsFolder(), name);
+        return f.isFile() && !twice().containsKey(f) ? f : new File(LocalServer.modsFolder(), name);
     }
 
     static File build() throws Exception {
@@ -142,6 +214,9 @@ final class DropIn {
             throw new java.io.IOException(h.file + " looks like malware (" + h.why + "). Nothing was started.");
         }
         List<ModShare.Mod> drop = ModShare.scan(folder());
+
+        java.util.Map<File, File> out = twice();
+        drop.removeIf(m -> out.containsKey(new File(folder(), m.file)));
         Set<String> ids = new HashSet<>(), keep = new HashSet<>();
 
         Set<String> stray = new HashSet<>();
@@ -156,7 +231,7 @@ final class DropIn {
         }
 
         for (ModShare.Mod m : ModShare.scan(LocalServer.modsFolder())) {
-            if (OpenHouseMod.MOD_ID.equals(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file)) continue;
+            if (OpenHouseMod.MOD_ID.equals(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file) || out.containsKey(new File(LocalServer.modsFolder(), m.file))) continue;
             File from = new File(LocalServer.modsFolder(), m.file), to = new File(pack, m.file);
             keep.add(m.file);
             if (!to.isFile() || to.length() != from.length() || to.lastModified() < from.lastModified()) Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);

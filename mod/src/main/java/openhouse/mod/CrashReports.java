@@ -95,8 +95,7 @@ public final class CrashReports {
             List<String> lines;
             try { lines = Files.readAllLines(log.toPath(), StandardCharsets.UTF_8); }
             catch (Exception e) { lines = java.util.Arrays.asList(new String(Files.readAllBytes(log.toPath()), StandardCharsets.ISO_8859_1).split("\r?\n")); }
-            int at = -1;
-            for (int i = 0; i < lines.size() && at < 0; i++) for (String d : DIED) if (lines.get(i).contains(d)) { at = i; break; }
+            int at = died_at(lines);
             if (at < 0) return;
             List<String> from = lines.subList(Math.max(0, at - 5), lines.size());
             String who = blame(lines);
@@ -107,6 +106,14 @@ public final class CrashReports {
             if (fix != null) r.fixed(fix);
             OhCrash.send(game(), r, true);
         } catch (Throwable ignored) { }
+    }
+
+    static int died_at(List<String> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).contains("[world server] ")) continue;
+            for (String d : DIED) if (lines.get(i).contains(d)) return i;
+        }
+        return -1;
     }
 
     static File mods() {

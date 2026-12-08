@@ -104,6 +104,7 @@ RUBE is OpenHouse's mod translator. It makes a mod written for one BTA! run on a
 - Join a room on another version and RUBE gets the host's mods ready for the BTA! you play.
 - Have mods made for another BTA!? Put them in `mods/other-versions` and RUBE gets them ready when the game starts.
 - Mods made for BTA! 7.3 can run on 8.0.1 this way.
+- Have the same mod twice, for two versions of BTA!? The one made for your BTA! runs.
 - It's a beta. Simple mods work best, big ones may be missing parts.
 
 ## Building

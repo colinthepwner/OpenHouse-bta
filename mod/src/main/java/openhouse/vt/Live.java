@@ -395,11 +395,12 @@ public final class Live {
         } catch (IOException ignored) { }
         return false;
     }
-    static void inner(byte[] jar, Map<String, ClassNode> into, int depth) throws IOException {
+    static void inner(byte[] jar, Map<String, ClassNode> into, Set<String> listed, int depth) throws IOException {
         try (ZipInputStream zi = new ZipInputStream(new java.io.ByteArrayInputStream(jar))) {
             for (ZipEntry en; (en = zi.getNextEntry()) != null; ) {
                 String n = en.getName();
-                if (n.startsWith("META-INF/jars/") && n.endsWith(".jar") && depth < 3) { inner(zi.readAllBytes(), into, depth + 1); continue; }
+                if (n.startsWith("META-INF/jars/") && n.endsWith(".jar") && depth < 3) { inner(zi.readAllBytes(), into, listed, depth + 1); continue; }
+                if (n.endsWith(".json")) { mixin_list(new String(zi.readAllBytes(), StandardCharsets.UTF_8), listed); continue; }
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
                 ClassNode c = new ClassNode();
                 new ClassReader(zi.readAllBytes()).accept(c, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
@@ -411,6 +412,7 @@ public final class Live {
     public static synchronized String why_foreign(File jar, List<File> game) throws IOException {
         maps(game, s -> { });
         Map<String, ClassNode> mine = new HashMap<>();
+        Set<String> listed = new HashSet<>();
         try (ZipFile z = new ZipFile(jar)) {
 
             List<String> copies = new java.util.ArrayList<>();
@@ -422,33 +424,97 @@ public final class Live {
                 ZipEntry en = e.nextElement();
                 if (copies.stream().anyMatch(en.getName()::startsWith)) continue;
 
-                if (en.getName().startsWith("META-INF/jars/") && en.getName().endsWith(".jar")) { try (InputStream in = z.getInputStream(en)) { inner(in.readAllBytes(), mine, 0); } continue; }
+                if (en.getName().startsWith("META-INF/jars/") && en.getName().endsWith(".jar")) { try (InputStream in = z.getInputStream(en)) { inner(in.readAllBytes(), mine, listed, 0); } continue; }
+                if (en.getName().endsWith(".json")) { try (InputStream in = z.getInputStream(en)) { mixin_list(new String(in.readAllBytes(), StandardCharsets.UTF_8), listed); } continue; }
                 if (!en.getName().endsWith(".class") || en.getName().startsWith("META-INF/")) continue;
                 ClassNode c = new ClassNode();
                 try (InputStream in = z.getInputStream(en)) { new ClassReader(in.readAllBytes()).accept(c, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES); }
                 mine.put(c.name, c);
             }
         }
+        String why = code_miss(mine);
+
+        if (why == null) for (ClassNode c : mine.values()) if (listed.isEmpty() || listed.contains(c.name)) { why = mixin_miss(c); if (why != null) break; }
+
+        return why == null || uses_new(mine) ? null : why;
+    }
+    private static String code_miss(Map<String, ClassNode> mine) {
         for (ClassNode c : mine.values()) {
-            if (c.superName != null && gone(mine, c.superName)) return c.superName;
-            for (String i : c.interfaces) if (gone(mine, i)) return i;
+            if (c.superName != null && gone(mine, c.superName) && old_class(c.superName)) return c.superName;
+            for (String i : c.interfaces) if (gone(mine, i) && old_class(i)) return i;
             for (org.objectweb.asm.tree.MethodNode m : c.methods) for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions) {
                 if (x instanceof org.objectweb.asm.tree.MethodInsnNode) {
                     org.objectweb.asm.tree.MethodInsnNode k = (org.objectweb.asm.tree.MethodInsnNode) x;
-                    if (!has(mine, k.owner, k.name, k.desc, true)) return k.owner + "." + k.name + k.desc;
+                    if (!has(mine, k.owner, k.name, k.desc, true) && old_could(mine, k.owner, k.name, k.desc, true)) return k.owner + "." + k.name + k.desc;
                 } else if (x instanceof org.objectweb.asm.tree.FieldInsnNode) {
                     org.objectweb.asm.tree.FieldInsnNode k = (org.objectweb.asm.tree.FieldInsnNode) x;
-                    if (!has(mine, k.owner, k.name, k.desc, false)) return k.owner + "." + k.name + " " + k.desc;
+                    if (!has(mine, k.owner, k.name, k.desc, false) && old_could(mine, k.owner, k.name, k.desc, false)) return k.owner + "." + k.name + " " + k.desc;
                 } else if (x instanceof org.objectweb.asm.tree.TypeInsnNode) {
                     String t = ((org.objectweb.asm.tree.TypeInsnNode) x).desc;
                     while (t.startsWith("[")) t = t.substring(1);
                     if (t.startsWith("L") && t.endsWith(";")) t = t.substring(1, t.length() - 1);
-                    if (gone(mine, t)) return t;
+                    if (gone(mine, t) && old_class(t)) return t;
                 }
             }
         }
-        for (ClassNode c : mine.values()) { String w = mixin_miss(c); if (w != null) return w; }
         return null;
+    }
+
+    private static boolean old_known() {
+        if (Vt.G8.isEmpty()) Vt.load_g8_table();
+        return !Vt.G8.isEmpty();
+    }
+    private static boolean old_class(String n) { return !old_known() || Vt.G8.containsKey(n); }
+
+    private static boolean old_could(Map<String, ClassNode> mine, String owner, String name, String desc, boolean method) {
+        if (!old_known()) return true;
+        java.util.ArrayDeque<String> q = new java.util.ArrayDeque<>();
+        Set<String> seen = new HashSet<>();
+        q.add(owner);
+        while (!q.isEmpty()) {
+            String o = q.poll();
+            if (!seen.add(o)) continue;
+            ClassNode c = mine.containsKey(o) ? mine.get(o) : Vt.G8.get(o);
+            if (c == null) continue;
+            if (!mine.containsKey(o)) {
+
+                if (method || !g7.containsKey(o)) return true;
+                List<String[]> fs = Vt.g8_fields(o);
+                if (fs != null) for (String[] f : fs) if (f[0].equals(name) && f[1].equals(desc)) return true;
+            }
+            if (c.superName != null) q.add(c.superName);
+            if (c.interfaces != null) q.addAll(c.interfaces);
+        }
+        return false;
+    }
+    private static boolean only_new(Map<String, ClassNode> mine, String n) {
+        while (n.startsWith("[")) n = n.substring(1);
+        if (n.startsWith("L") && n.endsWith(";")) n = n.substring(1, n.length() - 1);
+        return n.startsWith("net/minecraft/") && g7.containsKey(n) && !Vt.G8.containsKey(n) && !mine.containsKey(n);
+    }
+    private static boolean uses_new(Map<String, ClassNode> mine) {
+        if (!old_known()) return false;
+        for (ClassNode c : mine.values()) {
+            if (c.superName != null && only_new(mine, c.superName)) return true;
+            for (String i : c.interfaces) if (only_new(mine, i)) return true;
+            for (org.objectweb.asm.tree.MethodNode m : c.methods) for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions) {
+                if (x instanceof org.objectweb.asm.tree.MethodInsnNode && only_new(mine, ((org.objectweb.asm.tree.MethodInsnNode) x).owner)) return true;
+                if (x instanceof org.objectweb.asm.tree.FieldInsnNode && only_new(mine, ((org.objectweb.asm.tree.FieldInsnNode) x).owner)) return true;
+                if (x instanceof org.objectweb.asm.tree.TypeInsnNode && only_new(mine, ((org.objectweb.asm.tree.TypeInsnNode) x).desc)) return true;
+            }
+        }
+        return false;
+    }
+
+    static void mixin_list(String s, Set<String> into) {
+        java.util.regex.Matcher pm = java.util.regex.Pattern.compile("\"package\"\\s*:\\s*\"([^\"]+)\"").matcher(s);
+        if (!pm.find()) return;
+        String pkg = pm.group(1).replace('.', '/') + "/";
+        java.util.regex.Matcher lm = java.util.regex.Pattern.compile("\"(mixins|client|server)\"\\s*:\\s*\\[([^\\]]*)\\]").matcher(s);
+        while (lm.find()) {
+            java.util.regex.Matcher q = java.util.regex.Pattern.compile("\"([^\"]+)\"").matcher(lm.group(2));
+            while (q.find()) into.add(pkg + q.group(1).replace('.', '/'));
+        }
     }
 
     static final String MIX = "Lorg/spongepowered/asm/mixin/Mixin;", SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
@@ -464,11 +530,11 @@ public final class Live {
         if (targets.size() != 1 || !g7.containsKey(targets.get(0))) return null;
         String t = targets.get(0), who = c.name.substring(c.name.lastIndexOf('/') + 1);
         Map<String, ClassNode> none = new HashMap<>();
-        for (org.objectweb.asm.tree.FieldNode f : c.fields) if (ann(f.visibleAnnotations, f.invisibleAnnotations, SHADOW) != null && !has(none, t, f.name, f.desc, false))
+        for (org.objectweb.asm.tree.FieldNode f : c.fields) if (ann(f.visibleAnnotations, f.invisibleAnnotations, SHADOW) != null && !has(none, t, f.name, f.desc, false) && old_could(none, t, f.name, f.desc, false))
             return "its mixin " + who + " shadows " + t.substring(t.lastIndexOf('/') + 1) + "." + f.name + ", not there";
         for (org.objectweb.asm.tree.MethodNode m : c.methods) {
             if (ann(m.visibleAnnotations, m.invisibleAnnotations, SHADOW) != null) {
-                if (!has(none, t, m.name, m.desc, true)) return "its mixin " + who + " shadows " + t.substring(t.lastIndexOf('/') + 1) + "." + m.name + m.desc + ", not there";
+                if (!has(none, t, m.name, m.desc, true) && old_could(none, t, m.name, m.desc, true)) return "its mixin " + who + " shadows " + t.substring(t.lastIndexOf('/') + 1) + "." + m.name + m.desc + ", not there";
                 continue;
             }
             for (List<org.objectweb.asm.tree.AnnotationNode> l : java.util.Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) if (l != null)
@@ -484,7 +550,7 @@ public final class Live {
                     String s = (String) names.get(0);
                     int par = s.indexOf('(');
                     if (par <= 0 || s.contains("*") || s.startsWith("L")) continue;
-                    if (!has(none, t, s.substring(0, par), s.substring(par), true)) return "its mixin " + who + " hooks " + t.substring(t.lastIndexOf('/') + 1) + "." + s + ", not there";
+                    if (!has(none, t, s.substring(0, par), s.substring(par), true) && old_could(none, t, s.substring(0, par), s.substring(par), true)) return "its mixin " + who + " hooks " + t.substring(t.lastIndexOf('/') + 1) + "." + s + ", not there";
                 }
         }
         return null;
