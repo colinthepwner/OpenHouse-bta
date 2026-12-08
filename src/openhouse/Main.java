@@ -79,6 +79,7 @@ public final class Main {
         try {
             File self = Rtc.self();
             if (!self.isFile() || self.getName().equals(UPDATE_COPY)) return false;
+            Update.state_dir = dir;
             Update.Release r = Update.latestHelper();
             if (!r.newer()) return false;
             say("A newer OpenHouse helper is out (" + r.version + ", this is " + Version.VERSION + "), updating...");

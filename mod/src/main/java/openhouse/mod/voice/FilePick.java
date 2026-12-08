@@ -60,10 +60,11 @@ final class FilePick {
 
     private static String icon_path() {
         try {
-            File f = new File(openhouse.mod.OpenHouseMod.dataDir(), "picker-icon.png");
+            String hol = openhouse.mod.Holiday.icon512();
+            File f = new File(openhouse.mod.OpenHouseMod.dataDir(), hol == null ? "picker-icon.png" : "picker-icon-" + openhouse.mod.Holiday.today() + ".png");
             if (!f.isFile()) {
                 java.nio.file.Path p = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("openhouse")
-                        .flatMap(m -> m.findPath("icon.png")).orElse(null);
+                        .flatMap(m -> m.findPath(hol == null ? "icon.png" : hol.substring(1))).orElse(null);
                 if (p == null) return null;
                 f.getParentFile().mkdirs();
                 java.nio.file.Files.copy(p, f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);

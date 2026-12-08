@@ -3,7 +3,7 @@
 	"id": "openhouse",
 	"version": "${version}",
 	"name": "OpenHouse",
-	"description": "Play BTA! with your friends using a room code. No port forwarding.\\n\\nMade with \\u2764\\ufe0f by @colinthepwner\\n\\nThanks to webrtc-java, PeerJS and the BTA! team.",
+	"description": "Play BTA! with your friends using a room code. No port forwarding. Made with \\u2764 by @colinthepwner. Thanks to webrtc-java, PeerJS and the BTA! team.",
 	"authors": [
 		"colinthepwner"
 	],
@@ -26,7 +26,7 @@
 		]
 	},
 	"mixins": [
-		"openhouse.mixins.json"
+		"openhouse.mixins.json", "openhouse.lod.mixins.json", "openhouse.mesh.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.15.0",

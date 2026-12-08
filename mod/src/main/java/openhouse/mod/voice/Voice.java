@@ -32,7 +32,13 @@ public final class Voice {
     static final int SELF = Integer.MIN_VALUE;
 
     public static volatile boolean test_ptt;
-    private static boolean key_was;
+
+    static volatile int mute_presses;
+    static volatile boolean ptt_down;
+    public static void game_key(int key, boolean down) {
+        if (key == VoiceCfg.mute_key && down && !Keyboard.isRepeatEvent()) mute_presses++;
+        if (key == VoiceCfg.ptt_key) ptt_down = down;
+    }
 
     static volatile boolean server_muted;
 
@@ -80,6 +86,7 @@ public final class Voice {
                 ? ((PlayerLocalMultiplayer) me).sendQueue : null;
         link = l;
         openhouse.mod.HaveIds.frame(l);
+        HurtClip.held_tick();
         if (l != hello_link) { hello_link = l; server_ok = false; server_muted = false; openhouse.mod.Locator.forced = null; openhouse.mod.MsgKeys.forget(); server_code = ""; hello_at = 0; hello_tries = 0; hurt_sent = false; HurtClip.forget_all();
 
             if (VoiceCfg.hurt_custom && net.minecraft.client.option.GameSettings.PLAYER_HURT_SOUND.value != net.minecraft.core.entity.player.Player.PlayerConfig.HurtSound.NEUTRAL) HurtClip.neutral_under(); }
@@ -90,6 +97,7 @@ public final class Voice {
             hello_tries++;
             hello(l);
         } else if (l != null && server_ok && hello_on != VoiceCfg.on) hello(l);
+        openhouse.mod.Nick.frame(l, server_ok);
 
         if (l != null && server_ok) {
             boolean c = VoiceCfg.hurt_custom && HurtClip.clip != null;
@@ -134,9 +142,10 @@ public final class Voice {
             }
         }
 
-        boolean k = mc.currentScreen == null && me != null && VoiceCfg.mute_key > 0 && Keyboard.isKeyDown(VoiceCfg.mute_key);
-        if (k && !key_was && active) { VoiceCfg.muted = !VoiceCfg.muted; VoiceCfg.save(); }
-        key_was = k;
+        int mp = mute_presses; mute_presses = 0;
+        if (mp % 2 == 1 && mc.currentScreen == null && me != null && active) { VoiceCfg.muted = !VoiceCfg.muted; VoiceCfg.save(); }
+
+        if (ptt_down && (VoiceCfg.ptt_key <= 0 || !Keyboard.isKeyDown(VoiceCfg.ptt_key))) ptt_down = false;
 
         boolean send = want && !VoiceCfg.muted;
         boolean need = send || testing;
@@ -154,8 +163,8 @@ public final class Voice {
             mic.clean = VoiceCfg.denoise;
             mic.aec = VoiceCfg.echo;
 
-            boolean screen_ok = mc.currentScreen == null || mc.currentScreen instanceof ScreenVoice;
-            mic.ptt = VoiceCfg.ptt ? (Boolean) (test_ptt || screen_ok && VoiceCfg.ptt_key > 0 && Keyboard.isKeyDown(VoiceCfg.ptt_key)) : null;
+            boolean held = mc.currentScreen == null ? ptt_down : mc.currentScreen instanceof ScreenVoice && VoiceCfg.ptt_key > 0 && Keyboard.isKeyDown(VoiceCfg.ptt_key);
+            mic.ptt = VoiceCfg.ptt ? (Boolean) (test_ptt || held) : null;
         }
 
         float master = 1;
@@ -193,7 +202,7 @@ public final class Voice {
 
     private static void hello(PacketHandlerClient l) {
         hello_on = VoiceCfg.on;
-        l.addToSendQueue(new PacketCustomPayload(VoiceWire.CHANNEL, new byte[] { VoiceWire.HELLO, (byte) (VoiceCfg.on ? VoiceWire.PROTO : 0) }));
+        l.addToSendQueue(new PacketCustomPayload(VoiceWire.CHANNEL, new byte[] { VoiceWire.HELLO, (byte) (VoiceCfg.on ? VoiceWire.PROTO : 0), (byte) ("173".equals(openhouse.gate.Gate.copy()) ? 1 : 0) }));
         if (l != diag_sent) {
             diag_sent = l;
             try {
@@ -281,6 +290,11 @@ public final class Voice {
         }
         if (d[0] == VoiceWire.MSG_KEYS) { openhouse.mod.MsgKeys.got(d); return; }
         if (d[0] == VoiceWire.AFK_LIST) { openhouse.mod.Afk.got(d); return; }
+        if (d[0] == VoiceWire.SUN) { openhouse.mod.Sun.got(d); return; }
+        if (d[0] == VoiceWire.MARKS) { openhouse.mod.Marks.got(d); return; }
+        if (d[0] == VoiceWire.ROOTS) { openhouse.mod.cmds.fuzz.ServerRoots.got(d); return; }
+        if (d[0] == VoiceWire.DIG_SHOW) { openhouse.mod.Dig.got(d); return; }
+        if (d[0] == VoiceWire.FX) { openhouse.mod.Fx.got(d); return; }
         if (d[0] == VoiceWire.HURT_CLIP) { HurtClip.got_clip(d); return; }
         if (d[0] == VoiceWire.HURT_PLAY) { HurtClip.got_play(d); return; }
         if (d[0] != VoiceWire.DOWN || d.length < 5) return;

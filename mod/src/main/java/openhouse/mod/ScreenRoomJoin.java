@@ -68,7 +68,11 @@ public final class ScreenRoomJoin extends Screen {
         boolean ended = phase == Phase.LOOKUP && (s == Joiner.State.NOT_FOUND || s == Joiner.State.NO_ANSWER || s == Joiner.State.FAILED);
         retry.visible = retry.enabled = ended;
         download.visible = download.enabled = phase == Phase.ASK;
-        anyway.visible = anyway.enabled = phase == Phase.ASK;
+
+        boolean spare = !missing.isEmpty();
+        for (ModShare.Mod m : missing) spare &= "client".equals(m.environment);
+        anyway.visible = anyway.enabled = phase == Phase.ASK && spare;
+        download.xPosition = spare ? width / 2 - 100 : width / 2 - 49;
         update.visible = update.enabled = phase == Phase.VERSION && !hostOlder;
         back.visible = back.enabled = phase != Phase.RESTART;
     }
@@ -99,7 +103,8 @@ public final class ScreenRoomJoin extends Screen {
                     if (joiner.hostBta != 0 && joiner.hostBta != OpenHouseMod.protocol()) {
                         if (ModTranslate.wanted(joiner.hostBta)) {
                             translate = true;
-                            OpenHouseMod.LOG.info("room {} runs BTA 8.0.1: its mods get translated for this game", code);
+                            OpenHouseMod.LOG.info("room {} runs BTA {}: its mods get {} for this game", code, openhouse.Bta.nameOf(joiner.hostBta),
+                                    ModTranslate.relax_only(joiner.hostBta) ? "loosened" : "translated");
                         } else {
                             OpenHouseMod.LOG.info("room {} runs another BTA version (protocol {}): joining without its mods", code, joiner.hostBta);
                             connect();
@@ -149,13 +154,26 @@ public final class ScreenRoomJoin extends Screen {
                     final File pk = packDir();
                     final List<ModShare.Mod> hm = new ArrayList<>(hostMods);
                     Thread th = new Thread(() -> {
-                        try { ModTranslate.pack(pk, hm); } catch (Throwable e) { translate_err = e; OpenHouseMod.LOG.warn("couldn't translate room {}'s mods", code, e); }
+                        final int hb = joiner.hostBta;
+                        ModCache.keep(pk, hm);
+                        try { ModTranslate.pack(pk, hm, hb); } catch (Throwable e) { translate_err = e; OpenHouseMod.LOG.warn("couldn't translate room {}'s mods", code, e); }
                         translate_done = true;
                     }, "OpenHouse mod translation");
                     th.setDaemon(true);
                     th.start();
                 } else if (joiner.modState == Joiner.ModState.DONE) {
-                    restart_into_pack();
+                    ModCache.keep(packDir(), hostMods);
+
+                    joiner.downloadClose();
+                    phase = Phase.TRANSLATE;
+                    final File pk = packDir();
+                    final List<ModShare.Mod> hm = new ArrayList<>(hostMods);
+                    Thread th = new Thread(() -> {
+                        try { DropIn.sort_pack(pk, hm); } catch (Throwable e) { translate_err = e; OpenHouseMod.LOG.warn("couldn't sort room {}'s mods", code, e); }
+                        translate_done = true;
+                    }, "OpenHouse mod translation");
+                    th.setDaemon(true);
+                    th.start();
                 } else if (joiner.modState == Joiner.ModState.FAILED) {
                     fail(joiner.modError);
                 }
@@ -170,7 +188,30 @@ public final class ScreenRoomJoin extends Screen {
                 Process p = restarted;
                 if (p != null && !p.isAlive()) {
                     restartAt = Long.MAX_VALUE;
+                    if (skip_retry()) break;
                     fail(I18n.getInstance().translateKeyAndFormat("gui.openhouse.mods.restartfailed", p.exitValue()));
+                } else if (Relaunch.handoff != null && restartAt != Long.MAX_VALUE && p != null && Handoff.crashed(new File(OpenHouseMod.dataDir(), "restart.log"))) {
+
+                    restartAt = Long.MAX_VALUE;
+                    p.destroyForcibly();
+                    try { p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+                    if (skip_retry()) break;
+                    fail(I18n.getInstance().translateKeyAndFormat("gui.openhouse.mods.restartfailed", -1));
+                } else if (Relaunch.handoff != null && restartAt != Long.MAX_VALUE && p != null && hung(p)) {
+
+                    p.destroyForcibly();
+                    hang_report();
+                    if (retries++ == 0) {
+                        OpenHouseMod.LOG.warn("the restarted game hung starting, trying it once more");
+                        try { restarted = Relaunch.start(retry_pack, code); restartAt = System.currentTimeMillis() + 4000; log_len = -1; }
+                        catch (Exception e) { restartAt = Long.MAX_VALUE; fail(e.getMessage() == null ? e.toString() : e.getMessage()); }
+                    } else {
+                        restartAt = Long.MAX_VALUE;
+                        fail(I18n.getInstance().translateKeyAndFormat("gui.openhouse.mods.restartfailed", -2));
+                    }
+                } else if (Relaunch.handoff != null && restartAt != Long.MAX_VALUE) {
+
+                    if (Handoff.ready(Relaunch.handoff) || System.currentTimeMillis() > restartAt + 600_000L) { restartAt = Long.MAX_VALUE; mc.shutdown(); }
                 } else if (System.currentTimeMillis() > restartAt) { restartAt = Long.MAX_VALUE; mc.shutdown(); }
                 break;
             default:
@@ -181,6 +222,7 @@ public final class ScreenRoomJoin extends Screen {
     private void restart_into_pack() {
         try {
             File pack = packDir();
+            prune_packs(pack);
 
             for (openhouse.ModScan.Hit h : openhouse.ModScan.scan(pack)) {
                 if (h.file.equals("this computer")) continue;
@@ -188,12 +230,15 @@ public final class ScreenRoomJoin extends Screen {
                 throw new java.io.IOException("Not joining: the host's " + h.file + " looks like malware (" + h.why + "). Nothing was started.");
             }
 
+            PackSkip.up_front(pack);
+
             File self = Rtc.self();
             if (!self.isFile()) throw new java.io.IOException("this game isn't running the mod from a jar (development run)");
             Files.copy(self.toPath(), new File(pack, "openhouse-" + FabricLoader.getInstance().getModContainer("openhouse")
                     .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("") + ".jar").toPath(), StandardCopyOption.REPLACE_EXISTING);
             joiner.downloadClose();
             OpenHouseMod.rememberCode(code);
+            retry_pack = pack; retries = 0; skips = 0;
             restarted = Relaunch.start(pack, code);
             phase = Phase.RESTART;
             restartAt = System.currentTimeMillis() + 4000;
@@ -204,14 +249,61 @@ public final class ScreenRoomJoin extends Screen {
 
     private long restartAt = Long.MAX_VALUE;
     private Process restarted;
+    private File retry_pack;
+    private int retries, skips;
+
+    private boolean skip_retry() {
+        if (retry_pack == null || skips >= 6) return false;
+        List<String> gone = PackSkip.after_crash(retry_pack, new File(OpenHouseMod.dataDir(), "restart.log"));
+        if (gone.isEmpty()) {
+
+            if (!PackSkip.kept.isEmpty()) {
+                Map.Entry<String, String> k = PackSkip.kept.entrySet().iterator().next();
+                restartAt = Long.MAX_VALUE;
+                fail(I18n.getInstance().translateKeyAndFormat("gui.openhouse.mods.crashneeded", k.getKey(), k.getValue()));
+                return true;
+            }
+            return false;
+        }
+        skips++;
+        CrashReports.problem("A room's mod stopped the restarted game (" + code + "), left it out", String.join("; ", gone), null);
+        try {
+            restarted = Relaunch.start(retry_pack, code);
+            restartAt = System.currentTimeMillis() + 4000; log_len = -1;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private long log_len = -1, log_moved;
+    private boolean hung(Process p) {
+        if (!p.isAlive() || Handoff.ready(Relaunch.handoff)) return false;
+        if (Handoff.stuck(Relaunch.handoff)) return true;
+        long n = new File(OpenHouseMod.dataDir(), "restart.log").length(), now = System.currentTimeMillis();
+        if (n != log_len) { log_len = n; log_moved = now; return false; }
+        return now - log_moved > 180_000L;
+    }
+
+    private static void hang_report() {
+        try {
+            List<String> all = Files.readAllLines(new File(OpenHouseMod.dataDir(), "restart.log").toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
+            int at = -1;
+            for (int i = 0; i < all.size(); i++) if (all.get(i).contains(Handoff.STUCK_MARK)) at = i;
+            List<String> lines = at >= 0 ? all.subList(at, Math.min(all.size(), at + 400)) : all.subList(Math.max(0, all.size() - 150), all.size());
+            CrashReports.problem("The restarted game hung while starting", at >= 0 ? "stuck (watchdog)" : "no output for 3 minutes", new ArrayList<>(lines));
+        } catch (Throwable ignored) { }
+    }
 
     private void afterPacks() {
+        save_packs_on();
         if (missing.isEmpty()) {
             if (!packsWanted.isEmpty()) joiner.downloadClose();
 
             if (!origGot.isEmpty()) {
                 try {
                     OpenHouseMod.rememberCode(code);
+                    retry_pack = null; retries = 0;
                     restarted = Relaunch.start(null, code);
                     phase = Phase.RESTART;
                     restartAt = System.currentTimeMillis() + 4000;
@@ -325,10 +417,29 @@ public final class ScreenRoomJoin extends Screen {
                 OpenHouseMod.LOG.warn("couldn't put texture pack {} in texturepacks: {}", to.getName(), e.toString());
             }
         }
+        if (!origGot.isEmpty()) stale_stamps();
+    }
+
+    private void stale_stamps() {
+        File[] packs = texturePacksDir().listFiles(File::isDirectory);
+        if (packs == null) return;
+        for (File p : packs) {
+            File[] st = p.listFiles((d, n) -> n.endsWith("-source.txt"));
+            if (st == null) continue;
+            for (File s : st) {
+                String txt;
+                try { txt = new String(Files.readAllBytes(s.toPath()), java.nio.charset.StandardCharsets.UTF_8); } catch (java.io.IOException e) { continue; }
+                boolean all = true;
+                for (String g : origGot) if (!txt.contains(g)) all = false;
+                if (all) continue;
+                if (s.delete()) OpenHouseMod.LOG.info("{} gets built again (the room's originals are new to it)", p.getName());
+            }
+        }
     }
 
     private void fail(String why) {
         problem = why == null ? "" : why;
+        OpenHouseMod.LOG.warn("couldn't join room {}: {}", code, problem);
         phase = Phase.FAILED;
     }
 
@@ -338,8 +449,65 @@ public final class ScreenRoomJoin extends Screen {
 
         if (getParentScreen() instanceof ScreenSelectServer) ((ScreenSelectServer) getParentScreen()).freeResources();
         OpenHouseMod.LOG.info("room {} found, connecting through 127.0.0.1:{}", code, joiner.port);
+        turn_on_packs();
         offerOwnFolders();
         mc.displayScreen(new ScreenConnecting(mc, "127.0.0.1", joiner.port));
+    }
+
+    private File packsOnFile() { return new File(new File(OpenHouseMod.dataDir(), "packs-on"), code.replaceAll("[^A-Za-z0-9]", "_") + ".txt"); }
+
+    private void save_packs_on() {
+        try {
+            List<String> names = new ArrayList<>();
+            File dir = texturePacksDir();
+            Map<String, String> local = new HashMap<>();
+            for (ModShare.Mod m : hostMods) {
+                if (!ModShare.TEXTURE_PACK.equals(m.id) || m.name == null) continue;
+                String n = sameFile(new File(dir, packName(m)), m) ? packName(m) : sameFile(new File(dir, packNameBeside(m)), m) ? packNameBeside(m) : null;
+                if (n == null) continue;
+                local.put(m.name, n);
+                if (m.name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) local.putIfAbsent(m.name.substring(0, m.name.length() - 4), n);
+            }
+            for (ModShare.Mod m : hostMods)
+                if (ModShare.PACKS_ON.equals(m.id) && m.name != null)
+                    for (String n : m.name.split("\n")) { String l = local.getOrDefault(n, n); if (!n.isEmpty() && !names.contains(l)) names.add(l); }
+            for (String n : local.values()) if (!names.contains(n)) names.add(n);
+            File f = packsOnFile();
+            if (names.isEmpty()) { f.delete(); return; }
+            f.getParentFile().mkdirs();
+            Files.write(f.toPath(), String.join("\n", names).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            OpenHouseMod.LOG.info("couldn't note room {}'s texture packs: {}", code, e.toString());
+        }
+    }
+
+    private void turn_on_packs() {
+        try {
+            File f = packsOnFile();
+            if (!f.isFile() || mc.texturePackList == null) return;
+            List<String> names = Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            Set<String> ids = new HashSet<>();
+            for (ModContainer c : FabricLoader.getInstance().getAllMods()) ids.add(c.getMetadata().getId().toLowerCase(java.util.Locale.ROOT));
+            ids.removeAll(java.util.Arrays.asList("minecraft", "java", "fabricloader"));
+            net.minecraft.client.render.texturepack.TexturePackList tl = mc.texturePackList;
+            tl.updateAvailableTexturePacks();
+            List<String> on = new ArrayList<>();
+            for (String n : names) {
+                for (net.minecraft.client.render.texturepack.TexturePack p : new ArrayList<>(tl.availableTexturePacks())) {
+                    if (!(p instanceof net.minecraft.client.render.texturepack.TexturePackCustom)) continue;
+                    File pf = ((net.minecraft.client.render.texturepack.TexturePackCustom) p).file;
+                    if (pf == null || !pf.getName().equals(n) || tl.selectedTexturePacks().contains(p)) continue;
+                    boolean art = pf.isDirectory() && ModShare.built_pack(pf);
+                    if (!art) { Set<String> sp = ModShare.pack_spaces(pf); sp.retainAll(ids); art = !sp.isEmpty(); }
+                    if (art) { tl.setTexturePack(p); on.add(n); }
+                }
+            }
+            if (on.isEmpty()) return;
+            OpenHouseMod.LOG.info("turned on {} for room {} (mods' art the host has)", String.join(", ", on), code);
+            tl.refresh();
+        } catch (Throwable t) {
+            OpenHouseMod.LOG.info("couldn't turn on room {}'s mod texture packs: {}", code, t.toString());
+        }
     }
 
     private void offerOwnFolders() {
@@ -392,6 +560,15 @@ public final class ScreenRoomJoin extends Screen {
             String s = Rtc.sha256(f);
             sha.put(f.getAbsoluteFile(), s);
             mine.add(s);
+
+            File note = new File(f.getPath() + ".oh7");
+            if (note.isFile()) {
+                try {
+                    String t = new String(java.nio.file.Files.readAllBytes(note.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+                    String from = t.split(" ")[0];
+                    if (t.equals(ModTranslate.stamp(from))) mine.add(from);
+                } catch (java.io.IOException ignored) { }
+            }
         }
         List<ModShare.Mod> out = new ArrayList<>();
         for (ModShare.Mod m : host) {
@@ -420,6 +597,23 @@ public final class ScreenRoomJoin extends Screen {
             if (m.version == null || !m.version.equals(have.get(m.id))) out.add(m);
         }
         return out;
+    }
+
+    static final int KEEP_PACKS = 4;
+    static void prune_packs(File keep) {
+        try {
+            File[] all = new File(OpenHouseMod.dataDir(), "packs").listFiles(File::isDirectory);
+            if (all == null || all.length <= KEEP_PACKS + 1) return;
+            java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            int kept = 0, gone = 0;
+            for (File f : all) {
+                if (f.equals(keep) || f.getName().equals(OpenHouseMod.PACK)) continue;
+                if (kept++ < KEEP_PACKS) continue;
+                WorldGuard.deleteTree(f);
+                gone++;
+            }
+            if (gone > 0) OpenHouseMod.LOG.info("cleared {} old rooms' mod packs (kept the newest {})", gone, KEEP_PACKS);
+        } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't clear old mod packs: {}", t.toString()); }
     }
 
     private File packDir() {
@@ -463,7 +657,10 @@ public final class ScreenRoomJoin extends Screen {
                     Files.copy(o.toPath(), have.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     continue;
                 }
-                if (!(have.isFile() && have.length() == m.size && m.sha256.equals(Rtc.sha256(have)))) fetch.add(m);
+                if (have.isFile() && have.length() == m.size && m.sha256.equals(Rtc.sha256(have))) continue;
+
+                if (ModCache.fill(have, m.sha256, m.size)) continue;
+                fetch.add(m);
             }
             if (translate) { keep.add(ModTranslate.stubs(pack).getName()); keep.add(ModTranslate.libs(pack).getName()); keep.add(ModTranslate.libs_bta(pack).getName()); }
             File[] old = pack.listFiles();
@@ -526,7 +723,7 @@ public final class ScreenRoomJoin extends Screen {
             ModShare.Mod m = missing.get(list_scroll + i);
             String row = m.name + " " + m.version;
             String tail = rebuilt.contains(m.sha256) ? " §8(" + t.translateKey("gui.openhouse.mods.differentbuild") + ")" : "";
-            while (row.length() > 3 && fontRenderer.stringWidth(row + tail) > textW) row = row.substring(0, row.length() - 1);
+            while (row.length() > 3 && openhouse.mod.Txt.width(row + tail) > textW) row = row.substring(0, row.length() - 1);
             if (!row.equals(m.name + " " + m.version)) row = row.trim() + "..";
             drawStringCenteredShadow(fontRenderer, "§7" + row + tail, (listL() + listR() - (max > 0 ? 8 : 0)) / 2, top + i * 11 + 1, 0xFFFFFF);
         }
@@ -539,11 +736,11 @@ public final class ScreenRoomJoin extends Screen {
         }
     }
 
-    private int boxX() { return width / 2 - (12 + fontRenderer.stringWidth(I18n.getInstance().translateKey("gui.openhouse.mods.keepmine"))) / 2; }
+    private int boxX() { return width / 2 - (12 + openhouse.mod.Txt.width(I18n.getInstance().translateKey("gui.openhouse.mods.keepmine"))) / 2; }
     private int boxY() { return height / 4 + 110; }
 
     private boolean overBox(int mx, int my) {
-        int w = 12 + fontRenderer.stringWidth(I18n.getInstance().translateKey("gui.openhouse.mods.keepmine"));
+        int w = 12 + openhouse.mod.Txt.width(I18n.getInstance().translateKey("gui.openhouse.mods.keepmine"));
         return phase == Phase.ASK && mx >= boxX() && mx < boxX() + w && my >= boxY() - 1 && my < boxY() + 11;
     }
 
@@ -566,8 +763,11 @@ public final class ScreenRoomJoin extends Screen {
         renderBackground();
         I18n t = I18n.getInstance();
         int cx = width / 2, y = height / 4 - 10;
-        drawStringCenteredShadow(fontRenderer, t.translateKeyAndFormat("gui.openhouse.join.title", code), cx, y, 0xFFFFFF);
+        String title = t.translateKeyAndFormat("gui.openhouse.join.title", code);
+
+        String beta = joiner.hostBta == openhouse.bridge.BetaLayer.BETA && OpenHouseMod.protocol() != openhouse.bridge.BetaLayer.BETA ? t.translateKey("gui.openhouse.join.beta") : null;
         List<String> lines = new ArrayList<>();
+        double bar = -1;
         int color = 0xA0A0A0;
         switch (phase) {
             case LOOKUP:
@@ -604,6 +804,7 @@ public final class ScreenRoomJoin extends Screen {
             }
             case PACKS: {
                 long total = Math.max(1, joiner.modBytesTotal);
+                bar = joiner.modBytesDone / (double) total;
                 lines.add(t.translateKeyAndFormat("gui.openhouse.packs.downloading", (int) (joiner.modBytesDone * 100 / total), mb(joiner.modBytesTotal)));
                 break;
             }
@@ -617,27 +818,68 @@ public final class ScreenRoomJoin extends Screen {
                 break;
             case DOWNLOAD: {
                 long total = Math.max(1, joiner.modBytesTotal);
+                bar = joiner.modBytesDone / (double) total;
                 lines.add(t.translateKeyAndFormat("gui.openhouse.mods.downloading", (int) (joiner.modBytesDone * 100 / total), mb(joiner.modBytesTotal)));
                 break;
             }
             case TRANSLATE:
                 lines.add(t.translateKey("gui.openhouse.mods.translating"));
                 if (!ModTranslate.now.isEmpty()) lines.add(ModTranslate.now);
+                if (ModTranslate.steps > 0) bar = ModTranslate.step / (double) ModTranslate.steps;
                 break;
             case RESTART:
                 lines.add(t.translateKey("gui.openhouse.mods.restarting"));
+                if (Relaunch.handoff != null) {
+                    String st = Handoff.stage(Relaunch.handoff);
+                    lines.add("§7" + (st.isEmpty() ? t.translateKey("gui.openhouse.handoff.starting") : st.startsWith("gui.") ? t.translateKey(st) : st));
+                    bar = -2;
+                }
                 break;
             case FAILED:
                 lines.add(t.translateKey("gui.openhouse.mods.failed"));
-                lines.add(problem);
+
+                for (String l : ScreenRoomCode.wrap(problem, Math.min(width - 40, 380))) lines.add(l);
                 color = 0xFF6060;
                 break;
             default:
         }
+
+        if (phase != Phase.ASK) {
+
+            int ph = 36 + lines.size() * 11 + (bar != -1 ? 12 : 0), floor = height;
+            for (ButtonElement b : new ButtonElement[] { retry, update, back }) if (b.visible) floor = Math.min(floor, b.yPosition - 6);
+            y = Math.max(height / 4 - 10, Math.min((height - ph) / 2, floor - ph) + 10);
+            int pw = Txt.width(title) + 26;
+            if (beta != null) pw = Math.max(pw, Txt.width(beta));
+            for (String l : lines) pw = Math.max(pw, Txt.width(l));
+            if (bar != -1) pw = Math.max(pw, 182);
+            pw = Math.min(width - 16, pw + 24);
+            drawRect(cx - pw / 2, y - 10, cx + pw / 2, y + 26 + lines.size() * 11 + (bar != -1 ? 12 : 0), 0xC0101010);
+        }
+
+        if (phase == Phase.TRANSLATE) { int lh = Math.max(24, Math.min(47, y - 30)); Rube.logo(cx, y - 22 - lh, lh); }
+        int gx = cx - (20 + 6 + Txt.width(title)) / 2;
+        ScreenRoomCode.house(gx, y + 4 - 10, 20);
+        drawStringShadow(fontRenderer, title, gx + 26, y, 0xFFFFFF);
+        if (beta != null) drawStringCenteredShadow(fontRenderer, beta, cx, y + 12, 0xC77DFF);
         int ly = y + 22;
         for (String l : lines) {
-            drawStringCenteredShadow(fontRenderer, l, cx, ly, color);
+            if (l != null && l.contains(Rube.NAME)) Txt.draw(l, cx - Txt.width(l) / 2, ly, 0xFF000000 | color, true);
+            else drawStringCenteredShadow(fontRenderer, l, cx, ly, color);
             ly += 11;
+        }
+
+        if (bar == -2) {
+
+            int bw = 182, bx = cx - bw / 2, by = ly + 4, seg = 40;
+            int off = (int) (System.currentTimeMillis() / 8 % (bw + seg)) - seg;
+            drawRect(bx, by, bx + bw, by + 5, 0xFF404040);
+            drawRect(bx + Math.max(0, off), by, bx + Math.min(bw, off + seg), by + 5, 0xFF60C040);
+        }
+        if (bar >= 0) {
+            int bw = 182, bx = cx - bw / 2, by = ly + 4;
+            drawRect(bx, by, bx + bw, by + 5, 0xFF404040);
+            drawRect(bx, by, bx + (int) Math.round(bw * Math.min(1, bar)), by + 5, 0xFF60C040);
         }
         if (phase == Phase.ASK) {
             modList(mx, my);

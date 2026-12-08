@@ -13,7 +13,7 @@ public final class ServerBackups {
     static boolean played;
     static volatile boolean copying, resume;
 
-    static File world(MinecraftServer s) {
+    public static File world(MinecraftServer s) {
         String level = "world";
         try { if (s != null && s.propertyManager != null) level = s.propertyManager.getStringProperty("level-name", "world"); } catch (Throwable ignored) { }
         return new File(System.getProperty("user.dir"), level).getAbsoluteFile();

@@ -18,6 +18,17 @@ public final class ClientCode {
     private static final String ENV_ANNOTATION = "Lnet/fabricmc/api/Environment;";
 
     public static String serverCrasher(File jar) {
+        return scan(jar, null);
+    }
+
+    public static Map<String, List<String>> clientMixins(File jar) {
+        Map<String, List<String>> out = new java.util.LinkedHashMap<>();
+        scan(jar, out);
+        return out.isEmpty() ? null : out;
+    }
+
+    private static String scan(File jar, Map<String, List<String>> all) {
+        String first = null;
         try (ZipFile z = new ZipFile(jar)) {
             Map<String, Object> fmj = openhouse.Json.obj(openhouse.Json.parse(text(z, "fabric.mod.json")));
             if (fmj == null) return null;
@@ -47,13 +58,32 @@ public final class ClientCode {
                     byte[] b = bytes(z, cls + ".class");
                     if (b == null) continue;
                     String why = clientUse(b);
-                    if (why != null) return "its mixin " + simple(cls) + " " + why;
+                    if (why == null) continue;
+                    if (first == null) first = "its mixin " + simple(cls) + " " + why;
+                    if (all == null) return first;
+                    all.computeIfAbsent(name, k -> new ArrayList<>()).add(mn);
                 }
             }
         } catch (IOException | RuntimeException ignored) {
 
+            if (all != null) all.clear();
         }
-        return null;
+        return first;
+    }
+
+    @SuppressWarnings("unchecked")
+    static String trim_config(String json, List<String> off) {
+        Map<String, Object> cj = openhouse.Json.obj(openhouse.Json.parse(json));
+        if (cj == null) throw new IllegalStateException("mixin config isn't an object");
+        List<Object> client = cj.get("client") instanceof List ? new ArrayList<>((List<Object>) cj.get("client")) : new ArrayList<>();
+        for (String k : new String[] { "mixins", "server" }) {
+            if (!(cj.get(k) instanceof List)) continue;
+            List<Object> l = new ArrayList<>((List<Object>) cj.get(k));
+            for (String m : off) if (l.remove(m) && !client.contains(m)) client.add(m);
+            cj.put(k, l);
+        }
+        cj.put("client", client);
+        return openhouse.Json.write(cj);
     }
 
     private static String clientUse(byte[] b) {
@@ -151,6 +181,11 @@ public final class ClientCode {
         if (p.tag[idx] != 7) return null;
         int n = p.a[idx];
         return n > 0 && n < p.utf8.length ? p.utf8[n] : null;
+    }
+
+    static boolean isClientOnly(Pool p, byte[] b) {
+        Ann a = classAnnotations(p, b);
+        return a != null && a.clientOnly;
     }
 
     private static final class Ann {

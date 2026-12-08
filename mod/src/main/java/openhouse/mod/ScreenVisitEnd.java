@@ -35,8 +35,9 @@ public final class ScreenVisitEnd extends Screen {
     @Override public void render(int mx, int my, float pt) {
         renderBackground();
         I18n t = I18n.getInstance();
-        drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.rewind.end.title"), width / 2, height / 4 + 20, 0xFFFFFF);
-        drawStringCenteredShadow(fontRenderer, t.translateKey(stopped() ? "gui.openhouse.rewind.end.ask" : "gui.openhouse.lan.saving"), width / 2, height / 4 + 40, 0xA0A0A0);
+        String ask = t.translateKey(stopped() ? "gui.openhouse.rewind.end.ask" : "gui.openhouse.lan.saving");
+        ScreenRoomCode.head(t.translateKey("gui.openhouse.rewind.end.title"), width / 2, height / 4 + 20, 0xFFFFFF, 36, ask);
+        drawStringCenteredShadow(fontRenderer, ask, width / 2, height / 4 + 40, 0xA0A0A0);
         super.render(mx, my, pt);
         Icons.red(this, fontRenderer, replace);
     }

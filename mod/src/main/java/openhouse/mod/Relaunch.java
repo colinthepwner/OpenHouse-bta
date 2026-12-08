@@ -11,8 +11,15 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class Relaunch {
     private Relaunch() { }
 
-    public static Process start(File packDir, String code) throws IOException {
-        List<String> cmd = command(packDir, code);
+    public static volatile File handoff;
+
+    public static Process start(File packDir, String code) throws IOException { return start(packDir, code, null); }
+
+    public static Process start(File packDir, String code, String name) throws IOException {
+        List<String> cmd = command(packDir, code, name);
+
+        handoff = openhouse.gate.Speed.on("handoff") ? Handoff.make() : null;
+        if (handoff != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.handoff=" + handoff.getAbsolutePath());
         File log = new File(OpenHouseMod.dataDir(), "restart.log");
         log.getParentFile().mkdirs();
         Process p = new ProcessBuilder(cmd)
@@ -20,13 +27,15 @@ public final class Relaunch {
                 .redirectErrorStream(true)
                 .redirectOutput(log)
                 .start();
-        openhouse.OhCrash.note("restarting the game " + (packDir == null ? "with its own mods for room " + code : "into room " + code + "'s mods"));
-        if (packDir == null) OpenHouseMod.LOG.info("restarting into room {} with this game's own mods", code);
+        openhouse.OhCrash.note("restarting the game " + (name != null ? "into its " + name + " mods" : packDir == null ? "with its own mods for room " + code : "into room " + code + "'s mods"));
+        if (name != null) OpenHouseMod.LOG.info("restarting with the {} mods from {}", name, packDir);
+        else if (packDir == null) OpenHouseMod.LOG.info("restarting into room {} with this game's own mods", code);
         else OpenHouseMod.LOG.info("restarting with room {}'s mods from {}", code, packDir);
         return p;
     }
 
-    static List<String> command(File packDir, String autojoin) {
+    static List<String> command(File packDir, String autojoin) { return command(packDir, autojoin, null); }
+    static List<String> command(File packDir, String autojoin, String name) {
         boolean inPack = !OpenHouseMod.PACK.isEmpty();
         List<String> cmd = new ArrayList<>();
         cmd.add(ProcessHandle.current().info().command().orElse(
@@ -34,7 +43,7 @@ public final class Relaunch {
         String home = System.getProperty("openhouse.home");
         for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
             if (a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=")
-                    || a.startsWith("-agentlib:jdwp") || a.startsWith("-Xrunjdwp")) continue;
+                    || a.startsWith("-Dopenhouse.window=") || a.startsWith("-Dopenhouse.modupdate=") || a.startsWith("-agentlib:jdwp") || a.startsWith("-Xrunjdwp")) continue;
             if (a.startsWith("-Dfabric.modsFolder=") && (packDir != null || inPack)) continue;
             if (a.startsWith("-Djava.library.path=")) a = "-Djava.library.path=" + stableNatives(a.substring("-Djava.library.path=".length()));
             else if (a.startsWith("-Dorg.lwjgl.librarypath=")) a = "-Dorg.lwjgl.librarypath=" + stableNatives(a.substring("-Dorg.lwjgl.librarypath=".length()));
@@ -51,7 +60,7 @@ public final class Relaunch {
 
             if (home == null || home.isEmpty()) home = LocalServer.modsFolder().getAbsolutePath();
             cmd.add("-Dfabric.modsFolder=" + packDir.getAbsolutePath());
-            cmd.add("-Dopenhouse.pack=" + autojoin);
+            cmd.add("-Dopenhouse.pack=" + (name != null ? name : autojoin));
             cmd.add("-Dopenhouse.home=" + home);
         } else if (inPack && home != null && !home.isEmpty()) {
 
@@ -59,12 +68,65 @@ public final class Relaunch {
             if (!new File(home).getAbsoluteFile().equals(def.getAbsoluteFile())) cmd.add("-Dfabric.modsFolder=" + home);
         }
         if (autojoin != null) cmd.add("-Dopenhouse.autojoin=" + autojoin);
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) try {
+            String st = Handoff.state();
+            if (!st.startsWith("-1 -1 -1 -1 0 0")) cmd.add("-Dopenhouse.window=" + st.replace(' ', ','));
+        } catch (Throwable ignored) { }
+
+        String extra = System.getProperty("openhouse.relaunchMods", "");
+        if (!extra.isEmpty()) { cmd.removeIf(c -> c.startsWith("-Dfabric.addMods=")); cmd.add("-Dfabric.addMods=" + extra); }
         OpenHost.no_b64(cmd);
+        steady_gc(cmd);
+        String cp = stableClasspath(System.getProperty("java.class.path"));
+        class_archive(cmd, cp);
         cmd.add("-cp");
-        cmd.add(stableClasspath(System.getProperty("java.class.path")));
+        cmd.add(cp);
         cmd.add("net.fabricmc.loader.impl.launch.knot.KnotClient");
         cmd.addAll(Arrays.asList(FabricLoader.getInstance().getLaunchArguments(false)));
         return cmd;
+    }
+
+    static void steady_gc(List<String> cmd) {
+        if (!openhouse.gate.Speed.on("steadygc")) return;
+        try { if (Runtime.version().feature() < 21) return; } catch (Throwable e) { return; }
+        for (String a : cmd) if ((a.startsWith("-XX:+Use") && a.endsWith("GC")) || a.startsWith("-XX:+ZGenerational")) return;
+        cmd.addAll(1, Arrays.asList("-XX:+IgnoreUnrecognizedVMOptions", "-XX:+UseZGC", "-XX:+ZGenerational"));
+    }
+
+    static final String ARCHIVE = "client-classes";
+    static void class_archive(List<String> cmd, String cp) {
+        if (!openhouse.gate.Speed.on("classarchive")) return;
+
+        cmd.removeIf(a -> (a.startsWith("-XX:SharedArchiveFile=") || a.startsWith("-XX:ArchiveClassesAtExit=")) && a.contains(ARCHIVE)
+                || a.equals("-XX:+AutoCreateSharedArchive") || a.equals("-Xlog:cds*=off"));
+        for (String a : cmd) if (a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit") || a.startsWith("-Xshare")) return;
+
+        if (cp != null) for (String e : cp.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            File f = new File(e);
+            String[] in = f.isDirectory() ? f.list() : null;
+            if (in != null && in.length > 0) return;
+        }
+        int v;
+        try { v = Runtime.version().feature(); } catch (Throwable e) { return; }
+        File dir = OpenHouseMod.dataDir();
+        dir.mkdirs();
+        List<String> add = new ArrayList<>(Arrays.asList("-XX:+IgnoreUnrecognizedVMOptions", "-Xlog:cds*=off"));
+        if (v >= 19) {
+            add.add("-XX:+AutoCreateSharedArchive");
+            add.add("-XX:SharedArchiveFile=" + new File(dir, ARCHIVE + ".jsa").getAbsolutePath());
+        } else if (v >= 13) {
+
+            StringBuilder k = new StringBuilder(System.getProperty("java.home", "")).append('|').append(System.getProperty("java.vm.version", "")).append('|').append(cp);
+            for (String a : cmd) if (a.startsWith("-XX:") || a.startsWith("-Xmx") || a.startsWith("-Xms")) k.append('|').append(a);
+            String name = ARCHIVE + "-" + Integer.toHexString(k.toString().hashCode()) + ".jsa";
+            File f = new File(dir, name);
+            File[] old = dir.listFiles((d, n) -> n.startsWith(ARCHIVE + "-") && n.endsWith(".jsa") && !n.equals(name));
+            if (old != null) for (File o : old) o.delete();
+            add.add((f.isFile() ? "-XX:SharedArchiveFile=" : "-XX:ArchiveClassesAtExit=") + f.getAbsolutePath());
+        } else return;
+        add.removeIf(cmd::contains);
+        cmd.addAll(1, add);
     }
 
     static File relaunchDir() {

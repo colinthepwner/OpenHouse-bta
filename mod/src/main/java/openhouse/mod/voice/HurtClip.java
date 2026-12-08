@@ -180,7 +180,7 @@ public final class HurtClip {
             if (!(nm.startsWith("death.") && nm.indexOf('.') == nm.lastIndexOf('.'))) { hurt.add(f); continue; }
             said = null;
             short[] pcm;
-            try { pcm = from_file(f); } catch (Exception e) {
+            try { pcm = from_file(f, DEATH_MAX); } catch (Exception e) {
                 openhouse.mod.OpenHouseMod.LOG.info("[voice] death sound file {}: {}", f.getName(), e.toString());
                 pcm = null;
                 said = "gui.openhouse.hurt.badfile";
@@ -214,7 +214,9 @@ public final class HurtClip {
         if (why != null) said = why;
     }
 
-    public static short[] from_file(File f) throws Exception {
+    static final int DEATH_MAX = VoiceWire.CLIP_FRAMES - PRE - TAIL;
+    public static short[] from_file(File f) throws Exception { return from_file(f, SOUND_MAX); }
+    public static short[] from_file(File f, int max) throws Exception {
         if (!f.isFile() || f.length() > FILE_MAX_BYTES) { said = "gui.openhouse.hurt.toobig"; return null; }
         short[] all = decode_file(f);
         if (all == null || all.length < Voice.FRAME) { said = "gui.openhouse.hurt.badfile"; return null; }
@@ -248,12 +250,19 @@ public final class HurtClip {
         float speech = judged == 0 ? 0 : voiced / (float) judged;
         float[] fx = flux(all, rr, th, a, b);
 
-        boolean ok = span <= GATE_SPAN && (VoiceProc.denoise_broken() || speech >= GATE_SPEECH)
+        boolean brief = span <= VoiceWire.CLIP_FRAMES;
+        boolean ok = brief || span <= GATE_SPAN && (VoiceProc.denoise_broken() || speech >= GATE_SPEECH)
                 && fx[0] >= GATE_FLUX && fx[1] < GATE_STILL;
         openhouse.mod.OpenHouseMod.LOG.info("[voice] hurt sound file {}: {} s, sound {} s, clipped {}%, crest {}, speech {}%, flux {} still {}% -> {}", f.getName(),
                 String.format("%.1f", all.length / 48000F), String.format("%.2f", span / 50F), String.format("%.2f", clip_frac * 100), String.format("%.1f", crest), Math.round(speech * 100),
-                String.format("%.2f", fx[0]), Math.round(fx[1] * 100), ok ? "kept" : "quiet snip");
-        if (ok) return trim(frames);
+                String.format("%.2f", fx[0]), Math.round(fx[1] * 100), brief ? "kept (short)" : ok ? "kept" : "quiet snip");
+
+        if (brief) {
+            List<short[]> raw = new ArrayList<>();
+            for (int i = 0; i < n; i++) { short[] fr = new short[Voice.FRAME]; System.arraycopy(all, i * Voice.FRAME, fr, 0, Voice.FRAME); raw.add(fr); }
+            return trim(raw, max);
+        }
+        if (ok) return trim(frames, max);
         if (said == null) said = "gui.openhouse.hurt.quiet";
         return snip(frames);
     }
@@ -469,7 +478,8 @@ public final class HurtClip {
         return (float) Math.sqrt(e / Math.max(1, cnt));
     }
 
-    static short[] trim(List<short[]> frames) {
+    static short[] trim(List<short[]> frames) { return trim(frames, SOUND_MAX); }
+    static short[] trim(List<short[]> frames, int max) {
         int n = frames.size();
         float[] rms = new float[n];
         float top = 0;
@@ -482,11 +492,11 @@ public final class HurtClip {
         int b = s0, quiet = 0;
         boolean cut = false;
         for (int i = s0 + 1; i < n; i++) {
-            if (i - s0 >= SOUND_MAX) { cut = true; break; }
+            if (i - s0 >= max) { cut = true; break; }
             if (rms[i] > th) { b = i; quiet = 0; } else if (++quiet >= GAP) break;
         }
         int a = Math.max(0, s0 - PRE), end, tail_from;
-        if (cut) { end = s0 + SOUND_MAX; tail_from = end - a - CUT_FADE; }
+        if (cut) { end = s0 + max; tail_from = end - a - CUT_FADE; }
         else { end = Math.min(n, b + 1 + TAIL); tail_from = b + 1 - a; }
         int len = end - a;
         tail_from = Math.max(0, Math.min(len, tail_from));
@@ -669,10 +679,35 @@ public final class HurtClip {
         if (t == null || t.hash != i32(d, 5)) return;
 
         plays.add(new float[] { id, (d[9] & 0xFF) / 100F, d.length > 10 ? (d[10] & 0xFF) / 100F : 1 });
+        played_at.put(id, System.currentTimeMillis());
     }
 
     static short[] pcm_of(int id) { Theirs t = theirs.get(id); return t == null ? null : t.pcm; }
-    static void forget_all() { theirs.clear(); plays.clear(); }
+    static void forget_all() { theirs.clear(); plays.clear(); played_at.clear(); synchronized (held) { held.clear(); } }
+
+    static final Map<Integer, Long> played_at = new ConcurrentHashMap<>();
+    static final List<Object[]> held = new ArrayList<>();
+    static final long HOLD_MS = 250;
+    public static boolean hold_vanilla(int id, Runnable vanilla) {
+        if (!theirs.containsKey(id)) return false;
+        synchronized (held) { held.add(new Object[] { id, System.currentTimeMillis(), vanilla }); }
+        return true;
+    }
+    static void held_tick() {
+        if (held.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        List<Runnable> run = new ArrayList<>();
+        synchronized (held) {
+            for (java.util.Iterator<Object[]> it = held.iterator(); it.hasNext(); ) {
+                Object[] h = it.next();
+                long t = (Long) h[1];
+                Long pa = played_at.get((Integer) h[0]);
+                if (pa != null && pa >= t - 300) it.remove();
+                else if (now - t > HOLD_MS) { run.add((Runnable) h[2]); it.remove(); }
+            }
+        }
+        for (Runnable r : run) try { r.run(); } catch (Throwable ignored) { }
+    }
 
     private static int i32(byte[] d, int o) { return (d[o] & 0xFF) << 24 | (d[o + 1] & 0xFF) << 16 | (d[o + 2] & 0xFF) << 8 | d[o + 3] & 0xFF; }
 }

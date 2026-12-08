@@ -41,6 +41,9 @@ public final class VoiceRelay {
     private static final Set<PacketHandler> hello = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private static final Set<PacketHandler> known = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    private static final Set<PacketHandler> beta = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    public static boolean is_beta(PacketHandler h) { return h != null && beta.contains(h); }
     public static volatile boolean on = !"false".equals(System.getProperty("openhouse.voice"));
 
     public static void install() {
@@ -65,13 +68,16 @@ public final class VoiceRelay {
         }
     }
 
-    static void got(PacketHandler from, byte[] d) {
+    public static void got(PacketHandler from, byte[] d) {
         if (d.length == 0) return;
         if (!allowed(from, d[0])) return;
         MinecraftServer srv = MinecraftServer.getInstance();
         if (srv == null || srv.playerList == null) return;
 
         if (d[0] == VoiceWire.DIAG) { PlayerServer me = find(srv, from); ServerDiag.got(me == null ? "?" : me.username, d); return; }
+        if (d[0] == VoiceWire.NICK) { Nicks.got(from, d); return; }
+        if (d[0] == VoiceWire.DIG) { DigShare.got(from, d); return; }
+        if (d[0] == VoiceWire.FX_MUTE) { FxShare.got(from, d); return; }
         if (!on) return;
         if (d[0] == VoiceWire.HURT_SET) { hurt_set(srv, from, d); return; }
         if (d[0] == VoiceWire.HURT_ADD) { hurt_add(srv, from, d); return; }
@@ -81,6 +87,7 @@ public final class VoiceRelay {
 
             if (d.length > 1 && d[1] == 0) hello.remove(from); else hello.add(from);
             known.add(from);
+            if (d.length > 2 && d[2] == 1) beta.add(from); else beta.remove(from);
             AfkServer.hello();
             PlayerServer me = find(srv, from);
             if (me != null) {
@@ -270,6 +277,9 @@ public final class VoiceRelay {
 
     public static void tick() {
         try { MinecraftServer s = MinecraftServer.getInstance(); if (s != null && s.playerList != null) AfkServer.tick(s); } catch (Throwable ignored) { }
+        try { MinecraftServer s = MinecraftServer.getInstance(); if (s != null && s.playerList != null) SunServer.tick(s); } catch (Throwable ignored) { }
+        try { MinecraftServer s = MinecraftServer.getInstance(); if (s != null && s.playerList != null) MarkServer.tick(s); } catch (Throwable ignored) { }
+        try { MinecraftServer s = MinecraftServer.getInstance(); if (s != null && s.playerList != null) RootServer.tick(s); } catch (Throwable ignored) { }
 
         try {
             MinecraftServer s = MinecraftServer.getInstance();

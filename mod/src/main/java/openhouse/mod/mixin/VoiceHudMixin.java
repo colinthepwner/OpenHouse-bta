@@ -17,9 +17,9 @@ public abstract class VoiceHudMixin {
 
     @Inject(method = "renderGameOverlay", at = @At("TAIL"))
     private void openhouse$voiceHud(float pt, boolean flag, int mx, int my, CallbackInfo ci) {
-        try {
-            Voice.frame(mc);
-            VoiceHud.draw((Gui) (Object) this, mc, mc.resolution.getScaledWidthScreenCoords(), mc.resolution.getScaledHeightScreenCoords());
-        } catch (Throwable ignored) { }
+
+        try { Voice.frame(mc); } catch (Throwable ignored) { }
+        try { openhouse.mod.Chime.frame(mc); } catch (Throwable ignored) { }
+        try { int[] wh = openhouse.mod.OpenHouseMod.gui_size(mc); VoiceHud.draw((Gui) (Object) this, mc, wh[0], wh[1]); } catch (Throwable ignored) { }
     }
 }

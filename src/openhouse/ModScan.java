@@ -25,23 +25,69 @@ import java.util.zip.ZipInputStream;
 public final class ModScan {
     private ModScan() { }
 
-    static String r(String s) { return new StringBuilder(s).reverse().toString(); }
-
-    static final String[] DEAD = {
-            r(":QcXgW9w4wQd"),
-            r("031.441.712.58"), r("101.3.981.701"), r("ed.egaryks"), r("ved.segap.ei8-selif"),
-            r("raj.46LGbeWbil"), r("ytilitu-dmetsys"),
+    static final long[][] TABLE = {
+            { 9, 471635355494213736L, 4 },
+            { 10, -6913197709829628786L, 3 },
+            { 10, -3389427608462156915L, 2 },
+            { 10, 4765958864575961145L, 0 },
+            { 10, 6755809820694389530L, 1 },
+            { 11, 8492780898449203132L, 4 },
+            { 12, 2718210240071217384L, 0 },
+            { 13, -8899160354169851424L, 2 },
+            { 13, -7591415100549817008L, 1 },
+            { 13, -4016273628178644491L, 0 },
+            { 13, 8904201394299822141L, 3 },
+            { 14, 268100525908897922L, 0 },
+            { 14, 3753554389130781201L, 2 },
+            { 14, 5818183502501966075L, 0 },
+            { 15, -8491138229061451724L, 2 },
+            { 15, 1006401328003127768L, 0 },
+            { 16, -7767738316136881768L, 4 },
+            { 16, 7516982494594451409L, 3 },
+            { 19, 3879583394352994247L, 0 },
+            { 20, 2432720714478110235L, 4 },
+            { 21, 2486613940105580880L, 1 },
+            { 21, 8287330179262120145L, 1 },
+            { 23, 2224191733246495336L, 2 },
+            { 24, 3966112559598110373L, 4 },
+            { 27, 5174642730250671080L, 4 },
+            { 32, 1813579857221242643L, 3 },
     };
 
-    static final Map<String, String[]> LOOT = new LinkedHashMap<>();
+    static final long[] NAMES = { 5818183502501966075L, 1006401328003127768L };
+    static final String[] LOOT_NAMES = { null, "Discord tokens", "browser passwords", "crypto wallets" };
+    static final long P = 1099511628211L;
+    static final int[] LENS;
+    static final long[] POW;
+    static final long[][] HS;
+    static final int[][] KS;
     static {
-        LOOT.put("Discord tokens", new String[] { r("bdlevel\\egarotS lacoL"), r("bdlevel/egarotS lacoL"), r("yranacdrocsid"), r("btpdrocsid") });
-        LOOT.put("browser passwords", new String[] { r("ataD nigoL"), r("ataD resU\\emorhC\\elgooG"), r("yek_detpyrcne"), r("\\erawtfoSevarB"), r("\\erawtfoS arepO") });
-        LOOT.put("crypto wallets", new String[] { r("tad.tellaw"), r("tellaw.sudoxe"), r("stellaw\\murtcelE"), r("nnkgpgfebdoknfelheoaeagoebfhibkn") });
+        java.util.TreeSet<Integer> ls = new java.util.TreeSet<>();
+        for (long[] t : TABLE) ls.add((int) t[0]);
+        LENS = new int[ls.size()];
+        POW = new long[ls.size()];
+        int k = 0;
+        for (int l : ls) {
+            long pw = 1;
+            for (int i = 1; i < l; i++) pw *= P;
+            LENS[k] = l; POW[k++] = pw;
+        }
+        HS = new long[LENS.length][];
+        KS = new int[LENS.length][];
+        for (k = 0; k < LENS.length; k++) {
+            int n = 0;
+            for (long[] t : TABLE) if (t[0] == LENS[k]) n++;
+            HS[k] = new long[n]; KS[k] = new int[n];
+            n = 0;
+            for (long[] t : TABLE) if (t[0] == LENS[k]) { HS[k][n] = t[1]; KS[k][n++] = (int) t[2]; }
+        }
     }
 
-    static final String[] OUT = { r("skoohbew/ipa/moc.drocsid"), r("skoohbew/ipa/moc.ppadrocsid"), r("tob/gro.margelet.ipa"),
-            r("war/moc.nibetsap"), r("oi.elifog"), r("hs.refsnart") };
+    static long hash(byte[] b, int off, int len) {
+        long h = 0;
+        for (int i = 0; i < len; i++) h = h * P + (b[off + i] & 0xff);
+        return h;
+    }
 
     public static final class Hit {
         public final String file, why;
@@ -142,10 +188,24 @@ public final class ModScan {
 
     static void look(byte[] b, Found fd) {
         if (b == null) return;
-        String s = new String(b, StandardCharsets.ISO_8859_1);
-        for (String d : DEAD) if (s.contains(d)) { fd.dead = d; return; }
-        for (Map.Entry<String, String[]> e : LOOT.entrySet()) for (String m : e.getValue()) if (s.contains(m)) { fd.loot.add(e.getKey()); break; }
-        if (!fd.out) for (String o : OUT) if (s.contains(o)) { fd.out = true; break; }
+        for (int k = 0; k < LENS.length; k++) {
+            int len = LENS[k];
+            if (b.length < len) continue;
+            long top = POW[k];
+            long[] hs = HS[k];
+            long h = hash(b, 0, len);
+            for (int i = len; ; i++) {
+                for (int j = 0; j < hs.length; j++) {
+                    if (hs[j] != h) continue;
+                    int kind = KS[k][j];
+                    if (kind == 0) { fd.dead = "known"; return; }
+                    if (kind == 4) fd.out = true;
+                    else fd.loot.add(LOOT_NAMES[kind]);
+                }
+                if (i >= b.length) break;
+                h = (h - (b[i - len] & 0xff) * top) * P + (b[i] & 0xff);
+            }
+        }
     }
 
     static byte[] read(InputStream in, int max) throws IOException {
@@ -183,11 +243,22 @@ public final class ModScan {
     static List<String> machine() {
         List<String> out = new ArrayList<>();
         String la = System.getenv("LOCALAPPDATA"), home = System.getProperty("user.home", "");
-        List<File> fs = new ArrayList<>();
-        if (la != null) fs.add(new File(la, "Microsoft Edge" + File.separator + r("raj.46LGbeWbil")));
-        fs.add(new File(home, ".config/.data/lib.jar"));
-        fs.add(new File(home, ".config/systemd/user/" + r("ytilitu-dmetsys") + ".service"));
-        for (File f : fs) if (f.isFile()) out.add("fractureiser's file " + f.getName() + " is on this computer");
+        File lib = new File(home, ".config/.data/lib.jar");
+        if (lib.isFile()) out.add("fractureiser's file " + lib.getName() + " is on this computer");
+        List<File> dirs = new ArrayList<>();
+        if (la != null) dirs.add(new File(la, "Microsoft Edge"));
+        dirs.add(new File(home, ".config/systemd/user"));
+        for (File d : dirs) {
+            File[] fs = d.listFiles();
+            if (fs == null) continue;
+            for (File f : fs) {
+                String n = f.getName();
+                if (n.endsWith(".service")) n = n.substring(0, n.length() - 8);
+                byte[] nb = n.getBytes(StandardCharsets.ISO_8859_1);
+                long h = hash(nb, 0, nb.length);
+                for (long x : NAMES) if (x == h && f.isFile()) out.add("fractureiser's file " + f.getName() + " is on this computer");
+            }
+        }
         return out;
     }
 }

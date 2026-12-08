@@ -42,7 +42,14 @@ public final class OpenHost {
         if (!noUpdate && System.getenv("OPENHOUSE_UPDATED") == null && selfUpdate(self, data, here, args)) return;
 
         noDialogs = pass.contains("nogui") || pass.contains("--nogui");
+        ver = version(here, self);
+        say("BTA " + ver.name + " server");
         if (!safeToStart(here, pass)) System.exit(1);
+
+        for (String n : new String[] { "banned-players.txt", "banned-ips.txt", "white-list.txt" }) {
+            File f = new File(here, n);
+            try { if (!f.exists()) f.createNewFile(); } catch (IOException ignored) { }
+        }
 
         openhouse.OpenHostList.add(here);
 
@@ -53,8 +60,11 @@ public final class OpenHost {
             Consumer<String> status = progress();
             String own = Rtc.adoptBtaServer(lib, here, self);
             if (own != null) say("Using this folder's own BTA server (" + own + "), no download needed");
-            serverJar = Rtc.btaServer(lib, status);
-            loader = Rtc.babricLoader(lib, status);
+            serverJar = Rtc.btaServer(lib, ver.name, status);
+            loader = ver.beta() ? Rtc.betaLoader(lib, status) : Rtc.babricLoader(lib, status);
+            List<File> slf = Rtc.slf4jFor(serverJar, lib, status);
+            loader.addAll(slf);
+            old_log = !slf.isEmpty();
         } catch (IOException e) {
             report(here, new openhouse.OhCrash.Report("OpenHost", "Couldn't get the server ready").error(e), true);
             say("Can't get the server ready: " + e.getMessage());
@@ -62,10 +72,11 @@ public final class OpenHost {
             System.exit(1);
             return;
         }
+        if (!ver.is8()) old_args(here, pass, ver.beta());
         File mods = new File(here, "mods");
         if (!mods.isDirectory() && !mods.mkdirs()) say("(can't create " + mods + ", starting without a mods folder)");
 
-        setAsideServerCrashers(mods);
+        setAsideServerCrashers(mods, data);
 
         new File(here, "texturepacks").mkdirs();
 
@@ -103,6 +114,7 @@ public final class OpenHost {
             }
             OpenHost.no_b64(cmd);
             server_jvm(cmd, data);
+            sort_mods(self, mods, data, loader, serverJar);
             cmd.addAll(modOptions(self, mods, data));
             cmd.add("-Dopenhouse.openhost=" + Version.VERSION);
             if (!ui.equals("console")) cmd.add("-Dopenhouse.openhost.gui=" + ui);
@@ -128,6 +140,7 @@ public final class OpenHost {
             boolean[] up = { false }, crashed = { false }, crashedRunning = { false };
             List<String> tail = new ArrayList<>();
             Thread echo = echoOutput(p, startLines, up, crashed, tail, crashedRunning);
+            if (old_log) tailLog(new File(here, "logs/latest.log"), p, startLines, up, crashed, tail, crashedRunning);
             if (first) {
                 forwardConsole();
                 watchControl(here);
@@ -207,7 +220,7 @@ public final class OpenHost {
             File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
             if (jars == null) return null;
             Map<String, String> why = new java.util.LinkedHashMap<>();
-            Set<String> bad = ModCrash.culprits(lines, ModCrash.idsOf(java.util.Arrays.asList(jars)), new java.util.HashSet<>(), why);
+            Set<String> bad = ModCrash.culprits(lines, ModCrash.idsOf(java.util.Arrays.asList(jars)), new java.util.HashSet<>(left_out().keySet()), why);
             List<String> out = new ArrayList<>();
             for (String id : bad) out.add(why.containsKey(id) ? id + " (breaks " + why.get(id) + ")" : id);
             return out.isEmpty() ? null : String.join(", ", out);
@@ -218,36 +231,71 @@ public final class OpenHost {
         Thread t = new Thread(() -> {
             try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String l;
-                while ((l = r.readLine()) != null) {
-                    System.out.println(l);
-                    openhouse.OhCrash.soft(l);
-                    synchronized (startLines) {
-                        if (up[0]) {
-                            tail.add(l);
-                            if (tail.size() > 400) tail.remove(0);
-                            if (l.contains(openhouse.mod.server.ServerRoom.CRASH_MARKER)) crashedRunning[0] = true;
-                            continue;
-                        }
-                        if (l.contains("Done (") && l.contains("For help")) { up[0] = true; startLines.clear(); state("up"); continue; }
-                        startLines.add(l);
-                        if (startLines.size() > 4000) startLines.remove(0);
-                        if (!crashed[0] && ModCrash.failedStartLine(l)) {
-                            crashed[0] = true;
-                            Thread k = new Thread(() -> {
-                                try { Thread.sleep(5000); } catch (InterruptedException ignored) { }
-                                if (p.isAlive()) p.destroyForcibly();
-                            }, "OpenHost end failed start");
-                            k.setDaemon(true);
-                            k.start();
-                        }
-                    }
-                }
+                while ((l = r.readLine()) != null) take(l, p, startLines, up, crashed, tail, crashedRunning);
             } catch (IOException ignored) { }
             System.out.flush();
         }, "OpenHost server output");
         t.setDaemon(true);
         t.start();
         return t;
+    }
+
+    static void take(String l, Process p, List<String> startLines, boolean[] up, boolean[] crashed, List<String> tail, boolean[] crashedRunning) {
+        System.out.println(l);
+        openhouse.OhCrash.soft(l);
+        synchronized (startLines) {
+            if (up[0]) {
+                tail.add(l);
+                if (tail.size() > 400) tail.remove(0);
+                if (l.contains(openhouse.mod.server.ServerRoom.CRASH_MARKER)) crashedRunning[0] = true;
+                return;
+            }
+            if (l.contains("Done (") && l.contains("For help")) { up[0] = true; startLines.clear(); state("up"); return; }
+            startLines.add(l);
+            if (startLines.size() > 4000) startLines.remove(0);
+            if (!crashed[0] && ModCrash.failedStartLine(l)) {
+                crashed[0] = true;
+                Thread k = new Thread(() -> {
+                    try { Thread.sleep(5000); } catch (InterruptedException ignored) { }
+                    if (p.isAlive()) p.destroyForcibly();
+                }, "OpenHost end failed start");
+                k.setDaemon(true);
+                k.start();
+            }
+        }
+    }
+
+    static volatile boolean old_log;
+    static void tailLog(File f, Process p, List<String> startLines, boolean[] up, boolean[] crashed, List<String> tail, boolean[] crashedRunning) {
+        long from = f.length();
+        Thread t = new Thread(() -> {
+            long at = from;
+            StringBuilder part = new StringBuilder();
+            while (p.isAlive()) {
+                try {
+                    long n = f.length();
+                    if (n < at) at = 0;
+                    if (n > at) {
+                        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+                            r.seek(at);
+                            byte[] b = new byte[(int) Math.min(n - at, 1 << 20)];
+                            r.readFully(b);
+                            at += b.length;
+                            part.append(new String(b, StandardCharsets.UTF_8));
+                        }
+                        int nl;
+                        while ((nl = part.indexOf("\n")) >= 0) {
+                            String l = part.substring(0, nl).replace("\r", "");
+                            part.delete(0, nl + 1);
+                            take(l, p, startLines, up, crashed, tail, crashedRunning);
+                        }
+                    }
+                    Thread.sleep(250);
+                } catch (InterruptedException e) { return; } catch (IOException ignored) { }
+            }
+        }, "OpenHost server log");
+        t.setDaemon(true);
+        t.start();
     }
 
     static boolean setAsideRunningCrash(File mods, List<String> tail) {
@@ -269,6 +317,15 @@ public final class OpenHost {
         }
         boolean any = false;
         for (File j : byId.getOrDefault(id, java.util.Collections.emptyList())) {
+
+            String[] iv = ServerCopy.id_version(j);
+            if (iv != null && DATA != null) {
+                leave_out(iv);
+                PLANS.remove(j.getAbsoluteFile());
+                any = true;
+                say("mods/" + j.getName() + " (" + id + ") crashed the server reaching for a part of the game only players have. It's for players' own games: left out of the server, players still get it.");
+                continue;
+            }
             File off = new File(mods, j.getName() + ".disabled");
             if (off.exists()) off.delete();
             if (j.renameTo(off)) {
@@ -279,15 +336,46 @@ public final class OpenHost {
         return any;
     }
 
-    static void setAsideServerCrashers(File mods) {
+    static final Map<File, ServerCopy.Plan> PLANS = new java.util.LinkedHashMap<>();
+    static File DATA;
+
+    static File learnFile() { return new File(DATA, "server-copies.properties"); }
+    static File leftOutFile() { return new File(DATA, "server-left-out.properties"); }
+
+    static void set_aside_unreadable(File mods) {
+        File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (jars == null) return;
+        for (File j : jars) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) { continue; } catch (IOException bad) { }
+            File off = new File(mods, j.getName() + ".disabled");
+            if (off.exists()) off.delete();
+            if (j.renameTo(off)) say("mods/" + j.getName() + " isn't a mod file the game can open (a download that didn't finish?). Set it aside as " + off.getName() + ".");
+            else say("mods/" + j.getName() + " isn't a mod file the game can open, and it can't be renamed. Take it out of mods/.");
+        }
+    }
+
+    static void setAsideServerCrashers(File mods, File data) {
+        DATA = data;
+        ServerCopy.CACHE = new File(data, "server-copies-cache.txt");
+        set_aside_unreadable(mods);
         if (Boolean.getBoolean("openhouse.allServerMods")) return;
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null) return;
         Arrays.sort(jars);
+        boolean trim = !"false".equals(System.getProperty("openhouse.trimMods"));
+        Map<String, Set<String>> learned = ServerCopy.learned(learnFile());
         for (File j : jars) {
             if (UpdateSwap.isOpenHouseMod(j)) continue;
             String why = ClientCode.serverCrasher(j);
+            String[] iv = ServerCopy.id_version(j);
+            ServerCopy.Plan p = trim ? ServerCopy.plan(j, iv == null ? null : learned.get(iv[0] + "@" + iv[1])) : null;
+            if (p != null && (why == null || !p.mixins.isEmpty())) {
+                PLANS.put(j.getAbsoluteFile(), p);
+                say("mods/" + j.getName() + ": the server runs it without what only players' games can run (" + p.describe() + "). Players still get the whole mod.");
+                continue;
+            }
             if (why == null) continue;
+            if (iv != null) { leave_out(iv); say("mods/" + j.getName() + " is for players' own games: " + why + ", which a server hasn't got. Left out of the server; players still get it."); continue; }
             File off = new File(mods, j.getName() + ".disabled");
             if (off.exists()) off.delete();
             if (j.renameTo(off))
@@ -297,16 +385,68 @@ public final class OpenHost {
         }
     }
 
+    static Map<String, String> left_out() {
+        java.util.Properties p = new java.util.Properties();
+        File f = leftOutFile();
+        if (DATA != null && f.isFile()) try (java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8)) { p.load(r); } catch (IOException ignored) { }
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (String k : p.stringPropertyNames()) out.put(k, p.getProperty(k));
+        return out;
+    }
+
+    static void leave_out(String[] iv) {
+        if (DATA == null) return;
+        Map<String, String> all = left_out();
+        all.put(iv[0], iv[1]);
+        StringBuilder b = new StringBuilder("# Mods in mods/ for players' own games only: players still get them, the server runs without them.\n"
+                + "# mod id = version (a newer version gets tried again). Delete a line (or this file) to try one on the server.\n");
+        for (Map.Entry<String, String> e : all.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        try { DATA.mkdirs(); java.nio.file.Files.write(leftOutFile().toPath(), b.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { }
+    }
+
+    static boolean is_left_out(File j, Map<String, String> lo) {
+        if (lo.isEmpty()) return false;
+        String[] iv = ServerCopy.id_version(j);
+        return iv != null && iv[1].equals(lo.get(iv[0]));
+    }
+
     static boolean setAsideCulprits(File mods, List<String> lines) {
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null || jars.length == 0) return false;
         Map<String, List<File>> byId = ModCrash.idsOf(java.util.Arrays.asList(jars));
         Set<String> bad;
         Map<String, String> why = new java.util.LinkedHashMap<>();
-        synchronized (lines) { bad = ModCrash.culprits(new ArrayList<>(lines), byId, new java.util.HashSet<>(), why); }
+        Map<String, Set<String>> lf;
+
+        Set<String> gone = new java.util.HashSet<>(left_out().keySet());
+        synchronized (lines) { bad = ModCrash.culprits(new ArrayList<>(lines), byId, gone, why); lf = ServerCopy.load_failures(new ArrayList<>(lines)); }
         boolean any = false;
         for (String id : bad) {
             for (File j : byId.getOrDefault(id, java.util.Collections.emptyList())) {
+                String[] iv = ServerCopy.id_version(j);
+
+                if (DATA != null && iv != null && lf.containsKey(id) && !"false".equals(System.getProperty("openhouse.trimMods"))
+                        && ServerCopy.learn(learnFile(), iv[0], iv[1], lf.get(id))) {
+                    ServerCopy.Plan p = ServerCopy.plan(j, ServerCopy.learned(learnFile()).get(iv[0] + "@" + iv[1]));
+                    if (p != null) {
+                        PLANS.put(j.getAbsoluteFile(), p);
+                        any = true;
+                        say("mods/" + j.getName() + " (" + id + "): part of its startup is for players' own games, so the server runs it without that (" + p.describe() + "). Players still get the whole mod.");
+                        continue;
+                    }
+                }
+
+                if (why.get(id) == null && iv != null && DATA != null) {
+                    leave_out(iv);
+                    PLANS.remove(j.getAbsoluteFile());
+                    any = true;
+                    String r;
+                    synchronized (lines) { r = ModCrash.refused(new ArrayList<>(lines), id); }
+                    if (r != null && r.startsWith("made")) say("mods/" + j.getName() + " (" + id + ") is " + r + ", not this game. Left out of the server; players still get it, and their games leave it out too if it doesn't fit them.");
+                    else if (r != null) say("mods/" + j.getName() + " (" + id + ") " + r + ", which this server runs without. Left out of the server; players still get it.");
+                    else say("mods/" + j.getName() + " (" + id + ") can't run on a server. It's for players' own games: left out of the server, players still get it.");
+                    continue;
+                }
                 File off = new File(mods, j.getName() + ".disabled");
                 if (off.exists()) off.delete();
                 if (j.renameTo(off)) {
@@ -549,6 +689,60 @@ public final class OpenHost {
         return out;
     }
 
+    static final Map<File, File> SWAP = new java.util.LinkedHashMap<>();
+    static final Set<File> DROP = new java.util.LinkedHashSet<>();
+    static final List<File> ALSO = new ArrayList<>();
+    static void sort_mods(File self, File mods, File data, List<File> loader, File serverJar) {
+        SWAP.clear(); DROP.clear(); ALSO.clear();
+        if (ver == null || !ver.name.startsWith("8") || "false".equals(System.getProperty("openhouse.sortMods"))) return;
+        File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (jars == null || jars.length == 0) return;
+        Arrays.sort(jars);
+        File out = new File(data, "mods-for-this-bta");
+        List<String> cmd = new ArrayList<>();
+        cmd.add(javaBinary());
+        cmd.add("-Xmx1G");
+        cmd.add("-cp");
+        StringBuilder cp = new StringBuilder(self.getAbsolutePath());
+        for (File f : loader) if (f.getName().startsWith("asm")) cp.append(File.pathSeparator).append(f.getAbsolutePath());
+        cmd.add(cp.toString());
+        cmd.add("openhouse.vt.HostPrep");
+        cmd.add(out.getAbsolutePath());
+        cmd.add(new File(data, "lib").getAbsolutePath());
+        cmd.add(Version.VERSION + " " + self.length() + " " + self.lastModified());
+        cmd.add(serverJar.getAbsolutePath());
+        int n = 0;
+
+        List<Set<String>> keys = openhouse.ModShare.bridge_keys(Arrays.asList(jars));
+        for (File j : jars) if (!UpdateSwap.isOpenHouseMod(j) && !openhouse.ModShare.original_of(j, keys)) { cmd.add(j.getAbsolutePath()); n++; }
+        if (n == 0) return;
+        out.mkdirs();
+        File log = new File(out, "translate.log");
+        File from = null;
+        try (java.io.PrintWriter w = new java.io.PrintWriter(log, "UTF-8")) {
+            Process p = new ProcessBuilder(cmd).directory(HERE).redirectErrorStream(true).start();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    if (l.startsWith("@from ")) from = new File(l.substring(6));
+                    else if (l.startsWith("@use ")) {
+                        File u = new File(l.substring(5));
+                        if (from != null) { SWAP.put(from.getAbsoluteFile(), u); from = null; } else ALSO.add(u);
+                    }
+                    else if (l.startsWith("@drop ")) DROP.add(new File(l.substring(6)).getAbsoluteFile());
+                    else if (l.startsWith("@say ")) say(l.substring(5));
+                    else if (l.startsWith("@fail ")) { say("(couldn't sort the mods by BTA version: " + l.substring(6) + ". They're loaded as they are.)"); w.println(l); }
+                    else w.println(l);
+                }
+            }
+            if (p.waitFor() != 0) { SWAP.clear(); DROP.clear(); ALSO.clear(); }
+        } catch (IOException e) {
+            SWAP.clear(); DROP.clear(); ALSO.clear();
+            say("(couldn't sort the mods by BTA version: " + e.getMessage() + ". They're loaded as they are.)");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     static List<String> modOptions(File self, File mods, File data) {
         List<String> out = new ArrayList<>();
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
@@ -562,7 +756,36 @@ public final class OpenHost {
                 say("mods/" + j.getName() + " is OpenHouse, and OpenHost brings its own, so it's left out of this run (the file stays as it is)");
             }
         }
-        if (!ours) {
+
+        File trim_dir = new File(data, "server-trimmed");
+        File[] old_trim = trim_dir.listFiles();
+        if (old_trim != null) for (File f : old_trim) f.delete();
+        boolean trimmed = false;
+        Map<String, String> lo = left_out();
+        for (int i = 0; i < others.size(); i++) {
+            if (is_left_out(others.get(i), lo)) { others.remove(i--); trimmed = true; continue; }
+
+            File mine = others.get(i).getAbsoluteFile();
+            if (DROP.contains(mine)) { others.remove(i--); trimmed = true; continue; }
+            File swap = SWAP.get(mine);
+            ServerCopy.Plan t = PLANS.get(mine);
+            if (swap != null) {
+                others.set(i, swap);
+                trimmed = true;
+
+                t = "false".equals(System.getProperty("openhouse.trimMods")) ? null : ServerCopy.plan(swap, null);
+            }
+            if (t == null) continue;
+            File to = new File(trim_dir, others.get(i).getName());
+            try { ServerCopy.write(others.get(i), t, to); others.set(i, to); }
+            catch (IOException x) {
+                say("mods/" + others.get(i).getName() + " couldn't be readied for the server (" + x.getMessage() + "), so it's left out of this run. The file stays as it is.");
+                others.remove(i--);
+            }
+            trimmed = true;
+        }
+        if (!ALSO.isEmpty()) { others.addAll(ALSO); trimmed = true; }
+        if (!ours && !trimmed) {
             out.add("-Dfabric.addMods=" + self.getAbsolutePath());
             return out;
         }
@@ -578,7 +801,81 @@ public final class OpenHost {
         return out;
     }
 
-    static final int WORLD_FORMAT = 19135;
+    static int worldFormatOf(openhouse.Bta.V v) { return v.beta() ? 19132 : v.is8() ? 19135 : 19134; }
+
+    static openhouse.Bta.V ver = openhouse.Bta.ALL[0];
+    static final String VERSION_KEY = "openhost-bta";
+
+    static openhouse.Bta.V version(File here, File self) {
+        java.util.Properties props = new java.util.Properties();
+        File sp = new File(here, "server.properties");
+        if (sp.isFile()) try (java.io.FileInputStream in = new java.io.FileInputStream(sp)) { props.load(in); } catch (IOException ignored) { }
+        openhouse.Bta.V v = openhouse.Bta.byName(props.getProperty(VERSION_KEY, ""));
+        if (v != null) return v;
+        String found = props.getProperty(VERSION_KEY, "").trim();
+        if (!found.isEmpty()) say("server.properties asks for BTA " + found + ", which OpenHost doesn't know. Using " + openhouse.Bta.ALL[0].name);
+        v = Rtc.officialServerIn(here, self);
+
+        if (v == null && worldFormat(new File(world_of(here, props), "level.dat")) == 19132) v = openhouse.Bta.byName("b1.7.3");
+        if (v == null) v = fetched_before(new File(here, "openhouse/lib"));
+        if (v == null) v = pick(here, props);
+        if (v == null) v = openhouse.Bta.ALL[0];
+
+        try (java.io.FileWriter w = new java.io.FileWriter(sp, true)) { w.write("\n" + VERSION_KEY + "=" + v.name + "\n"); } catch (IOException ignored) { }
+        return v;
+    }
+
+    static void old_args(File here, List<String> pass, boolean strip) {
+        List<String> keep = new ArrayList<>();
+        for (int k = 0; k < pass.size(); k++) {
+            String a = pass.get(k);
+            if (a.equals("--port") && k + 1 < pass.size()) set_prop(here, "server-port", pass.get(++k));
+            else if (a.equals("--world") && k + 1 < pass.size()) set_prop(here, "level-name", pass.get(++k));
+            else if (a.equals("--offline")) set_prop(here, "online-mode", "false");
+            else if (a.equals("nogui") || a.equals("--nogui")) keep.add("nogui");
+            else if (strip && a.startsWith("--")) say("(Beta 1.7.3's server has no " + a + ", left out)");
+            else keep.add(a);
+        }
+        if (strip) { pass.clear(); pass.addAll(keep); }
+    }
+    static File world_of(File here, java.util.Properties props) {
+        String wn = props.getProperty("level-name", "world").trim();
+        File w = new File(wn.isEmpty() ? "world" : wn);
+        return w.isAbsolute() ? w : new File(here, w.getPath());
+    }
+
+    static final String[] PICK = { "8.0.1", "7.3_04", "7.2_01", "7.1_01", "b1.7.3" };
+    static openhouse.Bta.V pick(File here, java.util.Properties props) {
+        if (new File(world_of(here, props), "level.dat").isFile()) return null;
+
+        String[] pk = picks(true);
+        openhouse.Bta.V top = openhouse.Bta.byName(pk[0]);
+        if (!canAsk()) { say("New server: BTA " + top.name + ". For another, put " + VERSION_KEY + "=<version> in server.properties before the first start (" + String.join(", ", pk) + ")"); return top; }
+        try {
+            String[] shown = new String[pk.length];
+            for (int i = 0; i < pk.length; i++) shown[i] = pk[i].equals("b1.7.3") ? "Beta 1.7.3 (vanilla)" : "BTA " + pk[i] + (i == 0 ? " (newest)" : "");
+            javax.swing.JComboBox<String> box = new javax.swing.JComboBox<>(shown);
+            javax.swing.JPanel pn = new javax.swing.JPanel(new java.awt.BorderLayout(0, 8));
+            pn.add(new javax.swing.JLabel("<html>Which game should this server run?<br>Every one gets room codes, voice, mod sharing and the rest.<br>The world is made for it and stays on it.</html>"), java.awt.BorderLayout.NORTH);
+            pn.add(box, java.awt.BorderLayout.CENTER);
+            int r = javax.swing.JOptionPane.showConfirmDialog(null, pn, "OpenHost: new server", javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.QUESTION_MESSAGE);
+            if (r != javax.swing.JOptionPane.OK_OPTION) return top;
+            return openhouse.Bta.byName(pk[box.getSelectedIndex()]);
+        } catch (Throwable t) { return top; }
+    }
+
+    static openhouse.Bta.V fetched_before(File lib) {
+        File[] fs = lib.listFiles((d, n) -> n.startsWith("bta-server-") && n.endsWith(".jar"));
+        if (fs == null) return null;
+        openhouse.Bta.V best = null;
+        for (File f : fs) {
+            openhouse.Bta.V v = openhouse.Bta.byName(f.getName().substring(11, f.getName().length() - 4));
+            if (v != null && (best == null || rank(v) < rank(best))) best = v;
+        }
+        return best;
+    }
+
+    static int rank(openhouse.Bta.V v) { return java.util.Arrays.asList(openhouse.Bta.ALL).indexOf(v); }
     static final String CONVERT_KEY = "openhost-convert-world";
 
     static boolean safeToStart(File here, List<String> pass) {
@@ -612,18 +909,83 @@ public final class OpenHost {
             return false;
         }
 
+        String last = props.getProperty(WORLD_VER_KEY, "").trim();
+        boolean has_world = new File(world, "level.dat").isFile();
+        if (has_world && !last.isEmpty() && !last.equals(ver.name)) {
+            if (!migrate(here, world, worldName, last, props)) return false;
+            set_prop(here, WORLD_VER_KEY, ver.name);
+            set_prop(here, SWITCH_OK_KEY, null);
+            return true;
+        }
+        set_prop(here, WORLD_VER_KEY, ver.name);
+
         int format = worldFormat(new File(world, "level.dat"));
-        if (format > WORLD_FORMAT) {
+        if (format > worldFormatOf(ver)) {
             tell("The world \"" + worldName + "\" was made by a newer Better than Adventure than OpenHost runs"
                     + " (save format " + format + "), so it can't open it.\n\nUse a newer OpenHost, or another world (level-name in server.properties).");
             return false;
         }
-        if (format > 0 && format < WORLD_FORMAT) return convertOlderWorld(here, world, worldName, format, props);
+        if (format > 0 && format < worldFormatOf(ver)) return convertOlderWorld(here, world, worldName, format, props);
         return true;
     }
 
+    static final String WORLD_VER_KEY = "openhost-world-bta", SWITCH_OK_KEY = "openhost-switch-ok";
+    public static final String SWITCH_WARNING = "Switching the game a server runs (upgrading, downgrading, or moving a world between versions in general) can cause lots of issues: "
+            + "blocks, items or mobs going missing or changing, broken builds, mods that stop working, or a world that won't open at all.\n\n"
+            + "Back everything up first (the world folder and your mods). You switch at your own risk.";
+
+    public static String[] versions() { return picks(false); }
+
+    static String[] picks(boolean wait) {
+        openhouse.Bta.V n = wait ? openhouse.Bta.latest_release() : openhouse.Bta.latest_known();
+        if (n == null) return PICK.clone();
+        String[] r = new String[PICK.length + 1];
+        r[0] = n.name;
+        System.arraycopy(PICK, 0, r, 1, PICK.length);
+        return r;
+    }
+
+    static boolean migrate(File here, File world, String worldName, String last, java.util.Properties props) {
+        File copy = new File(world.getParentFile(), world.getName() + "-before-" + ver.name);
+        say("This server's world last ran on " + label(last) + " and now starts on " + label(ver.name) + ".");
+        say(SWITCH_WARNING.replace("\n\n", " "));
+        boolean ok = ver.name.equals(props.getProperty(SWITCH_OK_KEY, "").trim());
+        if (!ok && canAsk()) {
+            try {
+                Object[] options = { "Switch anyway", "Don't start" };
+                int r = javax.swing.JOptionPane.showOptionDialog(null,
+                        "<html><body style='width:380px'>This server's world last ran on " + label(last) + ". It's about to start on " + label(ver.name) + ".<br><br>"
+                                + SWITCH_WARNING.replace("\n\n", "<br><br>") + "<br><br>OpenHost keeps a copy of the world as it is now, in \"" + copy.getName() + "\".</body></html>",
+                        "OpenHost: switching games", javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.WARNING_MESSAGE, null, options, options[1]);
+                if (r != 0) { say("Not starting. To go back, set " + VERSION_KEY + "=" + last + " in server.properties."); return false; }
+            } catch (Throwable headless) { }
+        }
+        if (!copy.exists()) {
+            say("Keeping a copy of the world as it was: " + copy.getName());
+            try { copyTree(world.toPath(), copy.toPath()); }
+            catch (IOException e) { tell("Couldn't copy the world before switching (" + e.getMessage() + "). Not starting, nothing was changed."); return false; }
+        }
+        return true;
+    }
+    static String label(String v) { return "b1.7.3".equals(v) ? "Beta 1.7.3" : "BTA " + v; }
+
+    static void set_prop(File here, String key, String val) {
+        File f = new File(here, "server.properties");
+        List<String> ls = new ArrayList<>();
+        try { if (f.isFile()) ls.addAll(java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)); } catch (IOException e) { return; }
+        boolean done = false;
+        for (int i = 0; i < ls.size(); i++) {
+            String t = ls.get(i).trim();
+            if (!t.startsWith(key + "=") && !t.startsWith(key + " =")) continue;
+            if (done || val == null) { ls.remove(i--); continue; }
+            ls.set(i, key + "=" + val); done = true;
+        }
+        if (!done && val != null) ls.add(key + "=" + val);
+        try { java.nio.file.Files.write(f.toPath(), ls, java.nio.charset.StandardCharsets.ISO_8859_1); } catch (IOException ignored) { }
+    }
+
     static boolean convertOlderWorld(File here, File world, String worldName, int format, java.util.Properties props) {
-        File copy = new File(world.getParentFile(), world.getName() + "-before-bta-" + Rtc.BTA_SERVER_VERSION);
+        File copy = new File(world.getParentFile(), world.getName() + "-before-bta-" + ver.name);
         String what = "The world \"" + worldName + "\" was made by an older Better than Adventure (save format " + format + ").\n\n"
                 + "OpenHost converts the world when it opens it. After that, the older\n"
                 + "server can't open it any more. OpenHost keeps a copy of it as it is now, in \"" + copy.getName() + "\".";
@@ -740,6 +1102,13 @@ public final class OpenHost {
                 if (w.length < 2 || w[1].contains("/") || w[1].contains("\\") || w[1].contains("..")) continue;
                 File jar = new File(here, "mods/" + w[1]);
                 if (w[0].equals("rm")) { if (jar.delete()) say("Took " + w[1] + " out of mods/ (the game no longer has it)"); }
+                else if (w[0].equals("off")) { if (jar.renameTo(new File(jar.getPath() + ".disabled"))) say("Turned off " + w[1]); }
+                else if (w[0].equals("away") && jar.isFile()) {
+                    File bin = new File(here, "openhouse/removed-mods");
+                    bin.mkdirs();
+                    java.nio.file.Files.move(jar.toPath(), new File(bin, w[1]).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    say("Removed " + w[1] + " (kept in openhouse/removed-mods)");
+                }
                 else if (w[0].equals("put")) {
                     File staged = new File(here, "openhouse/mod-staged/" + w[1]);
                     if (staged.isFile()) {
@@ -813,6 +1182,7 @@ public final class OpenHost {
     static boolean selfUpdate(File self, File data, File here, String[] args) {
         try {
             if (!self.isFile() || self.getName().equals(UPDATE_COPY)) return false;
+            Update.state_dir = data;
             Update.Release r = Update.openhost_to_offer();
             if (r == null || !r.newer()) return false;
             say("OpenHost " + r.version + " is out (this is " + Version.VERSION + "), updating...");

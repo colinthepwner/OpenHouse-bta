@@ -93,7 +93,6 @@ public final class ScreenUpdate extends Screen {
         renderBackground();
         I18n t = I18n.getInstance();
         int cx = width / 2, y = height / 4 - 10;
-        drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.update.title"), cx, y, 0xFFFFFF);
         List<String> lines = new ArrayList<>();
         int color = 0xA0A0A0;
         Update.Release r = release;
@@ -119,6 +118,7 @@ public final class ScreenUpdate extends Screen {
                 break;
             default:
         }
+        ScreenRoomCode.head(t.translateKey("gui.openhouse.update.title"), cx, y, 0xFFFFFF, 26 + lines.size() * 11, lines.toArray(new CharSequence[0]));
         int ly = y + 22;
         for (String l : lines) {
             drawStringCenteredShadow(fontRenderer, l, cx, ly, color);

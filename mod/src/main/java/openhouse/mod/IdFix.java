@@ -48,7 +48,7 @@ public final class IdFix {
     static synchronized Map<String, Integer> known() {
         if (known != null) return known;
         known = new java.util.LinkedHashMap<>();
-        if (!host.isEmpty()) return known;
+        if (host != null && !host.isEmpty()) return known;
         for (File f : new File[] { new File(data_dir(), "ids-moved.txt"), known_file() }) read_ids(f, known, true);
         for (Map.Entry<String, Integer> e : known.entrySet()) known_by_id.putIfAbsent(e.getValue(), e.getKey());
         return known;
@@ -71,7 +71,7 @@ public final class IdFix {
     static boolean unreadable;
 
     static synchronized void remember(String key, int id) {
-        if (!host.isEmpty() || Integer.valueOf(id).equals(known().get(key))) return;
+        if (host != null && !host.isEmpty() || Integer.valueOf(id).equals(known().get(key))) return;
         known.put(key, id);
         known_by_id.putIfAbsent(id, key);
         if (saving) return;

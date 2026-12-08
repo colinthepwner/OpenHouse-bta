@@ -21,6 +21,10 @@ public final class Locator {
     static final float SNEAK_MAX = 32;
     static final int DOT = 3;
 
+    static final double NAME_SCALE = 0.66;
+    static final double NAME_MIN = 0.0020;
+    static final double DOT_SIZE = 0.0024, DOT_MIN = 0.65;
+
     static final double PULL_IN = 16;
     static final boolean ON = !"0".equals(System.getProperty("openhouse.locator"));
 
@@ -51,20 +55,23 @@ public final class Locator {
     }
 
     static void draw_tags(Minecraft mc, float pt) {
-        if (!active(mc) || mc.thePlayer == null || mc.activeCamera == null) return;
+
+        boolean pl = active(mc), mk = Marks.active(mc);
+        if (!pl && !mk || mc.thePlayer == null || mc.activeCamera == null) return;
         Player me = mc.thePlayer;
         Player cam_mob = mc.activeCamera instanceof EntityCamera && ((EntityCamera) mc.activeCamera).mob instanceof Player ? (Player) ((EntityCamera) mc.activeCamera).mob : null;
         boolean i_spectate = me.getGamemode() == Gamemodes.SPECTATOR;
         EntityRendererDispatcher rd = EntityRendererDispatcher.instance;
         FontRenderer font = rd.font;
-        if (font == null) return;
+        if (font == null && Txt.NEW_W) return;
         look(mc, rd);
         FogManager.FogState fog = GLRenderer.getFogState();
         FogManager.FogState was = new FogManager.FogState();
         copy(fog, was);
         fog.disable();
         try {
-            for (Player p : mc.currentWorld.players) {
+            if (mk) Marks.draw(mc, rd, pt);
+            if (pl) for (Player p : mc.currentWorld.players) {
                 if (p == me || p == cam_mob || p.removed) continue;
                 if (p.getGamemode() == Gamemodes.SPECTATOR && !i_spectate) continue;
                 double x = p.xo + (p.x - p.xo) * pt - EntityRendererDispatcher.renderPosX;
@@ -92,11 +99,19 @@ public final class Locator {
     private static final java.nio.FloatBuffer cam = org.lwjgl.BufferUtils.createFloatBuffer(16);
     private static boolean cam_set;
 
+    private static final java.lang.invoke.MethodHandle gl_get = gl("glGetFloatv", "glGetFloat", int.class, java.nio.FloatBuffer.class),
+        gl_load = gl("glLoadMatrixf", "glLoadMatrix", java.nio.FloatBuffer.class);
+    private static java.lang.invoke.MethodHandle gl(String a, String b, Class<?>... args) {
+        java.lang.invoke.MethodType t = java.lang.invoke.MethodType.methodType(void.class, args);
+        for (String n : new String[] { a, b }) try { return java.lang.invoke.MethodHandles.publicLookup().findStatic(org.lwjgl.opengl.GL11.class, n, t); } catch (ReflectiveOperationException ignored) { }
+        return null;
+    }
+
     public static void cam_before_clouds() {
 
-        if (!openhouse.gate.Gate.v7()) return;
+        if (!openhouse.gate.Gate.v7() || gl_get == null || gl_load == null) return;
         cam.clear();
-        org.lwjgl.opengl.GL11.glGetFloatv(org.lwjgl.opengl.GL11.GL_MODELVIEW_MATRIX, cam);
+        try { gl_get.invokeExact(org.lwjgl.opengl.GL11.GL_MODELVIEW_MATRIX, cam); } catch (Throwable t) { return; }
         cam_set = true;
     }
 
@@ -104,7 +119,7 @@ public final class Locator {
         if (!cam_set) { draw_tags(mc, pt); return; }
         cam_set = false;
         org.lwjgl.opengl.GL11.glPushMatrix();
-        org.lwjgl.opengl.GL11.glLoadMatrixf(cam);
+        try { gl_load.invokeExact(cam); } catch (Throwable t) { org.lwjgl.opengl.GL11.glPopMatrix(); draw_tags(mc, pt); return; }
         try { draw_tags(mc, pt); } finally { org.lwjgl.opengl.GL11.glPopMatrix(); }
     }
 
@@ -150,7 +165,7 @@ public final class Locator {
         boolean sneak = p.isSneaking(), talking = openhouse.mod.voice.Voice.speaking(p.id);
 
         boolean dot = d > DOT_AT && !sneak;
-        float s = dot ? (float) (0.0062 * d) * swell(d) : (float) Math.max(0.026666667 * Math.max(1, Math.sqrt(d) / 2), 0.0047 * d);
+        float s = dot ? (float) (DOT_SIZE * d * Math.max(DOT_MIN, Math.pow(DOT_AT / d, 0.25))) * swell(d) : (float) Math.max(NAME_SCALE * 0.026666667 * Math.max(1, Math.sqrt(d) / 2), NAME_MIN * d);
         if (d > PULL_IN) { double k = PULL_IN / d; x *= k; y *= k; z *= k; s *= (float) k; }
         GLRenderer.pushFrame();
         GLRenderer.modelM4f().translate((float) x, (float) y, (float) z);
@@ -178,7 +193,7 @@ public final class Locator {
         }
         String name = p.getDisplayName();
         if (name == null || name.isEmpty()) name = p.username;
-        int half = font.stringWidth(name) / 2;
+        int half = openhouse.mod.Txt.width(name) / 2;
 
         float fa = Math.max(0.35F, Afk.alpha(p));
         GLRenderer.pushFrame();
@@ -201,7 +216,7 @@ public final class Locator {
         }
         t.draw();
         GLRenderer.popFrame();
-        font.render(name, -half, 0).setColor((int) (255 * fa) << 24 | col).call();
+        openhouse.mod.Txt.draw(name, -half, 0, (int) (255 * fa) << 24 | col, false);
         GLRenderer.popFrame();
     }
 

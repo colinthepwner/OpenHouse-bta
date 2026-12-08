@@ -46,9 +46,17 @@ public final class ScreenFirewall extends Screen {
         renderBackground();
         I18n t = I18n.getInstance();
         int cx = width / 2, y = height / 4 + 10;
-        drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.firewall.title"), cx, y, 0xFFFFFF);
-        y += 22;
         String k = block ? "gui.openhouse.firewall.block." : "gui.openhouse.firewall.ask.";
+
+        String title = t.translateKey("gui.openhouse.firewall.title");
+        int pw = Txt.width(title) + 26, ph = 22;
+        for (int i = 1; i <= 4; i++) { String line = t.translateKey(k + i); if (line.equals(k + i)) continue; pw = Math.max(pw, Txt.width(line)); ph += i == 1 ? 16 : 11; }
+        pw = Math.min(width - 16, pw + 24);
+        drawRect(cx - pw / 2, y - 10, cx + pw / 2, y + ph + 4, 0xC0101010);
+        int gx = cx - (20 + 6 + Txt.width(title)) / 2;
+        ScreenRoomCode.house(gx, y + 4 - 10, 20);
+        drawStringShadow(fontRenderer, title, gx + 26, y, 0xFFFFFF);
+        y += 22;
         for (int i = 1; i <= 4; i++) {
             String line = t.translateKey(k + i);
             if (line.equals(k + i)) continue;

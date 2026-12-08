@@ -16,7 +16,7 @@ public abstract class ScreenPagedIconMixin {
         if (stack == null || stack != RoomCodePage.icon()) { items.render(stack, x, y); return; }
         Screen s = (Screen) (Object) this;
         net.minecraft.client.render.TextureManager tm = s.mc.textureManager;
-        tm.bindTexture(tm.loadTexture("/assets/openhouse/gui/roomcode.png"));
+        tm.bindTexture(tm.loadTexture(openhouse.mod.Holiday.roomcode()));
 
         s.drawTexturedModalRect(x, y, 0, 0, 16, 16, 1.0 / 16, 1.0 / 16);
     }

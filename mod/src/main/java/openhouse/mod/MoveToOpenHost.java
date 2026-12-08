@@ -21,7 +21,7 @@ public final class MoveToOpenHost {
 
     static String blocked() {
         String v = LocalServer.gameVersion();
-        if (!"8.0.1".equals(v)) return "OpenHost runs BTA 8.0.1 worlds. This game is BTA " + v + ".";
+        if (openhouse.Bta.byName(v) == null) return "OpenHost doesn't know BTA " + v + " yet.";
         try { if (!openhouse.Rtc.self().isFile()) return "This game isn't running OpenHouse from a jar."; } catch (IOException e) { return e.getMessage(); }
         if (LocalServer.hosting()) return "Close the world first.";
         return null;
@@ -81,6 +81,9 @@ public final class MoveToOpenHost {
             w.write("pvp=true\n");
             w.write("white-list=false\n");
             w.write("openhost-ui=modern\n");
+
+            openhouse.Bta.V bv = openhouse.Bta.byName(LocalServer.gameVersion());
+            if (bv != null) w.write("openhost-bta=" + bv.name + "\n");
         }
 
         if (mc != null && mc.session != null)
@@ -157,11 +160,24 @@ public final class MoveToOpenHost {
         if (f.isFile()) {
             try {
                 String[] w = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim().split(" ");
-                boolean alive = w.length > 1 && ProcessHandle.of(Long.parseLong(w[1])).map(ProcessHandle::isAlive).orElse(false);
+
+                boolean alive = w.length > 1 && ProcessHandle.of(Long.parseLong(w[1])).filter(ProcessHandle::isAlive)
+                        .map(h -> h.info().command().map(c -> c.toLowerCase(java.util.Locale.ROOT).contains("java")).orElse(true)).orElse(false);
                 return alive && (!ready || w[0].equals("up"));
             } catch (Exception e) { return false; }
         }
-        return portTaken(s.port);
+
+        return portTaken(s.port) && java_in(s.folder);
+    }
+
+    static boolean java_in(File folder) {
+        String dir = folder.getAbsolutePath().toLowerCase(java.util.Locale.ROOT);
+        File jar = OpenHostList.jar(folder);
+        String jn = jar == null ? null : jar.getAbsolutePath().toLowerCase(java.util.Locale.ROOT);
+        return ProcessHandle.allProcesses().anyMatch(h -> {
+            String c = h.info().commandLine().orElse("").toLowerCase(java.util.Locale.ROOT);
+            return c.contains("java") && (c.contains(dir) || jn != null && c.contains(jn));
+        });
     }
 
     static boolean portTaken(int port) {

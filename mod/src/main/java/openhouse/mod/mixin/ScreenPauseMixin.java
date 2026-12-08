@@ -41,12 +41,12 @@ public abstract class ScreenPauseMixin {
             }
             s.buttons.add(b);
         } else if (LocalServer.hosting() && s.mc.isMultiplayerWorld()) {
-            s.buttons.add(new ButtonElement(CODE, x, y, 200 - ICON - 2, 20, codeLabel(s.mc, 200 - ICON - 2)));
+            s.buttons.add(new ButtonElement(CODE, x, y, 200 - ICON - 2, 20, codeLabel(s.mc, 200 - ICON - 2, false)));
             s.buttons.add(new ButtonElement(COPY, x + 200 - ICON, y, ICON, 20, ""));
             for (ButtonElement b : s.buttons) if (b.id == 1) b.displayString = t.translateKey("gui.openhouse.lan.button.close");
         }
         else if (s.mc.isMultiplayerWorld() && s.mc.currentWorld != null) {
-            ButtonElement b = new ButtonElement(JOINED, x, y, 200, 20, joinedLabel(s.mc, 200));
+            ButtonElement b = new ButtonElement(JOINED, x, y, 200, 20, joinedLabel(s.mc, 200, false));
             b.enabled = false;
             s.buttons.add(b);
         }
@@ -71,7 +71,7 @@ public abstract class ScreenPauseMixin {
     private static String fitLabel(Minecraft mc, String key, int width) {
         I18n t = I18n.getInstance();
         String full = t.translateKey(key);
-        return mc == null || mc.font == null || mc.font.stringWidth(full) <= width - 8 ? full : t.translateKey(key + ".short");
+        return mc == null || openhouse.mod.Txt.width(full) <= width - 8 ? full : t.translateKey(key + ".short");
     }
 
     @Inject(method = "render", at = @At("HEAD"))
@@ -79,8 +79,10 @@ public abstract class ScreenPauseMixin {
         openhouse$layout();
         Screen s = (Screen) (Object) this;
         for (ButtonElement b : s.buttons) {
-            if (b.id == CODE) b.displayString = codeLabel(s.mc, b.width);
-            if (b.id == JOINED) b.displayString = joinedLabel(s.mc, b.width);
+
+            boolean over = b.visible && mx >= b.xPosition && mx < b.xPosition + b.width && my >= b.yPosition && my < b.yPosition + b.height;
+            if (b.id == CODE) b.displayString = codeLabel(s.mc, b.width, openhouse.mod.Streamer.revealed(CODE, over));
+            if (b.id == JOINED) b.displayString = joinedLabel(s.mc, b.width, openhouse.mod.Streamer.revealed(JOINED, over));
             if (b.id == OPEN && b.enabled) b.displayString = openLabel(s.mc, b.width);
         }
     }
@@ -98,7 +100,8 @@ public abstract class ScreenPauseMixin {
             s.drawRect(x0, y0 + 1, x0 + 1, y1 - 1, c); s.drawRect(x1 - 1, y0 + 1, x1, y1 - 1, c);
         }
         if (code != null && code.visible && mx >= code.xPosition && mx < code.xPosition + code.width && my >= code.yPosition && my < code.yPosition + code.height)
-            s.drawStringCenteredShadow(s.fontRenderer, I18n.getInstance().translateKey("gui.openhouse.lan.button.code.tip"), s.width / 2, s.height - 14, 0xA0A0A0);
+            s.drawStringCenteredShadow(s.fontRenderer, I18n.getInstance().translateKey(openhouse.mod.Streamer.on() && !openhouse.mod.Streamer.revealed(CODE, true)
+                    ? "gui.openhouse.lan.button.code.tip.streamer" : "gui.openhouse.lan.button.code.tip"), s.width / 2, s.height - 14, 0xA0A0A0);
         for (ButtonElement b : s.buttons) {
             if (b.id == VOICE && b.visible) {
                 boolean off = !openhouse.mod.voice.VoiceCfg.on || openhouse.mod.voice.VoiceCfg.muted;
@@ -164,21 +167,21 @@ public abstract class ScreenPauseMixin {
     }
 
     private static void relabel(Screen s, ButtonElement b) {
-        if (b.id == CODE) b.displayString = codeLabel(s.mc, b.width);
-        if (b.id == JOINED) b.displayString = joinedLabel(s.mc, b.width);
+        if (b.id == CODE) b.displayString = codeLabel(s.mc, b.width, false);
+        if (b.id == JOINED) b.displayString = joinedLabel(s.mc, b.width, false);
         if (b.id == OPEN && b.enabled) b.displayString = openLabel(s.mc, b.width);
     }
 
     private static String openLabel(Minecraft mc, int width) {
         I18n t = I18n.getInstance();
         String full = t.translateKey("gui.openhouse.lan.button.open");
-        return mc == null || mc.font == null || mc.font.stringWidth(full) <= width - 8 ? full : t.translateKey("gui.openhouse.lan.button.open.short");
+        return mc == null || openhouse.mod.Txt.width(full) <= width - 8 ? full : t.translateKey("gui.openhouse.lan.button.open.short");
     }
 
-    private static String codeLabel(Minecraft mc, int width) {
+    private static String codeLabel(Minecraft mc, int width, boolean revealed) {
         I18n t = I18n.getInstance();
         LocalServer ls = LocalServer.current();
-        String code = ls == null ? null : ls.code;
+        String code = ls == null ? null : openhouse.mod.Streamer.shown(ls.code, revealed);
         String[] tries;
         if (code == null && ls != null && ls.roomProblem != null) tries = new String[] { t.translateKey("gui.openhouse.lan.button.blocked"), t.translateKey("gui.openhouse.lan.button.blocked.short") };
         else if (code == null) tries = new String[] { t.translateKey("gui.openhouse.lan.button.nocode"), t.translateKey("gui.openhouse.lan.button.nocode.short") };
@@ -189,17 +192,18 @@ public abstract class ScreenPauseMixin {
                     t.translateKeyAndFormat(pub ? "gui.openhouse.lan.button.code.short.public" : "gui.openhouse.lan.button.code.short", code), code };
         }
 
-        for (String l : tries) if (mc == null || mc.font == null || mc.font.stringWidth(l) <= width - 8) return l;
+        for (String l : tries) if (mc == null || openhouse.mod.Txt.width(l) <= width - 8) return l;
         return tries[tries.length - 1];
     }
 
-    private static String joinedLabel(Minecraft mc, int width) {
+    private static String joinedLabel(Minecraft mc, int width, boolean revealed) {
         I18n t = I18n.getInstance();
         String code = OpenHouseMod.joinedRoom();
         if (code == null || code.isEmpty()) code = openhouse.mod.voice.Voice.server_code();
         if (code == null || code.isEmpty()) return t.translateKey("gui.openhouse.lan.button.open");
+        code = openhouse.mod.Streamer.shown(code, revealed);
         String[] tries = { t.translateKeyAndFormat("gui.openhouse.lan.button.joined", code), t.translateKeyAndFormat("gui.openhouse.lan.button.joined.short", code), code };
-        for (String l : tries) if (mc == null || mc.font == null || mc.font.stringWidth(l) <= width - 8) return l;
+        for (String l : tries) if (mc == null || openhouse.mod.Txt.width(l) <= width - 8) return l;
         return tries[tries.length - 1];
     }
 

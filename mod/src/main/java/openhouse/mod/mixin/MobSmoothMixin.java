@@ -71,10 +71,12 @@ public abstract class MobSmoothMixin {
         ((Entity) (Object) this).setPos(openhouse$x, openhouse$y, openhouse$z);
     }
 
-    @Inject(method = "tryToDespawn", at = @At("HEAD"))
+    @Inject(method = "tryToDespawn", at = @At("HEAD"), cancellable = true)
     private void openhouse$frozen(CallbackInfo ci) {
         Mob me = (Mob) (Object) this;
-        if (openhouse$sm == null || me.world == null || !me.world.isClientSide) return;
+        if (me.world == null || !me.world.isClientSide) return;
+        ci.cancel();
+        if (openhouse$sm == null) return;
         me.xo = me.x; me.yo = me.y; me.zo = me.z; me.yRotO = me.yRot; me.xRotO = me.xRot;
         me.yBodyRotO = me.yBodyRot; me.walkAnimSpeedO = me.walkAnimSpeed;
         openhouse$place(ci);

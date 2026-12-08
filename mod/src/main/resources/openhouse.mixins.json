@@ -6,8 +6,8 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "mixins": ["NetworkManagerMixin", "PlayerHurtMixin", "ItemIdMixin", "BlockIdMixin", "KeepFixMixin", "KeepChunkMixin", "KeepInventoryMixin", "LostDimMixin", "LevelDimMixin"],
-  "client": ["StartWorldDimMixin", "E4VoiceQuietMixin", "E4VoiceKeysMixin", 
+  "mixins": ["BlockLogicKeepMixin", "BlockFlags7Mixin", "PistonFlag7Mixin", "ZipShareLangMixin", "BiomeLaterMixin", "BiomeLaterMapMixin", "NetworkManagerMixin", "SameDataMixin", "PlayerHurtMixin", "ItemIdMixin", "BlockIdMixin", "KeepFixMixin", "KeepChunkMixin", "KeepInventoryMixin", "LostDimMixin", "LevelDimMixin", "PayloadFullMixin", "DimGapMixin", "Bucket7Mixin", "Bucket7KeepMixin", "CommandGuardMixin", "CommandFitMixin", "PlayerListOnceMixin", "RecipeParseMixin", "NewerUnfinalMixin", "SovCommandsMixin", "SovPlayerMixin"],
+  "client": ["SovChatSuggestMixin", "SovRootsMixin", "SovChatFixMixin", "SovChatFixMpMixin", "SovScreenChatMixin", "Settings7EarlyMixin", "RespawnIdMixin", "DeathHoldMixin", "VoiceKeyMixin", "WorldTypeSunMixin", "WorldSunMixin", "ZipShareTexMixin", "ZipSharePackMixin", "SoundWakeMixin", "DirtyFastMixin", "DirtyFastChunkMixin", "NoSpinMixin", "CaveCullMixin", "CaveCullChunkMixin", "CaveCullBuildMixin", "FrustumFastMixin", "FrustumFastCullMixin", "RainFastMixin", "ParticleFastMixin", "PreLoadMixin", "PreLoadKeepMixin", "ChunkSettleMixin", "ChunkSettleMpMixin", "StartWorldDimMixin", "ModMenuIconMixin", "OldConnectMixin", "GroundHoldMixin", "NickNameMixin", "PlayerListNamesMixin", "PlayerListNamesOldMixin", "StreamerChatMixin", "StreamerChatOldMixin", "PlayerControllerAccessor", "DigRenderMixin", "FxSeenMixin", "PlantFixMixin", "PlantFixOldMixin", "MenuSlotGuardMixin", "ArmorSlotsMixin", "HandoffWindowMixin", "LangGuessMixin", "LangGuessFormatMixin","E4VoiceQuietMixin", "E4VoiceKeysMixin", 
     "ScreenPagedAccessor",
     "ScreenPagedIconMixin",
     "ScreenSelectServerMixin",
@@ -24,7 +24,10 @@
     "ServerManagerMixin",
     "MobRendererPlayerMixin",
     "MobRendererAfkMixin",
+    "AfkHold8Mixin", "AfkShadow8Mixin",
+    "AfkLate8Mixin",
     "GetSkinUrlThreadMixin",
+    "ThreadDownloadImageMixin",
     "PacketHandlerClientMixin",
     "MobSmoothMixin",
     "MobPacketTimeMixin",
@@ -42,9 +45,14 @@
     "GameStreamRefMixin"
   ],
   "server": [
+    "server.SovServerTickMixin", "server.SovPlayerListMixin", "server.SovAdminMixin",
     "server.MinecraftServerMixin",
-    "server.PacketHandlerLoginMixin",
+    "server.DimOrderMixin",
+    "server.EmptySeasonsMixin",
+    "server.DigControllerMixin",
+    "server.PacketHandlerLoginMixin", "server.GuidebookKeepMixin",
     "server.PlayerListMixin",
+    "server.BetaGamemodeMixin",
     "server.PlayerServerMixin",
     "server.ServerGuiMixin",
     "server.NoSoundMixin", "server.ModSoundsMixin",
@@ -52,9 +60,12 @@
     "server.MulticastMixin",
     "server.VoiceTickMixin",
     "server.MobTrackMixin",
+    "server.MobTrackEntryMixin",
     "server.MobLookMixin",
     "server.MobTargetAfkMixin",
     "server.ChatSpamMixin",
-    "server.SeamlessMixin"
+    "server.PlayerListBoxMixin",
+    "server.SeamlessMixin",
+    "server.FxForwardMixin"
   ]
 }

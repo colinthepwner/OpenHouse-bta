@@ -30,16 +30,111 @@ public final class OpenHouseMod implements ClientModInitializer {
 
     private static volatile String autoJoin = System.getProperty("openhouse.autojoin");
     public static final String PACK = System.getProperty("openhouse.pack", "");
+    private static boolean spaceChecked;
     private static volatile ScreenMainMenu titlePending;
-    private static boolean updateOffered;
+    private static boolean netShown;
+    private static boolean dropShown;
+    private static ScreenDropIn drop_scr;
 
     public static void titleScreen(ScreenMainMenu menu) {
         titlePending = menu;
     }
 
+    static boolean started;
+    public static void start_mods() {
+        if (started || openhouse.gate.Gate.client_started) return;
+
+        String c = openhouse.gate.Gate.copy();
+        if (!c.equals("72") && !c.equals("71")) return;
+        started = true;
+        System.out.println("[openhouse] the loader didn't start the mods on this BTA: starting them before the game");
+        net.fabricmc.loader.api.FabricLoader fl = net.fabricmc.loader.api.FabricLoader.getInstance();
+        for (net.fabricmc.loader.api.entrypoint.EntrypointContainer<net.fabricmc.api.ModInitializer> e : fl.getEntrypointContainers("main", net.fabricmc.api.ModInitializer.class)) {
+            try { e.getEntrypoint().onInitialize(); }
+            catch (Throwable t) { System.out.println("[openhouse] " + e.getProvider().getMetadata().getId() + " didn't start: " + t); }
+        }
+        for (net.fabricmc.loader.api.entrypoint.EntrypointContainer<net.fabricmc.api.ClientModInitializer> e : fl.getEntrypointContainers("client", net.fabricmc.api.ClientModInitializer.class)) {
+            try { e.getEntrypoint().onInitializeClient(); }
+            catch (Throwable t) { System.out.println("[openhouse] " + e.getProvider().getMetadata().getId() + " didn't start (client): " + t); }
+        }
+    }
+
+    static boolean layer_inited;
+    public static void layer_init() {
+        String c = openhouse.gate.Gate.copy();
+        if (layer_inited || PACK.isEmpty() || !c.equals("72") && !c.equals("71")) return;
+        layer_inited = true;
+        try { Class.forName("openhouse.v" + c + ".bta.net.minecraft.core.block.Blocks").getMethod("init").invoke(null); }
+        catch (Throwable t) {
+            Throwable why = t.getCause() != null ? t.getCause() : t;
+            System.out.println("[openhouse] block layer: Blocks.init failed: " + why);
+
+            StackTraceElement[] st = why.getStackTrace();
+            for (int i = 0; i < st.length && i < 8; i++) System.out.println("[openhouse]     at " + st[i]);
+        }
+        layer_fill8(c);
+        items_inited();
+    }
+
+    static void layer_fill8(String c) {
+        try {
+
+            Class.forName("openhouse.v" + c + ".Fill8").getMethod("blocks").invoke(null);
+        } catch (Throwable t) { System.out.println("[openhouse] block layer 8.0 blocks: " + (t.getCause() != null ? t.getCause() : t)); }
+    }
+
+    static void items_inited() {
+        try {
+            for (Object e : net.fabricmc.loader.api.FabricLoader.getInstance().getEntrypoints("afterItemInit", Object.class)) {
+                try { e.getClass().getMethod("afterItemInit").invoke(e); }
+                catch (Throwable t) { System.out.println("[openhouse] afterItemInit of " + e.getClass().getName() + " failed: " + (t.getCause() != null ? t.getCause() : t)); }
+            }
+        } catch (Throwable ignored) { }
+        try {
+            Object ev = Class.forName("turniplabs.halplibe.event.defs.CommonEvents").getField("AFTER_ITEM_INIT").get(null);
+            java.util.function.Consumer<Object> go = r -> { if (r instanceof Runnable) ((Runnable) r).run(); };
+            ev.getClass().getMethod("emit", java.util.function.Consumer.class).invoke(ev, go);
+        } catch (ClassNotFoundException ignored) {
+        } catch (Throwable t) { System.out.println("[openhouse] after item init failed: " + (t.getCause() != null ? t.getCause() : t)); }
+    }
+
+    static boolean layer_done;
+    static void layer_install() {
+        String c = openhouse.gate.Gate.copy();
+        if (!c.equals("72") && !c.equals("71")) return;
+
+        if (PACK.isEmpty()) return;
+        try {
+            Class<?> blocks = Class.forName("openhouse.v" + c + ".bta.net.minecraft.core.block.Blocks");
+            int n = (Integer) Class.forName("openhouse.layer.Adapter72").getMethod("install_all", Class.class).invoke(null, blocks);
+            if (n > 0) LOG.info("block layer: {} mod block(s) on this BTA", n);
+        } catch (Throwable t) { LOG.warn("block layer couldn't put the room's blocks in: {}", t.toString()); }
+    }
+
+    static java.lang.reflect.Method tex71;
+    static boolean no_tex71;
+
+    static void tex71_tick() {
+        if (no_tex71) return;
+        try {
+            if (tex71 == null) {
+                if (PACK.isEmpty() || !openhouse.gate.Gate.copy().equals("71")) { no_tex71 = true; return; }
+                tex71 = Class.forName("openhouse.layer.Tex71").getMethod("refresh");
+            }
+            tex71.invoke(null);
+        } catch (Throwable t) { no_tex71 = true; }
+    }
+
     public static void clientTick(Minecraft mc) {
+        tex71_tick();
         try { CrashReports.tick(mc); } catch (Throwable ignored) { }
         try { ScreenReconnect.watch(mc); } catch (Throwable ignored) { }
+        try { Streamer.tick(); } catch (Throwable ignored) { }
+        try { Handoff.tick(mc); } catch (Throwable ignored) { }
+        if (!layer_done) { layer_done = true; layer_install(); }
+        try { Dig.tick(mc); } catch (Throwable ignored) { }
+        try { Fx.tick(mc); } catch (Throwable ignored) { }
+        try { PlantFix.tick(mc); } catch (Throwable ignored) { }
 
         String repaired = WorldGuard.pendingChat;
         if (repaired != null && mc.currentWorld != null && !mc.isMultiplayerWorld() && mc.hudIngame != null && mc.thePlayer != null) {
@@ -52,6 +147,11 @@ public final class OpenHouseMod implements ClientModInitializer {
             LocalServer.pendingChat = null;
             mc.hudIngame.addChatMessage(room);
         }
+
+        if (!PackSkip.told && mc.currentWorld != null && mc.isMultiplayerWorld() && mc.hudIngame != null && mc.thePlayer != null) {
+            try { String s = PackSkip.said(); if (s != null) { mc.hudIngame.addChatMessage(s); LOG.info("told the player: {}", s); } } catch (Throwable ignored) { }
+        }
+        relayNote(mc);
         ScreenMainMenu menu = titlePending;
         if (menu != null && mc.currentScreen == menu) {
             titlePending = null;
@@ -76,13 +176,30 @@ public final class OpenHouseMod implements ClientModInitializer {
             mc.displayScreen(new ScreenRoomJoin((ScreenSelectServer) parent, discordCode));
         }
 
-        if (mc.currentScreen instanceof ScreenMainMenu) {
-            if (PACK.isEmpty()) Updater.checkInBackground();
-            Update.Release r = Updater.latest;
-            if (!updateOffered && r != null && r != Updater.NONE && r.newer()) {
-                updateOffered = true;
-                mc.displayScreen(new ScreenUpdate(mc.currentScreen, r, null));
-            }
+        if (!dropShown && mc.currentScreen instanceof ScreenMainMenu) {
+            dropShown = true;
+            boolean go = false;
+            try { go = DropIn.wanted(); } catch (Throwable ignored) { }
+            if (go) { drop_scr = new ScreenDropIn(mc.currentScreen); mc.displayScreen(drop_scr); return; }
+        }
+
+        if (drop_scr != null && mc.currentScreen instanceof ScreenMainMenu) {
+            if (drop_scr.left) drop_scr = null;
+            else { LOG.info("the title screen came up over the mods/{} one: putting it back", DropIn.FOLDER); drop_scr.back = mc.currentScreen; mc.displayScreen(drop_scr); return; }
+        }
+        if (!netShown && mc.currentScreen instanceof ScreenMainMenu && openhouse.NetCheck.result != null) {
+            netShown = true;
+            openhouse.NetCheck.Result nr = openhouse.NetCheck.result;
+            if (openhouse.NetCheck.shouldShow(gameDir(), nr)) { mc.displayScreen(new ScreenNetCheck(mc.currentScreen, nr)); return; }
+        }
+
+        if (mc.currentScreen instanceof ScreenMainMenu && PACK.isEmpty()) Updater.checkInBackground();
+
+        if (mc.currentScreen instanceof ScreenMainMenu && !spaceChecked) {
+            spaceChecked = true;
+            Thread t = new Thread(() -> { try { BackupSpace.free_up(new File(dataDir(), "backups")); } catch (Throwable e) { LOG.info("couldn't look at backup space: {}", e.toString()); } }, "openhouse backup space");
+            t.setDaemon(true);
+            t.start();
         }
 
         if (mc.currentWorld != null && !mc.isMultiplayerWorld()) LocalServer.prefetch();
@@ -119,7 +236,11 @@ public final class OpenHouseMod implements ClientModInitializer {
         }
         if (ls != null && ls.code != null && !ls.announced && LocalServer.hosting() && mc.thePlayer != null && mc.isMultiplayerWorld() && mc.hudIngame != null) {
             ls.announced = true;
-            mc.hudIngame.addChatMessage(I18n.getInstance().translateKeyAndFormat("gui.openhouse.lan.announce", ls.code));
+            LOG.info("told the host the room is online");
+            Chime.play("room_online");
+
+            mc.hudIngame.addChatMessage(Streamer.on() ? I18n.getInstance().translateKey("gui.openhouse.lan.announce.streamer")
+                    : I18n.getInstance().translateKeyAndFormat("gui.openhouse.lan.announce", ls.code));
 
             if (!ls.leftOut.isEmpty())
                 mc.hudIngame.addChatMessage(I18n.getInstance().translateKeyAndFormat("gui.openhouse.lan.leftout", String.join(", ", ls.leftOut)));
@@ -128,13 +249,20 @@ public final class OpenHouseMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Handoff.say("gui.openhouse.handoff.game");
         ModWrap.register();
+        try { openhouse.mod.cmds.Sovryn.register(); } catch (Throwable e) { LOG.warn("commands: {}", e.toString()); }
 
-        TextureRegistry.excludedNamespaces.add(MOD_ID);
-        Registries.NAMESPACES.register(MOD_ID, MOD_ID);
+        try { TextureRegistry.excludedNamespaces.add(MOD_ID); } catch (Throwable ignored) { }
+        try { Registries.NAMESPACES.register(MOD_ID, MOD_ID); } catch (Throwable ignored) { }
         typed = settings().getProperty("lastCode", "");
         openhouse.mod.voice.Voice.init();
         Firewall.check();
+
+        String aj = autoJoin;
+        if (aj != null && !aj.isEmpty() && openhouse.gate.Speed.on("earlyjoin")) {
+            try { joinerFor(aj); } catch (Throwable t) { LOG.warn("couldn't start the room connection early: {}", t.toString()); }
+        }
     }
 
     private static int protocol;
@@ -172,11 +300,29 @@ public final class OpenHouseMod implements ClientModInitializer {
         return null;
     }
 
+    public static volatile java.util.function.Function<Minecraft, int[]> size_fn;
+    public static int[] gui_size(Minecraft mc) {
+        java.util.function.Function<Minecraft, int[]> f = size_fn;
+        if (f != null) return f.apply(mc);
+        return new int[] { mc.resolution.getScaledWidthScreenCoords(), mc.resolution.getScaledHeightScreenCoords() };
+    }
+
+    public static File gameDir() { return FabricLoader.getInstance().getGameDir().toFile(); }
+
     public static File dataDir() {
         return new File(FabricLoader.getInstance().getGameDir().toFile(), MOD_ID);
     }
 
     public static Joiner joinerNow() { return joiner; }
+
+    private static Joiner relay_told;
+    static void relayNote(Minecraft mc) {
+        Joiner j = joiner;
+        if (j == null || j == relay_told || !mc.isMultiplayerWorld() || mc.hudIngame == null || mc.thePlayer == null) return;
+        if (!j.path.startsWith("relayed")) return;
+        relay_told = j;
+        mc.hudIngame.addChatMessage(net.minecraft.core.net.command.TextFormatting.LIGHT_GRAY + I18n.getInstance().translateKey("gui.openhouse.join.relayed"));
+    }
 
     public static synchronized Joiner joinerFor(String code) {
         if (joiner != null && joiner.code.equals(code) && joiner.alive()) {
@@ -194,6 +340,7 @@ public final class OpenHouseMod implements ClientModInitializer {
     static volatile int connectPort;
 
     public static void connectingTo(String host, int port) {
+        ModWrap.bridged_now = false;
 
         openhouse.OpenHostList.Server oh = OpenHostWorlds.playing;
         if (oh != null && (port != oh.port || !"127.0.0.1".equals(host))) OpenHostWorlds.playing = null;
@@ -237,7 +384,17 @@ public final class OpenHouseMod implements ClientModInitializer {
             Object what = m.get(s), why = d.get(s);
             return new String[] { what == null ? "" : what.toString(), why == null ? "" : why.toString() };
         } catch (Throwable t) {
-            return null;
+
+            try {
+                java.util.List<String> v = new java.util.ArrayList<>();
+                for (java.lang.reflect.Field f : s.getClass().getDeclaredFields()) {
+                    if (f.getType() != String.class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    f.setAccessible(true);
+                    Object o = f.get(s);
+                    v.add(o == null ? "" : o.toString());
+                }
+                return v.size() == 2 ? new String[] { v.get(0), v.get(1) } : null;
+            } catch (Throwable t2) { return null; }
         }
     }
 
@@ -293,13 +450,13 @@ public final class OpenHouseMod implements ClientModInitializer {
 
     private static Boolean locator_on;
 
-    static boolean locator_on() {
+    public static boolean locator_on() {
         Boolean b = locator_on;
         if (b == null) locator_on = b = !"false".equals(settings().getProperty("player-locator", "true").trim());
         return b;
     }
 
-    static void set_locator(boolean on) {
+    public static void set_locator(boolean on) {
         locator_on = on;
         Properties p = settings();
         p.setProperty("player-locator", on ? "true" : "false");

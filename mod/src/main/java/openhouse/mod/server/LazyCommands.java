@@ -59,6 +59,11 @@ public final class LazyCommands {
             String r = lazy(s, in);
             if (r != null && exact(s, r)) return new Result(r, true);
         } catch (Throwable ignored) { }
+
+        try {
+            openhouse.mod.cmds.fuzz.Resolver.Result f = openhouse.mod.cmds.fuzz.Resolver.resolve(dispatcher(s), new ConsoleCommandSource(s), in);
+            if (f != null && exact(s, f.cmd)) return new Result(f.cmd, true);
+        } catch (Throwable ignored) { }
         return null;
     }
 

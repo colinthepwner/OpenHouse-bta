@@ -29,6 +29,8 @@ public final class ServerRoom {
     volatile String token = "";
     volatile boolean shareMods = true;
     volatile boolean autoUpdate = true;
+    volatile boolean pauseSeasons = true;
+    volatile boolean pauseDaylight = true;
 
     volatile String password = "";
     volatile boolean whitelist = false;
@@ -40,6 +42,8 @@ public final class ServerRoom {
     public static final boolean OPENHOST = System.getProperty("openhouse.openhost") != null;
 
     public static final String ROOM_MARKER = "OPENHOUSE ROOM ";
+
+    public static final String UP_MARKER = "OPENHOUSE SERVER UP";
 
     public static final String HOST_TOKEN_ENV = "OPENHOUSE_HOST_TOKEN";
     public static final int HOST_TOKEN_LENGTH = 16;
@@ -105,7 +109,19 @@ public final class ServerRoom {
         } catch (Throwable t) { LOG.info("couldn't tell the host the room is full: {}", t.toString()); }
     }
 
-    static boolean isLanHostName(String n) { String h = lanHostName; return h != null && n != null && h.equalsIgnoreCase(n); }
+    static void tell_boss(String line) {
+        LOG.info(line);
+        MinecraftServer server = MinecraftServer.getInstance();
+        if (server == null || server.playerList == null) return;
+        try {
+            for (net.minecraft.server.entity.player.PlayerServer p : new java.util.ArrayList<>(server.playerList.playerEntities)) {
+                boolean boss = LAN ? isLanHostName(p.username) : (p.uuid != null && server.playerList.isOp(p.uuid));
+                if (boss) Say.to(p, net.minecraft.core.net.command.TextFormatting.YELLOW + line);
+            }
+        } catch (Throwable t) { LOG.info("couldn't tell the host: {}", t.toString()); }
+    }
+
+    public static boolean isLanHostName(String n) { String h = lanHostName; return h != null && n != null && h.equalsIgnoreCase(n); }
 
     public static String loginRefusal(String name, java.util.UUID id, String proof, boolean host) {
         if (host || name == null) return null;
@@ -370,6 +386,7 @@ public final class ServerRoom {
         });
 
         h.onWarn = s -> LOG.warn(s);
+        h.onTell = ServerRoom::tell_boss;
         h.onFail = s -> {
             LOG.warn(s);
             if (LAN) { System.out.println(ROOMFAIL_MARKER + s); System.out.flush(); }
@@ -414,9 +431,15 @@ public final class ServerRoom {
                     b.append("M\t").append(k).append('\t').append(i18n.translateKey(k).replace('\n', ' ').replace('\t', ' ')).append('\n');
             } catch (Throwable ignored) { }
 
+            try {
+                java.util.Properties lang = lang_entries(i18n);
+                if (lang != null) for (String k : lang.stringPropertyNames())
+                    if (k.startsWith("container.")) b.append("L\t").append(k).append('\t').append(clean(lang.getProperty(k))).append('\n');
+            } catch (Throwable ignored) { }
             names_of(b, "W", net.minecraft.core.data.registry.Registries.WORLD_TYPES);
             names_of(b, "G", net.minecraft.core.data.registry.Registries.BIOMES);
 
+            int[] lit = net.minecraft.core.block.Blocks.lightEmission;
             for (net.minecraft.core.block.Block<?> bl : net.minecraft.core.block.Blocks.blocksList) {
                 if (bl == null) continue;
                 String kind;
@@ -428,7 +451,7 @@ public final class ServerRoom {
                     h = bl.getLogic().getBoundsRaw().maxY - bl.getLogic().getBoundsRaw().minY;
                 } catch (Throwable t) { kind = "cube"; }
                 b.append("B\t").append(bl.id()).append('\t').append(bl.namespaceId()).append('\t').append(kind).append('\t')
-                        .append(Integer.toHexString(rgb & 0xffffff)).append('\t').append(net.minecraft.core.block.Blocks.lightEmission[bl.id()])
+                        .append(Integer.toHexString(rgb & 0xffffff)).append('\t').append(lit != null && bl.id() < lit.length ? lit[bl.id()] : 0)
                         .append('\t').append(String.format(java.util.Locale.ROOT, "%.3f", h)).append('\t').append(name_of(i18n, bl.getLanguageKey(0))).append('\n');
             }
             for (net.minecraft.core.item.Item it : net.minecraft.core.item.Item.itemsList) {
@@ -437,6 +460,8 @@ public final class ServerRoom {
                 try { n = it.getTranslatedName(new net.minecraft.core.item.ItemStack(it)); } catch (Throwable t) { n = ""; }
                 b.append("I\t").append(it.id).append('\t').append(it.namespaceID).append('\t').append(item_kind(it)).append('\t').append(clean(n)).append('\n');
             }
+
+            try { mobs(b); } catch (Throwable t) { LOG.info("no mob list for other versions: {}", t.toString()); }
             java.nio.file.Files.write(f.toPath(), b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             return f;
         } catch (Throwable t) {
@@ -445,12 +470,51 @@ public final class ServerRoom {
         }
     }
 
+    static void mobs(StringBuilder b) {
+        net.minecraft.core.world.World w = null;
+        try { w = MinecraftServer.getInstance().getDimensionWorld(0); } catch (Throwable ignored) { }
+        for (net.minecraft.core.entity.EntityDispatcher.EntityDispatcherEntry<?> e : net.minecraft.core.entity.EntityDispatcher.getInstance().entries) {
+            Class<?> c = e.entityClass;
+            if (c == null || e.namespaceID == null || !net.minecraft.core.entity.Mob.class.isAssignableFrom(c) || net.minecraft.core.entity.player.Player.class.isAssignableFrom(c)) continue;
+            String kind = net.minecraft.core.entity.animal.MobWaterAnimal.class.isAssignableFrom(c) ? "water"
+                    : net.minecraft.core.entity.MobFlying.class.isAssignableFrom(c) ? "flying"
+                    : net.minecraft.core.entity.monster.MobMonster.class.isAssignableFrom(c) ? "monster"
+                    : net.minecraft.core.entity.animal.MobAnimal.class.isAssignableFrom(c) ? "animal" : "mob";
+            float wd = 0.6f, ht = 1.8f;
+            try {
+                net.minecraft.core.entity.Entity en = w == null ? null : net.minecraft.core.entity.EntityDispatcher.getInstance().createEntityInWorld(e.entityClass, w);
+                if (en != null) { wd = en.bbWidth; ht = en.bbHeight; }
+            } catch (Throwable ignored) { }
+            b.append("E\t").append(e.namespaceID).append('\t').append(kind).append('\t')
+                    .append(String.format(java.util.Locale.ROOT, "%.2f\t%.2f", wd, ht)).append('\n');
+        }
+    }
+
     static String name_of(net.minecraft.core.lang.I18n i18n, String key) {
         try {
             String k = key.endsWith(".name") ? key : key + ".name";
+
+            java.util.Properties have = lang_entries(i18n);
+
+            if (have == null || !have.containsKey(k)) return "";
             String n = i18n.translateKey(k);
             return n == null || n.equals(k) ? "" : clean(n);
         } catch (Throwable t) { return ""; }
+    }
+
+    static java.util.Properties lang_entries(net.minecraft.core.lang.I18n i18n) {
+        try {
+            Object lang = i18n.getCurrentLanguage();
+            for (Class<?> c = lang == null ? null : lang.getClass(); c != null; c = c.getSuperclass()) {
+                try {
+                    java.lang.reflect.Field f = c.getDeclaredField("entries");
+                    f.setAccessible(true);
+                    Object p = f.get(lang);
+                    return p instanceof java.util.Properties ? (java.util.Properties) p : null;
+                } catch (NoSuchFieldException ignored) { }
+            }
+        } catch (Throwable ignored) { }
+        return null;
     }
     static String clean(String n) { return n == null ? "" : n.replace('\t', ' ').replace('\n', ' ').trim(); }
 
@@ -474,6 +538,18 @@ public final class ServerRoom {
         if (l instanceof net.minecraft.core.block.BlockLogicLeavesBase) return "leaves";
         if (l instanceof net.minecraft.core.block.BlockLogicFire) return "fire";
         if (l instanceof net.minecraft.core.block.BlockLogicTransparent) return "glass";
+        if (l instanceof net.minecraft.core.block.BlockLogicWorkbench) return "workbench";
+
+        try {
+            if (bl.isEntityTile && bl.entitySupplier != null && bl.getLogic().isCubeShaped()) {
+                Object te = bl.entitySupplier.get();
+
+                if (te instanceof net.minecraft.core.block.entity.TileEntityFurnace || te instanceof net.minecraft.core.block.entity.TileEntityFurnaceBlast
+                        || te instanceof net.minecraft.core.block.entity.TileEntityTrommel) return "furnace";
+                if (te instanceof net.minecraft.core.block.entity.TileEntityDispenser) return "dispenser";
+                if (te instanceof net.minecraft.core.player.inventory.container.Container) return "box";
+            }
+        } catch (Throwable ignored) { }
         return bl.getLogic().isCubeShaped() ? "cube" : "other";
     }
 
@@ -536,12 +612,25 @@ public final class ServerRoom {
 
             mods.removeIf(m -> openhouse.mod.OpenHouseMod.MOD_ID.equals(m.id));
 
-            java.util.List<openhouse.ModShare.Mod> packs = openhouse.ModShare.texturePacks(new java.io.File(FabricLoader.getInstance().getGameDir().toFile(), "texturepacks"));
+            java.io.File tp = new java.io.File(FabricLoader.getInstance().getGameDir().toFile(), "texturepacks");
+            java.util.List<openhouse.ModShare.Mod> packs = openhouse.ModShare.texturePacks(tp);
+
+            java.io.File[] dirs = tp.listFiles(java.io.File::isDirectory);
+            if (dirs != null) { java.util.Arrays.sort(dirs); for (java.io.File d : dirs) {
+                if (openhouse.ModShare.built_pack(d)) continue;
+                try { java.io.File z = openhouse.ModShare.zip_pack(d, new java.io.File(dataDir, "share-packs")); if (z != null) packs.add(openhouse.ModShare.texturePack(z)); }
+                catch (java.io.IOException e) { LOG.info("can't zip texture pack {} to share: {}", d.getName(), e.toString()); }
+            } }
             if (!packs.isEmpty()) LOG.info("sharing {} texture pack{} with players who join by code (theirs to turn on)", packs.size(), packs.size() == 1 ? "" : "s");
             mods.addAll(packs);
 
             java.io.File gd = FabricLoader.getInstance().getGameDir().toFile();
-            java.util.List<openhouse.ModShare.Mod> orig = openhouse.ModShare.originals(gd, new java.io.File(gd, "originals"), new java.io.File(dataDir, "originals"));
+
+            java.util.List<java.io.File> jars = new java.util.ArrayList<>();
+            for (openhouse.ModShare.Mod m : mods) if (m.path != null) jars.add(m.path);
+            java.util.List<java.io.File> in_mods = openhouse.ModShare.originals_in(folder, openhouse.ModShare.bridge_keys(jars));
+            mods.removeIf(m -> m.path != null && in_mods.contains(m.path));
+            java.util.List<openhouse.ModShare.Mod> orig = openhouse.ModShare.originals(gd, in_mods, new java.io.File(gd, "originals"), new java.io.File(dataDir, "originals"));
             if (!orig.isEmpty()) LOG.info("sharing {} original mod file{} (art the ports read) with players who join by code", orig.size(), orig.size() == 1 ? "" : "s");
             mods.addAll(orig);
             int modCount = mods.size() - packs.size() - orig.size();
@@ -555,12 +644,12 @@ public final class ServerRoom {
             if (table != null) mods.add(openhouse.ModShare.extra(table, "openhouse:uselessnumerical", "the world's id table"));
 
             try {
-                StringBuilder ids = new StringBuilder();
-                for (net.minecraft.core.item.Item it : net.minecraft.core.item.Item.itemsList) if (it != null && it.namespaceID != null) ids.append(it.namespaceID).append(' ').append(it.id).append('\n');
-                for (net.minecraft.core.block.Block<?> bl : net.minecraft.core.block.Blocks.blocksList) if (bl != null) ids.append(bl.namespaceId()).append(' ').append(bl.id()).append('\n');
-                java.io.File idf = new java.io.File(dataDir, "share-ids.txt");
-                java.nio.file.Files.write(idf.toPath(), ids.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                mods.add(openhouse.ModShare.extra(idf, "openhouse:ids", "the server's block and item numbers"));
+                String ids = openhouse.mod.ShareIds.list();
+                if (ids != null) {
+                    java.io.File idf = new java.io.File(dataDir, "share-ids.txt");
+                    java.nio.file.Files.write(idf.toPath(), ids.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    mods.add(openhouse.ModShare.extra(idf, "openhouse:ids", "the server's block and item numbers"));
+                }
             } catch (Exception e) { LOG.warn("can't list the item numbers to share: {}", e.toString()); }
             return openhouse.ModShare.writeHostManifest(mods, new java.io.File(dataDir, "share.json"));
         } catch (Exception e) {
@@ -653,6 +742,14 @@ public final class ServerRoom {
         }
         enabled = !"false".equalsIgnoreCase(p.getProperty("enabled", "true").trim());
         String c = p.getProperty("code", "").trim();
+
+        File wf = world_code_file();
+        if (wf != null) {
+            Properties w = new Properties();
+            if (wf.isFile()) try (InputStreamReader in = new InputStreamReader(new FileInputStream(wf), StandardCharsets.UTF_8)) { w.load(in); } catch (Exception e) { LOG.warn("can't read {}: {}", wf, e.toString()); }
+            c = w.getProperty("code", "").trim();
+            p.setProperty("token", w.getProperty("token", ""));
+        }
         code = c.isEmpty() ? "" : (Rtc.normalizeCode(c) != null ? Rtc.normalizeCode(c) : "");
         if (!c.isEmpty() && code.isEmpty()) LOG.warn("code \"{}\" in {} isn't a room code (6-16 letters/digits) - picking one", c, file.getName());
         address = p.getProperty("address", "").trim();
@@ -677,6 +774,8 @@ public final class ServerRoom {
         }
         shareMods = !"false".equalsIgnoreCase(p.getProperty("shareMods", "true").trim());
         autoUpdate = !"false".equalsIgnoreCase(p.getProperty("autoUpdate", "true").trim());
+        pauseSeasons = !"false".equalsIgnoreCase(p.getProperty("pauseSeasonsWhenEmpty", "true").trim());
+        pauseDaylight = !"false".equalsIgnoreCase(p.getProperty("pauseDaylightWhenEmpty", "true").trim());
 
         password = p.getProperty("password", "");
         whitelist = "true".equalsIgnoreCase(p.getProperty("whitelist", "false").trim());
@@ -757,6 +856,7 @@ public final class ServerRoom {
                 String mine = FabricLoader.getInstance().getModContainer("openhouse")
                         .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 
+                openhouse.Update.state_dir = dataDir;
                 openhouse.Update.Release r = openhouse.Update.mod_to_offer(openhouse.Update.gameVersion(mine));
                 if (r == null || !r.newer()) return;
                 File self = Rtc.self();
@@ -788,7 +888,22 @@ public final class ServerRoom {
         return b.toString();
     }
 
+    static File world_code_file() {
+        String f = System.getProperty("openhouse.worldCodeFile");
+        return f == null || f.isEmpty() ? null : new File(f);
+    }
+
     synchronized void save() {
+        File wf = world_code_file();
+        if (wf != null) {
+            try (Writer w = new OutputStreamWriter(new java.io.FileOutputStream(wf), StandardCharsets.UTF_8)) {
+                w.write("# OpenHouse: this world's own room code when it's opened to friends (pause menu > Room Code, or /oh set).\n"
+                        + "code=" + (Rtc.isPicked(code) ? code : "") + "\n"
+                        + "token=" + (Rtc.isPicked(code) ? token : "") + "\n");
+            } catch (Exception e) {
+                LOG.warn("can't write {}: {}", wf, e.toString());
+            }
+        }
         file.getParentFile().mkdirs();
         try (Writer w = new OutputStreamWriter(new java.io.FileOutputStream(file), StandardCharsets.UTF_8)) {
             w.write("# OpenHouse: players join this server by room code (Multiplayer > Room Code with the\n"
@@ -801,7 +916,7 @@ public final class ServerRoom {
                     + "# The room code players type to join: a name of your own, 6-16 letters/digits\n"
                     + "# (another server already using it? the console says so, pick another). Empty = a\n"
                     + "# new random one (like XQZ273) every time the server starts.\n"
-                    + "code=" + (Rtc.isPicked(code) ? code : "") + "\n"
+                    + "code=" + (Rtc.isPicked(code) && wf == null ? code : "") + "\n"
                     + "\n"
                     + "# Where room players are sent. Empty = this server (its server-ip / server-port).\n"
                     + "address=" + address + "\n"
@@ -819,6 +934,15 @@ public final class ServerRoom {
                     + "# true or false\n"
                     + "autoUpdate=" + autoUpdate + "\n"
                     + "\n"
+                    + "# Seasons stay where they are while nobody is on (the day clock waits too). Same switch\n"
+                    + "# as the gamerule pauseSeasonsWhenEmpty: change either one, the other follows. true or false\n"
+                    + "pauseSeasonsWhenEmpty=" + pauseSeasons + "\n"
+                    + "\n"
+                    + "# Day and night stay where they are while nobody is on. Same switch as the gamerule\n"
+                    + "# pauseDaylightWhenEmpty: change either one, the other follows. Seasons follow the same clock, so either\n"
+                    + "# setting on holds both. true or false\n"
+                    + "pauseDaylightWhenEmpty=" + pauseDaylight + "\n"
+                    + "\n"
                     + "# A password players need to join (OpenHouse asks them once and remembers it). Empty = none.\n"
                     + "# Change it any time with /oh password <new> or /oh password off. Players already on stay.\n"
                     + "password=" + escapeValue(password) + "\n"
@@ -830,7 +954,7 @@ public final class ServerRoom {
                     + "\n"
                     + "# Keeps your code registered to this server between restarts. Don't share it; empty it to\n"
                     + "# start fresh.\n"
-                    + "token=" + (Rtc.isPicked(code) ? token : "") + "\n");
+                    + "token=" + (Rtc.isPicked(code) && wf == null ? token : "") + "\n");
         } catch (Exception e) {
             LOG.warn("can't write {}: {}", file, e.toString());
         }

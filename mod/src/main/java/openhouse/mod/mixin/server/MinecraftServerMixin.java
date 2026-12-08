@@ -17,21 +17,30 @@ public abstract class MinecraftServerMixin {
     @Inject(method = "startServer", at = @At("RETURN"))
     private void openhouse$started(CallbackInfoReturnable<Boolean> cir) {
         if (Boolean.TRUE.equals(cir.getReturnValue())) {
+            if (ServerRoom.LAN) System.out.println(ServerRoom.UP_MARKER);
             try {
                 ServerRoom.get().serverStarted((MinecraftServer) (Object) this);
             } catch (Throwable t) {
 
-                ServerRoom.LOG.warn("room codes failed to start: {}", t.toString());
+                ServerRoom.LOG.warn("room codes failed to start", t);
             }
         }
     }
 
     @Inject(method = "doTick", at = @At("HEAD"), require = 0)
     private void openhouse$tick(CallbackInfo ci) {
-        if (ServerRoom.OPENHOST) openhouse.mod.server.HostWindow.TICKS.incrementAndGet();
+
+        try { if (ServerRoom.OPENHOST) openhouse.mod.server.HostWindow.TICKS.incrementAndGet(); } catch (Throwable ignored) { }
         try { openhouse.mod.server.ServerBackups.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.OwnerLeave.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.Seamless.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.NetTags.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.EmptySeasons.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.Nicks.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.DigShare.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.FxShare.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.SameDataTest.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.server.Addons.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         openhouse.mod.server.Stall.tick();
         if (ServerRoom.STATS_MS > 0) ServerRoom.statsTickStart();
     }
@@ -67,6 +76,7 @@ public abstract class MinecraftServerMixin {
         try {
             ServerRoom.get().serverStopping();
         } catch (Throwable ignored) { }
+        try { openhouse.mod.server.Addons.stopping((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
     }
 
     @Inject(method = "initWorld", at = @At("HEAD"), require = 0)
@@ -77,7 +87,8 @@ public abstract class MinecraftServerMixin {
 
     @Redirect(method = "initWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/chunk/provider/ChunkProviderServer;prepareChunk(II)Lnet/minecraft/core/world/chunk/Chunk;"), require = 0)
     private Chunk openhouse$spawnArea(ChunkProviderServer chunks, int x, int z) {
-        return ServerRoom.LAN ? null : chunks.prepareChunk(x, z);
+
+        return ServerRoom.LAN && !"173".equals(openhouse.gate.Gate.copy()) ? null : chunks.prepareChunk(x, z);
     }
 
     @Redirect(method = "doTick", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)

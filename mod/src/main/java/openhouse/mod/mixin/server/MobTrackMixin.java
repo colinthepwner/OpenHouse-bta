@@ -15,8 +15,12 @@ public abstract class MobTrackMixin {
     @Inject(method = "trackEntity(Lnet/minecraft/core/entity/Entity;IIZ)Lnet/minecraft/server/entity/EntityTrackerEntryImpl;", at = @At("RETURN"))
     private void openhouse$everyTick(Entity e, int dist, int delay, boolean motion, CallbackInfoReturnable<EntityTrackerEntryImpl> cir) {
         EntityTrackerEntryImpl t = cir.getReturnValue();
-        if (t == null || !(e instanceof Mob) || e instanceof Player) return;
+        if (t == null || !(e instanceof Mob)) return;
+
+        boolean pl = e instanceof Player;
+        if (!pl && "173".equals(openhouse.gate.Gate.copy())) return;
         if (t.movementPacketDelay > 1) t.movementPacketDelay = 1;
+        if (pl) return;
         int far = ((EntityTrackerImpl) (Object) this).maxTrackingDistanceThreshold;
         if (t.trackingDistance < far) t.trackingDistance = far;
     }

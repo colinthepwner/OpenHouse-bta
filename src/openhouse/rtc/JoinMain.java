@@ -56,7 +56,8 @@ public final class JoinMain {
     static volatile String token;
     static boolean relayOnly;
     static boolean pack;
-    static PeerConnectionFactory factory;
+    static boolean assist;
+    static volatile PeerConnectionFactory factory;
     static volatile WsClient signal;
     static volatile boolean signalOpen;
 
@@ -83,6 +84,7 @@ public final class JoinMain {
         for (int k = 1; k < args.length; k++) {
             if (args[k].equals("--relay")) relayOnly = true;
             else if (args[k].equals("--pack")) pack = true;
+            else if (args[k].equals("--assist")) assist = true;
             else port = Integer.parseInt(args[k]);
         }
         newIdentity();
@@ -121,17 +123,21 @@ public final class JoinMain {
         watch.setDaemon(true);
         watch.start();
 
+        Thread sig = new Thread(JoinMain::signalLoop, "openhouse signaling loop");
+        sig.setDaemon(true);
+        sig.start();
+        Thread pre = new Thread(() -> Ice.fetch(JoinMain::log), "openhouse relay logins");
+        pre.setDaemon(true);
+        pre.start();
+
         try {
             factory = new PeerConnectionFactory(new HeadlessAudioDeviceModule());
+            synchronized (state) { state.notifyAll(); }
         } catch (Throwable e) {
             System.out.println(openhouse.Rtc.NO_LIB + openhouse.Rtc.why(e));
             System.out.flush();
             System.exit(3);
         }
-
-        Thread sig = new Thread(JoinMain::signalLoop, "openhouse signaling loop");
-        sig.setDaemon(true);
-        sig.start();
 
         if (v6 != null) {
             final ServerSocket s6 = v6;
@@ -157,6 +163,15 @@ public final class JoinMain {
         }, "openhouse test drop");
         t.setDaemon(true);
         t.start();
+    }
+
+    static volatile boolean test_mod_dropped;
+    static boolean test_mod_drop(long got) {
+        String v = System.getenv("OPENHOUSE_TEST_MODDROP");
+        if (v == null || test_mod_dropped) return false;
+        try { if (got < Long.parseLong(v.trim())) return false; } catch (NumberFormatException e) { return false; }
+        test_mod_dropped = true;
+        return true;
     }
 
     static void acceptLoop(ServerSocket ss) {
@@ -356,7 +371,7 @@ public final class JoinMain {
                         if (parts.length > 2 && !parts[2].isEmpty())
                             for (String item : parts[2].split(",")) {
                                 int c = item.indexOf(':');
-                                modGet(item.substring(0, c), item.substring(c + 1), dir);
+                                modGetKeep(item.substring(0, c), item.substring(c + 1), dir);
                             }
                         out("MODSDONE");
                     } else if (line.startsWith("FOLDERS\t")) {
@@ -378,6 +393,7 @@ public final class JoinMain {
     static volatile String host_ver;
     static volatile Object host_proto;
     static volatile boolean host_known;
+    static volatile boolean host_resume;
 
     static void heard_host(String list) {
         try {
@@ -385,6 +401,7 @@ public final class JoinMain {
             if (root == null) return;
             host_ver = Json.str(root.get("openhouse"));
             host_proto = root.get("ohp");
+            host_resume = Boolean.TRUE.equals(root.get("resume"));
             host_known = true;
         } catch (RuntimeException ignored) { }
     }
@@ -485,35 +502,68 @@ public final class JoinMain {
         return word.startsWith("FGOT ");
     }
 
+    static final class NoRetry extends IOException { NoRetry(String m) { super(m); } }
+
+    static void modGetKeep(String sha, String file, java.io.File dir) throws Exception {
+        for (int tries = 1; ; tries++) {
+            try {
+                modConnect();
+                modGet(sha, file, dir);
+                return;
+            } catch (NoRetry e) {
+                throw e;
+            } catch (Exception e) {
+                if (tries >= 6) throw e;
+                log("download of " + file + " dropped (" + e.getMessage() + "), picking it back up");
+                modDrop();
+                Thread.sleep(Math.min(8000, 1500L * tries));
+            }
+        }
+    }
+
     static final long MAX_GET = 300L << 20, MAX_GET_ALL = 3L << 30;
     static long fetched;
     static void modGet(String sha, String file, java.io.File dir) throws Exception {
-        if (!file.matches("[A-Za-z0-9._+\\-]{1,120}")) throw new IOException("bad file name " + file);
-        modSend("GET " + sha);
+        if (!file.matches("[A-Za-z0-9._+\\-]{1,120}")) throw new NoRetry("bad file name " + file);
+        java.io.File part = new java.io.File(dir, file + ".part");
+        long have = host_resume && part.isFile() ? part.length() : 0;
+        modSend("GET " + sha + (have > 0 ? " " + have : ""));
         Object[] m = modInbox.poll(30, java.util.concurrent.TimeUnit.SECONDS);
         if (m == null || (Boolean) m[0]) throw new IOException("no answer for " + file);
         Map<String, Object> head = Json.obj(Json.parse(new String((byte[]) m[1], StandardCharsets.UTF_8)));
         if (head == null || head.get("error") != null || !(head.get("size") instanceof Number))
-            throw new IOException("the host can't send " + file + (head != null && head.get("error") != null ? " (" + head.get("error") + ")" : ""));
+            throw new NoRetry("the host can't send " + file + (head != null && head.get("error") != null ? " (" + head.get("error") + ")" : ""));
         long size = ((Number) head.get("size")).longValue();
 
-        if (size < 0 || size > MAX_GET) throw new IOException(file + " is too big to take (" + (size >> 20) + " MB)");
-        if (fetched + size > MAX_GET_ALL) throw new IOException("the host's files add up to more than " + (MAX_GET_ALL >> 30) + " GB");
-        if (dir.getUsableSpace() > 0 && dir.getUsableSpace() < size + (512L << 20)) throw new IOException("not enough disk space for " + file);
-        fetched += size;
-        java.io.File part = new java.io.File(dir, file + ".part");
+        long from = head.get("from") instanceof Number ? ((Number) head.get("from")).longValue() : 0;
+        if (from != have || from > size) from = 0;
+
+        if (size < 0 || size > MAX_GET) throw new NoRetry(file + " is too big to take (" + (size >> 20) + " MB)");
+        if (fetched + size - from > MAX_GET_ALL) throw new NoRetry("the host's files add up to more than " + (MAX_GET_ALL >> 30) + " GB");
+        if (dir.getUsableSpace() > 0 && dir.getUsableSpace() < size - from + (512L << 20)) throw new NoRetry("not enough disk space for " + file);
+        fetched += size - from;
         java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
         long got = 0, lastReport = 0;
-        try (OutputStream o = new java.io.FileOutputStream(part)) {
+        if (from > 0) {
+
+            try (InputStream in = new java.io.FileInputStream(part)) {
+                byte[] buf = new byte[65536];
+                for (int n; got < from && (n = in.read(buf, 0, (int) Math.min(buf.length, from - got))) > 0; ) { md.update(buf, 0, n); got += n; }
+            }
+            if (got != from) { part.delete(); throw new IOException("the half-done " + file + " changed under us"); }
+            log("carrying on with " + file + " from " + (from >> 10) + " KB");
+        }
+        try (OutputStream o = new java.io.FileOutputStream(part, from > 0)) {
             while (got < size) {
                 Object[] b = modInbox.poll(30, java.util.concurrent.TimeUnit.SECONDS);
                 if (b == null) throw new IOException("the transfer of " + file + " stalled");
                 if (!(Boolean) b[0]) throw new IOException("unexpected message during " + file);
                 byte[] bytes = (byte[]) b[1];
-                if (got + bytes.length > size) { o.close(); part.delete(); throw new IOException("the host sent more of " + file + " than it said"); }
+                if (got + bytes.length > size) { o.close(); part.delete(); throw new NoRetry("the host sent more of " + file + " than it said"); }
                 o.write(bytes);
                 md.update(bytes);
                 got += bytes.length;
+                if (test_mod_drop(got)) { o.flush(); modDrop(); throw new IOException("TEST: dropped the mod connection (OPENHOUSE_TEST_MODDROP)"); }
                 if (got - lastReport >= 256 * 1024 || got >= size) { lastReport = got; out("MODPROGRESS " + sha + " " + got + " " + size); }
             }
         }
@@ -522,10 +572,11 @@ public final class JoinMain {
             throw new IOException("the transfer of " + file + " didn't finish properly");
         StringBuilder hex = new StringBuilder();
         for (byte x : md.digest()) hex.append(String.format("%02x", x & 0xff));
-        if (!hex.toString().equals(sha)) { part.delete(); throw new IOException(file + " arrived damaged (checksum)"); }
+
+        if (!hex.toString().equals(sha)) { part.delete(); if (from > 0) throw new IOException(file + " didn't add up after resuming"); throw new NoRetry(file + " arrived damaged (checksum)"); }
         if (file.toLowerCase(java.util.Locale.ROOT).endsWith(".jar") || file.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
             String bomb = openhouse.ModScan.bomb(part);
-            if (bomb != null) { part.delete(); throw new IOException(file + " from the host was refused: " + bomb); }
+            if (bomb != null) { part.delete(); throw new NoRetry(file + " from the host was refused: " + bomb); }
         }
         java.io.File dest = new java.io.File(dir, file);
         if (dest.exists() && !dest.delete()) throw new IOException("can't replace " + dest);
@@ -536,13 +587,7 @@ public final class JoinMain {
     static RTCConfiguration iceConfig() {
         RTCConfiguration cfg = new RTCConfiguration();
 
-        RTCIceServer stun = new RTCIceServer();
-        stun.urls = Arrays.asList("stun:stun.l.google.com:19302");
-        RTCIceServer turn = new RTCIceServer();
-        turn.urls = Arrays.asList("turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478");
-        turn.username = "peerjs";
-        turn.password = "peerjsp";
-        cfg.iceServers = new ArrayList<>(Arrays.asList(stun, turn));
+        cfg.iceServers = Ice.servers();
 
         if (relayOnly) cfg.iceTransportPolicy = RTCIceTransportPolicy.RELAY;
         return cfg;
@@ -569,6 +614,98 @@ public final class JoinMain {
         Link(Socket tcp) { this(tcp, false); }
         Link(Socket tcp, boolean mods) { this.tcp = tcp; this.mods = mods; }
 
+        String label() { return mods ? MODS_LABEL : assist && tcp != null ? HostMain.ASSIST_LABEL : cid; }
+
+        @Override public void onDataChannel(RTCDataChannel ch) {
+            if (!Pacer.LABEL.equals(ch.getLabel())) return;
+            ch.registerObserver(new RTCDataChannelObserver() {
+                public void onBufferedAmountChange(long previous) { }
+                public void onStateChange() { }
+                public void onMessage(RTCDataChannelBuffer b) {
+                    ByteBuffer d = b.data;
+                    byte[] x = new byte[d.remaining()];
+                    d.get(x);
+                    if (x.length > 64) return;
+                    try { ch.send(new RTCDataChannelBuffer(ByteBuffer.wrap(x), true)); } catch (Exception ignored) { }
+                }
+            });
+        }
+
+        void send_offer(String sdp, boolean restart) {
+            Map<String, Object> pl = Json.map(
+                    "sdp", Json.map("type", "offer", "sdp", sdp),
+                    "type", "data", "connectionId", cid, "label", label(),
+                    "serialization", "raw", "reliable", Boolean.TRUE,
+
+                    "oh", mods ? openhouse.Version.VERSION : openhouse.Version.speak_as(host_ver, host_proto),
+
+                    "ohp", mods || host_ver == null ? openhouse.Version.PROTOCOL : openhouse.Version.speak_proto(host_ver, host_proto),
+                    "pack", mods ? Boolean.FALSE : (Object) pack,
+
+                    "pace", Boolean.TRUE);
+
+            if (restart) pl.put("restart", Boolean.TRUE);
+            sendSignal(Json.map("type", "OFFER", "dst", room, "payload", pl));
+        }
+
+        volatile long down_at;
+        volatile int ice_restarts;
+        static final long RESTART_AFTER_MS = 2500, GIVE_UP_MS = 30000;
+
+        boolean restartable() { return tcp != null && opened && !closed; }
+
+        void lost_path() {
+            if (!restartable()) { close(); return; }
+            if (down_at == 0) down_at = System.currentTimeMillis();
+            final long at = down_at;
+            Thread t = new Thread(() -> {
+                try {
+                    Thread.sleep(RESTART_AFTER_MS);
+                    while (!closed && down_at == at && System.currentTimeMillis() - at < GIVE_UP_MS) {
+                        if (ice_restarts < 4) restart_ice();
+                        Thread.sleep(8000);
+                    }
+                    if (!closed && down_at == at) {
+                        log("the connection to the host didn't come back after a network change, dropping it");
+                        close();
+                    }
+                } catch (InterruptedException ignored) { }
+            }, "openhouse ice restart");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        void restart_ice() {
+            ice_restarts++;
+            log("connection to the host stalled (network change?), finding a new path (" + ice_restarts + ")");
+            try {
+                synchronized (state) {
+                    long dl = System.currentTimeMillis() + 15000;
+                    while (!closed && !signalOpen && System.currentTimeMillis() < dl) state.wait(300);
+                }
+            } catch (InterruptedException e) { return; }
+            if (closed || !signalOpen) return;
+            Ice.fetch(JoinMain::log);
+            try {
+
+                RTCConfiguration c = pc.getConfiguration();
+                c.iceServers = Ice.servers();
+                pc.setConfiguration(c);
+            } catch (Throwable ignored) { }
+            pc.restartIce();
+            RTCOfferOptions o = new RTCOfferOptions();
+            o.iceRestart = true;
+            pc.createOffer(o, new CreateSessionDescriptionObserver() {
+                public void onSuccess(RTCSessionDescription offer) {
+                    pc.setLocalDescription(offer, new SetSessionDescriptionObserver() {
+                        public void onSuccess() { send_offer(offer.sdp, true); }
+                        public void onFailure(String e) { log("restart setLocalDescription: " + e); }
+                    });
+                }
+                public void onFailure(String e) { log("restart createOffer: " + e); }
+            });
+        }
+
         boolean connects() { return tcp != null || mods; }
 
         boolean begin() {
@@ -576,14 +713,14 @@ public final class JoinMain {
                 long deadline = System.currentTimeMillis() + 30000;
                 synchronized (state) {
 
-                    while (!closed && !signalOpen) {
+                    while (!closed && (!signalOpen || factory == null)) {
                         long left = deadline - System.currentTimeMillis();
                         if (left <= 0) break;
                         state.wait(Math.min(left, 500));
                     }
                 }
                 if (closed) return false;
-                if (!signalOpen) {
+                if (!signalOpen || factory == null) {
                     log("can't reach the matchmaking server, dropping a connection");
                     close();
                     return false;
@@ -592,13 +729,14 @@ public final class JoinMain {
                 close();
                 return false;
             }
+            if (connects()) Ice.fetch(JoinMain::log);
             synchronized (this) {
                 if (closed) return false;
                 pc = factory.createPeerConnection(iceConfig(), this);
             }
             links.put(cid, this);
 
-            RTCDataChannel ch = pc.createDataChannel(mods ? MODS_LABEL : cid, new RTCDataChannelInit());
+            RTCDataChannel ch = pc.createDataChannel(label(), new RTCDataChannelInit());
             dc = ch;
             ch.registerObserver(new RTCDataChannelObserver() {
                 public void onBufferedAmountChange(long previous) { }
@@ -619,15 +757,7 @@ public final class JoinMain {
             pc.createOffer(new RTCOfferOptions(), new CreateSessionDescriptionObserver() {
                 public void onSuccess(RTCSessionDescription offer) {
                     pc.setLocalDescription(offer, new SetSessionDescriptionObserver() {
-                        public void onSuccess() {
-                            sendSignal(Json.map("type", "OFFER", "dst", room, "payload", Json.map(
-                                    "sdp", Json.map("type", "offer", "sdp", offer.sdp),
-                                    "type", "data", "connectionId", cid, "label", mods ? MODS_LABEL : cid,
-                                    "serialization", "raw", "reliable", Boolean.TRUE,
-
-                                    "oh", mods ? openhouse.Version.VERSION : openhouse.Version.speak_as(host_ver, host_proto),
-                                    "ohp", openhouse.Version.PROTOCOL, "pack", mods ? Boolean.FALSE : (Object) pack)));
-                        }
+                        public void onSuccess() { send_offer(offer.sdp, false); }
                         public void onFailure(String e) { log("setLocalDescription: " + e); close(); }
                     });
                 }
@@ -638,7 +768,9 @@ public final class JoinMain {
                     try { Thread.sleep(OPEN_TIMEOUT_MS); } catch (InterruptedException ignored) { }
                     if (!opened && !closed) {
                         log("couldn't connect to the room's host in time (no network path found)");
-                        tell("Couldn't reach the room's host. Try joining again.");
+
+                        tell(Ice.hasRelay() ? "Couldn't reach the room's host. Try joining again."
+                                : "Couldn't reach the room's host. Your network may be blocking the connection, try another one.");
                         close();
                     }
                 }, "openhouse open watchdog");
@@ -709,7 +841,13 @@ public final class JoinMain {
 
         @Override public void onConnectionChange(RTCPeerConnectionState s) {
             debug(cid + " connection " + s);
-            if (s == RTCPeerConnectionState.FAILED || s == RTCPeerConnectionState.CLOSED) close();
+            if (s == RTCPeerConnectionState.CONNECTED) {
+                if (down_at != 0 && ice_restarts > 0) log("connection to the host is back (" + (System.currentTimeMillis() - down_at) + " ms)");
+                down_at = 0;
+                ice_restarts = 0;
+            } else if (s == RTCPeerConnectionState.DISCONNECTED || s == RTCPeerConnectionState.FAILED) {
+                if (down_at == 0) lost_path();
+            } else if (s == RTCPeerConnectionState.CLOSED) close();
         }
 
         private boolean piped;

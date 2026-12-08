@@ -27,11 +27,13 @@ public final class Host {
 
     public volatile Consumer<String> onTaken;
 
-    public volatile Consumer<String> onWarn;
+    public volatile Consumer<String> onWarn, onTell;
 
     public volatile Consumer<String> onFail;
     public volatile String failed;
     private boolean takenSaid;
+
+    public static final java.util.Map<Integer, int[]> NET = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static final java.util.Set<Integer> WEB_PORTS = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
@@ -116,11 +118,21 @@ public final class Host {
                     } else if (line.startsWith("WARN ")) {
                         Consumer<String> w = onWarn;
                         (w != null ? w : log).accept(line.substring(5));
+                    } else if (line.startsWith("TELL ")) {
+                        Consumer<String> t = onTell;
+                        (t != null ? t : log).accept(line.substring(5));
                     } else if (line.startsWith("WEB ")) {
                         try {
                             if (WEB_PORTS.size() > 64) WEB_PORTS.clear();
                             WEB_PORTS.add(Integer.parseInt(line.substring(4).trim()));
                         } catch (NumberFormatException ignored) { }
+                    } else if (line.startsWith("NET ")) {
+                        String[] f = line.split(" ");
+                        try {
+                            int port = Integer.parseInt(f[1]);
+                            if (f.length < 4) NET.remove(port);
+                            else { if (NET.size() > 256) NET.clear(); NET.put(port, new int[] { Integer.parseInt(f[2]), "relay".equals(f[3]) ? 1 : 0 }); }
+                        } catch (RuntimeException ignored) { }
                     } else if (line.startsWith("LOG ")) {
                         log.accept(line.substring(4));
                     } else if (!line.trim().isEmpty()) {
@@ -131,6 +143,7 @@ public final class Host {
                 int exit = p.waitFor();
                 child = null;
                 players = 0;
+                NET.clear();
                 if (stopping) break;
                 if (noLib != null) {
 

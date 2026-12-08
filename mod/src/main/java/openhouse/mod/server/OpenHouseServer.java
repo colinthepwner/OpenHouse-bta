@@ -12,16 +12,21 @@ import net.minecraft.core.net.command.CommandManager;
 public final class OpenHouseServer implements DedicatedServerModInitializer {
     @Override
     public void onInitializeServer() {
-        openhouse.mod.ModWrap.register();
-        CommandManager.registerServerCommand(new RoomCommand());
-        CommandManager.registerServerCommand(new VoiceCommand());
 
-        QuietLog.install();
-        VoiceRelay.install();
+        if ("modern".equals(HostUi.launched())) step("log feed", () -> LogFeed.install());
+        step("mod wrap", () -> openhouse.mod.ModWrap.register());
+        step("commands", () -> { CommandManager.registerServerCommand(new RoomCommand()); CommandManager.registerServerCommand(new VoiceCommand()); });
+        step("sovryn", () -> openhouse.mod.cmds.Sovryn.register());
 
-        if ("modern".equals(HostUi.launched())) HostWindow.open();
-        GuiLog.installIfWanted();
-        warnServerCrashers();
+        if (LogFeed.has_log4j()) step("quiet log", () -> QuietLog.install());
+        step("voice", () -> VoiceRelay.install());
+
+        step("window", () -> { if ("modern".equals(HostUi.launched())) HostWindow.open(); if (LogFeed.has_log4j()) GuiLog.installIfWanted(); });
+        step("crasher check", OpenHouseServer::warnServerCrashers);
+    }
+
+    static void step(String what, Runnable r) {
+        try { r.run(); } catch (Throwable t) { System.out.println("[openhouse] server " + what + " skipped here: " + t); }
     }
 
     private static void warnServerCrashers() {

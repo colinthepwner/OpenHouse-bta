@@ -129,6 +129,18 @@ public final class Rtc {
     public static String btaServerUrl() { return BTA_SERVER_URL; }
     public static File btaClientIfThere(File dir) { return there(dir, "bta-client-" + BTA_SERVER_VERSION + ".jar", BTA_CLIENT_SHA256); }
     public static File btaServerIfThere(File dir) { return there(dir, "bta-server-" + BTA_SERVER_VERSION + ".jar", BTA_SERVER_SHA256); }
+
+    public static File btaServerIfThere(File dir, String version) {
+        Bta.V v = Bta.byName(version);
+        if (v == null) return null;
+        if (v.server_sha != null) return there(dir, "bta-server-" + v.name + ".jar", v.server_sha);
+        File pins = new File(dir, "bta-server-pins.properties");
+        if (!pins.isFile()) return null;
+        java.util.Properties p = new java.util.Properties();
+        try (InputStream in = new FileInputStream(pins)) { p.load(in); } catch (IOException e) { return null; }
+        String want = p.getProperty(v.name);
+        return want == null ? null : there(dir, "bta-server-" + v.name + ".jar", want);
+    }
     static File there(File dir, String name, String want) {
         File f = new File(dir, name);
         try { return f.isFile() && want.equals(sha256(f)) ? f : null; } catch (IOException e) { return null; }
@@ -138,36 +150,56 @@ public final class Rtc {
         return fetchPinned(dir, BTA_CLIENT_URL, "bta-client-" + BTA_SERVER_VERSION + ".jar", BTA_CLIENT_SHA256, "BTA " + BTA_SERVER_VERSION, status);
     }
 
-    static final String[][] BTA_SERVERS = {
-        { BTA_SERVER_VERSION, BTA_SERVER_URL, BTA_SERVER_SHA256 },
-        { "7.3_04", "https://downloads.betterthanadventure.net/bta-server/release/v7.3_04/server.jar", "7bc8509b735e8dc952a3c20d1ad9fb4f1132137fe506ad42cfb751b037dcc767" },
-    };
-
     public static boolean hasServer(String version) {
-        for (String[] s : BTA_SERVERS) if (s[0].equals(version)) return true;
-        return false;
+        return Bta.byName(version) != null;
     }
 
     public static File btaServer(File dir, String version, Consumer<String> status) throws IOException {
-        for (String[] s : BTA_SERVERS) if (s[0].equals(version)) return fetchPinned(dir, s[1], "bta-server-" + s[0] + ".jar", s[2], "the BTA server", status);
-        throw new IOException("no BTA server known for " + version);
+        Bta.V v = Bta.byName(version);
+        if (v == null) throw new IOException("no BTA server known for " + version);
+        if (v.server_sha != null) return fetchPinned(dir, v.server_url(), "bta-server-" + v.name + ".jar", v.server_sha, "the BTA " + v.name + " server", status);
+
+        File pins = new File(dir, "bta-server-pins.properties");
+        java.util.Properties p = new java.util.Properties();
+        if (pins.isFile()) try (InputStream in = new FileInputStream(pins)) { p.load(in); }
+        String want = p.getProperty(v.name);
+        File f = fetchPinned(dir, v.server_url(), "bta-server-" + v.name + ".jar", want, "the BTA " + v.name + " server", status);
+        if (want == null) {
+            p.setProperty(v.name, sha256(f));
+            try (OutputStream o = new FileOutputStream(pins)) { p.store(o, "BTA servers newer than this OpenHouse: checksums from their first download"); }
+        }
+        return f;
     }
 
     public static String adoptBtaServer(File dir, File folder, File skip) {
-        File target = new File(dir, "bta-server-" + BTA_SERVER_VERSION + ".jar");
+        Bta.V v = officialServerIn(folder, skip);
+        if (v == null) return null;
+        File target = new File(dir, "bta-server-" + v.name + ".jar");
         if (target.isFile()) return null;
         File[] jars = folder.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null) return null;
         for (File j : jars) {
-
             if (j.equals(skip) || j.length() < 1_000_000 || j.length() > 100_000_000) continue;
             try {
-                if (!BTA_SERVER_SHA256.equals(sha256(j))) continue;
+                if (!v.server_sha.equals(sha256(j))) continue;
                 if (!dir.isDirectory() && !dir.mkdirs()) return null;
                 File tmp = new File(dir, target.getName() + ".part");
                 java.nio.file.Files.copy(j.toPath(), tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 return j.getName();
+            } catch (IOException ignored) { }
+        }
+        return null;
+    }
+
+    public static Bta.V officialServerIn(File folder, File skip) {
+        File[] jars = folder == null ? null : folder.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (jars == null) return null;
+        for (File j : jars) {
+            if (j.equals(skip) || j.length() < 1_000_000 || j.length() > 100_000_000) continue;
+            try {
+                String h = sha256(j);
+                for (Bta.V v : Bta.ALL) if (v.server_sha.equals(h)) return v;
             } catch (IOException ignored) { }
         }
         return null;
@@ -205,11 +237,54 @@ public final class Rtc {
         return fetchPinned(dir, FLATLAF_URL, "flatlaf-3.6.2.jar", FLATLAF_SHA256, "the window's look (FlatLaf)", status);
     }
 
+    static final String[][] SLF4J = {
+        { "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832" },
+
+        { "https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/2.0.17/slf4j-simple-2.0.17.jar",
+          "ddfea59ac074c6d3e24ac2c38622d2d963895e17f70b38ed4bdae4d780be6964" },
+    };
+    public static List<File> slf4jFor(File serverJar, File dir, Consumer<String> status) throws IOException {
+        List<File> out = new ArrayList<>();
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(serverJar)) {
+
+            if (z.getEntry("org/slf4j/LoggerFactory.class") != null || z.getEntry("org/apache/logging/log4j/LogManager.class") == null) return out;
+        }
+        for (String[] p : SLF4J) {
+            String name = p[0].substring(p[0].lastIndexOf('/') + 1);
+            out.add(fetchPinned(dir, p[0], name, p[1], "logging for this BTA (" + name + ")", status));
+        }
+        return out;
+    }
+
     public static List<File> babricLoader(File dir, Consumer<String> status) throws IOException {
         List<File> out = new ArrayList<>();
         for (String[] p : LOADER) {
             String name = p[0].substring(p[0].lastIndexOf('/') + 1);
             out.add(fetchPinned(dir, p[0], name, p[1], "the mod loader (" + name + ")", status));
+        }
+        return out;
+    }
+
+    static final String[][] BETA_LOADER = {
+        { "https://maven.glass-launcher.net/babric/babric/fabric-loader/0.15.6-babric.2/fabric-loader-0.15.6-babric.2.jar",
+          "54c217a622528806fb8ec60e0eb36b3743214213f94c697adeca8e1430d57b84" },
+        { "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.12.5+mixin.0.8.5/sponge-mixin-0.12.5+mixin.0.8.5.jar",
+          "43d46bce43e1df1210970ce2e8610c4f617bb4173093eae975f7abd4de1bf0fa" },
+
+        { "https://maven.glass-launcher.net/babric/babric/intermediary/b1.7.3/intermediary-b1.7.3-v2.jar",
+          "f9807a8f06a7f76c0555759c0621eb135b8355a84faac982eab4f6d1504abc96" },
+    };
+    public static List<File> betaLoader(File dir, Consumer<String> status) throws IOException {
+        List<File> out = new ArrayList<>();
+        for (String[] p : BETA_LOADER) {
+            String name = p[0].substring(p[0].lastIndexOf('/') + 1);
+            out.add(fetchPinned(dir, p[0], name, p[1], "Beta 1.7.3's mod loader (" + name + ")", status));
+        }
+
+        for (String[] p : LOADER) {
+            String name = p[0].substring(p[0].lastIndexOf('/') + 1);
+            if (name.startsWith("asm")) out.add(fetchPinned(dir, p[0], name, p[1], "the mod loader (" + name + ")", status));
         }
         return out;
     }
@@ -230,7 +305,7 @@ public final class Rtc {
 
     private static File fetchPinnedNow(File dir, String url, String name, String want, String what, Consumer<String> status) throws IOException {
         File f = new File(dir, name);
-        if (f.isFile() && want.equals(sha256(f))) return f;
+        if (f.isFile() && want != null && want.equals(sha256(f))) return f;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
         status.accept("Downloading " + what + " (only once)...");
         File tmp = new File(dir, name + ".part");
@@ -258,7 +333,7 @@ public final class Rtc {
             }
         }
         String got = sha256(tmp);
-        if (!want.equals(got)) {
+        if (want != null && !want.equals(got)) {
             tmp.delete();
             throw new IOException(name + " didn't match its expected checksum, not using it");
         }

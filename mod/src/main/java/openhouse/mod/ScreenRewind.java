@@ -340,8 +340,8 @@ public final class ScreenRewind extends Screen {
     }
 
     private String fit(String s, int w) {
-        if (fontRenderer.stringWidth(s) <= w) return s;
-        while (s.length() > 1 && fontRenderer.stringWidth(s + "..") > w) s = s.substring(0, s.length() - 1);
+        if (openhouse.mod.Txt.width(s) <= w) return s;
+        while (s.length() > 1 && openhouse.mod.Txt.width(s + "..") > w) s = s.substring(0, s.length() - 1);
         return s + "..";
     }
 

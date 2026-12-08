@@ -33,9 +33,12 @@ public final class ScreenReplaceConfirm extends Screen {
         I18n t = I18n.getInstance();
         String name = WorldGuard.visit_name == null ? "" : WorldGuard.visit_name;
         int cx = width / 2, y = height / 4 + 10;
-        drawStringCenteredShadow(fontRenderer, t.translateKeyAndFormat("gui.openhouse.rewind.replace.title", name), cx, y, 0xFFFFFF);
+        String[] ks = { "gui.openhouse.rewind.replace.l1", "gui.openhouse.rewind.replace.l2", "gui.openhouse.rewind.replace.l3", "gui.openhouse.rewind.replace.l4" };
+        CharSequence[] ws = new CharSequence[ks.length];
+        for (int i = 0; i < ks.length; i++) ws[i] = t.translateKeyAndFormat(ks[i], name);
+        ScreenRoomCode.head(t.translateKeyAndFormat("gui.openhouse.rewind.replace.title", name), cx, y, 0xFFFFFF, 22 + 11 * 4 + 7 + 4, ws);
         y += 22;
-        for (String k : new String[] { "gui.openhouse.rewind.replace.l1", "gui.openhouse.rewind.replace.l2", "gui.openhouse.rewind.replace.l3", "gui.openhouse.rewind.replace.l4" }) {
+        for (String k : ks) {
             drawStringCenteredShadow(fontRenderer, t.translateKeyAndFormat(k, name), cx, y, k.endsWith("l1") || k.endsWith("l2") ? 0xFFD0D0 : 0xA0A0A0);
             y += k.endsWith("l2") ? 18 : 11;
         }

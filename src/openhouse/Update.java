@@ -23,10 +23,52 @@ public final class Update {
     public static final class Release {
         public final String version, file, url, sha256;
         public final long size;
+
+        public volatile String important;
+        public boolean rebuild;
         public Release(String version, String file, String url, String sha256, long size) {
             this.version = version; this.file = file; this.url = url; this.sha256 = sha256; this.size = size;
         }
-        public boolean newer() { return version != null && Version.compare(version, Version.VERSION) > 0; }
+        public boolean newer() { return version != null && (Version.compare(version, Version.VERSION) > 0 || rebuild); }
+    }
+
+    public static volatile File state_dir;
+    static volatile String self_sha;
+    static volatile boolean self_done;
+    static final String TRIED = "update-rebuilds.txt";
+
+    static String self_sha() {
+        if (!self_done) {
+            try { File me = Rtc.self(); if (me.isFile()) self_sha = Rtc.sha256(me); } catch (Exception ignored) { }
+            self_done = true;
+        }
+        return self_sha;
+    }
+
+    static boolean tried(String sha) {
+        File f = state_dir == null ? null : new File(state_dir, TRIED);
+        try { return f != null && f.isFile() && new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).contains(sha); }
+        catch (IOException e) { return true; }
+    }
+
+    static boolean rebuild(Map<String, Object> r, String v, String mine) {
+        if (state_dir == null || v == null || Version.compare(v, mine) != 0) return false;
+        String me = self_sha();
+        if (me == null) return false;
+        boolean any = false;
+        for (Map<String, Object> a : assets(r)) {
+            String d = Json.str(a.get("digest"));
+            if (d == null || !d.startsWith("sha256:")) continue;
+            d = d.substring(7).toLowerCase();
+            if (d.equals(me) || tried(d)) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    static Release mark(Release x, Map<String, Object> root) {
+        if (x != null) x.rebuild = rebuild(root, x.version, Version.VERSION);
+        return x;
     }
 
     public static String gameVersion(String modVersion) {
@@ -39,7 +81,9 @@ public final class Update {
     }
 
     static final String LIST_API = "https://api.github.com/repos/colinthepwner/OpenHouse-bta/releases?per_page=30";
-    static final java.util.regex.Pattern IMPORTANT = java.util.regex.Pattern.compile("<!--\\s*important\\s*-->", java.util.regex.Pattern.CASE_INSENSITIVE);
+    static final java.util.regex.Pattern IMPORTANT = java.util.regex.Pattern.compile("<!--\\s*important\\s*(?::\\s*(.*?))?\\s*-->", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+
+    static volatile String why_important;
     static final java.util.regex.Pattern PROTO = java.util.regex.Pattern.compile("<!--\\s*protocol\\s*(\\d+)\\s*-->", java.util.regex.Pattern.CASE_INSENSITIVE);
     static final long SETTLE = 2 * 3600_000L, STALE = 3 * 86400_000L;
     static final int BATCH = 3;
@@ -52,14 +96,39 @@ public final class Update {
     public static Release[] mod_check(String gameVersion) throws IOException {
         @SuppressWarnings("unchecked") Map<String, Object>[] top = new Map[1];
         Map<String, Object> r = held(top);
-        return new Release[] { r == null ? null : mod_asset(r, gameVersion), top[0] == null ? null : mod_asset(top[0], gameVersion) };
+        Release[] out = { r == null ? null : mod_asset(r, gameVersion), top[0] == null ? null : mod_asset(top[0], gameVersion) };
+        for (Release x : out) if (x != null) x.important = why_important;
+        return out;
+    }
+
+    public static List<Release> mod_all(String gameVersion) throws IOException {
+        HttpURLConnection c = open(LIST_API, "application/vnd.github+json");
+        String body;
+        try (InputStream in = c.getInputStream()) { body = new String(readAll(in, 4 << 20), StandardCharsets.UTF_8); }
+        Object all = Json.parse(body);
+        if (!(all instanceof List)) throw new IOException("GitHub's answer didn't make sense");
+        List<Release> out = new ArrayList<>();
+        for (Object o : (List<?>) all) {
+            Map<String, Object> r = Json.obj(o);
+            if (r == null || Boolean.TRUE.equals(r.get("prerelease")) || Boolean.TRUE.equals(r.get("draft"))) continue;
+            String v = Version.base(Json.str(r.get("tag_name")));
+            if (v == null || Version.compare(v, Version.VERSION) < 0) continue;
+            boolean re = rebuild(r, v, Version.VERSION);
+            if (Version.compare(v, Version.VERSION) == 0 && !re) continue;
+            for (Map<String, Object> a : assets(r)) {
+                String name = Json.str(a.get("name"));
+                if (name != null && (name.equals("openhouse-" + v + "+" + gameVersion + ".jar") || name.equals("openhouse-" + v + "+universal.jar"))) { Release x = release(v, a); x.rebuild = re; out.add(x); break; }
+            }
+        }
+        out.sort((a, b) -> Version.compare(b.version, a.version));
+        return out;
     }
 
     public static Release openhost_to_offer() throws IOException {
         Map<String, Object> r = held(null);
         if (r == null) return null;
         for (Map<String, Object> a : assets(r))
-            if (OPENHOST_ASSET.equals(Json.str(a.get("name")))) return release(Version.base(Json.str(r.get("tag_name"))), a);
+            if (OPENHOST_ASSET.equals(Json.str(a.get("name")))) return mark(release(Version.base(Json.str(r.get("tag_name"))), a), r);
         throw new IOException("the newest release has no OpenHost.jar");
     }
 
@@ -78,23 +147,36 @@ public final class Update {
         Object all = Json.parse(body);
         if (!(all instanceof List)) throw new IOException("GitHub's answer didn't make sense");
         List<Map<String, Object>> missing = new ArrayList<>();
+        boolean urgent = false;
         for (Object o : (List<?>) all) {
             Map<String, Object> r = Json.obj(o);
             if (r == null || Boolean.TRUE.equals(r.get("prerelease")) || Boolean.TRUE.equals(r.get("draft"))) continue;
             String v = Version.base(Json.str(r.get("tag_name")));
-            if (v != null && Version.compare(v, mine) > 0) missing.add(r);
+            if (v == null) continue;
+            if (Version.compare(v, mine) > 0) missing.add(r);
+            else if (rebuild(r, v, mine)) { missing.add(r); urgent = true; }
         }
         if (missing.isEmpty()) return null;
         missing.sort((a, b) -> Version.compare(Version.base(Json.str(b.get("tag_name"))), Version.base(Json.str(a.get("tag_name")))));
         if (top != null) top[0] = missing.get(0);
-        boolean urgent = false;
+        String why = null;
         for (Map<String, Object> r : missing) {
             String t = Json.str(r.get("body"));
             if (t == null) continue;
-            if (IMPORTANT.matcher(t).find()) urgent = true;
+            java.util.regex.Matcher im = IMPORTANT.matcher(t);
+            if (im.find()) {
+                urgent = true;
+
+                if (why == null || why.isEmpty()) {
+                    String g = im.group(1);
+                    why = g == null ? "" : g.replaceAll("\\s+", " ").trim();
+                    if (why.length() > 60) why = why.substring(0, 57) + "...";
+                }
+            }
             java.util.regex.Matcher m = PROTO.matcher(t);
             if (m.find()) { try { if (Integer.parseInt(m.group(1)) != proto) urgent = true; } catch (NumberFormatException e) { urgent = true; } }
         }
+        why_important = why;
         long newest = published(missing.get(0)), oldest = published(missing.get(missing.size() - 1));
         return offer(missing.size(), newest, oldest, urgent, now) ? missing.get(0) : null;
     }
@@ -127,7 +209,7 @@ public final class Update {
             if (pick == null) pick = a;
         }
         if (pick == null) throw new IOException("the newest release has no mod jar");
-        return release(version, pick);
+        return mark(release(version, pick), root);
     }
 
     public static Release latestHelper() throws IOException {
@@ -140,7 +222,7 @@ public final class Update {
         Map<String, Object> root = latest();
         String version = Version.base(Json.str(root.get("tag_name")));
         for (Map<String, Object> a : assets(root))
-            if (name.equals(Json.str(a.get("name")))) return release(version, a);
+            if (name.equals(Json.str(a.get("name")))) return mark(release(version, a), root);
         throw new IOException(missing);
     }
 
@@ -170,8 +252,10 @@ public final class Update {
 
     public interface Progress { void at(long done, long total); }
 
-    public static File download(Release r, File dir, Progress p) throws IOException {
-        if (r.url == null || !r.url.startsWith(DOWNLOADS)) throw new IOException("unexpected download address");
+    public static File download(Release r, File dir, Progress p) throws IOException { return download(r, dir, p, DOWNLOADS); }
+
+    public static File download(Release r, File dir, Progress p, String from) throws IOException {
+        if (r.url == null || !r.url.startsWith(from)) throw new IOException("unexpected download address");
         if (r.file == null || !r.file.matches("[A-Za-z0-9._+\\-]{1,120}")) throw new IOException("unexpected file name");
 
         if (r.sha256 == null || !r.sha256.matches("[0-9a-f]{64}")) throw new IOException("the update has no checksum, not taking it");
@@ -200,6 +284,11 @@ public final class Update {
         }
         if (done.exists() && !done.delete()) throw new IOException("can't replace " + done);
         if (!part.renameTo(done)) throw new IOException("can't move the download into place");
+
+        if (r.rebuild && state_dir != null) {
+            state_dir.mkdirs();
+            try (OutputStream o = new FileOutputStream(new File(state_dir, TRIED), true)) { o.write((r.sha256 + "\n").getBytes(StandardCharsets.UTF_8)); }
+        }
         return done;
     }
 

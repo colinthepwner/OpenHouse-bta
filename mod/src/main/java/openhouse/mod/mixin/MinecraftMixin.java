@@ -10,6 +10,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = Minecraft.class, remap = false)
 public abstract class MinecraftMixin {
 
+    @Inject(method = "startGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/block/Block;initializeBlocks()V", shift = At.Shift.AFTER), require = 0)
+    private void openhouse$layer_init(CallbackInfo ci) { OpenHouseMod.layer_init(); }
+
+    @Inject(method = "startGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/lang/I18n;initialize(Ljava/lang/String;)V", shift = At.Shift.AFTER), require = 0)
+    private void openhouse$layer_init71(CallbackInfo ci) { OpenHouseMod.layer_init(); }
+
+    @Inject(method = "run", at = @At("HEAD"), require = 0)
+    private void openhouse$start_mods(CallbackInfo ci) { OpenHouseMod.start_mods(); }
+
     @Inject(method = "onMinecraftCrash", at = @At("HEAD"), require = 0)
     private void openhouse$crash(net.minecraft.core.UnexpectedThrowable t, CallbackInfo ci) {
         try { if (!((Minecraft) (Object) this).hasCrashed) openhouse.mod.CrashReports.crash(t.description, t.exception); } catch (Throwable ignored) { }

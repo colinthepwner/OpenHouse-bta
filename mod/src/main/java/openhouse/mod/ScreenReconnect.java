@@ -97,11 +97,12 @@ public final class ScreenReconnect extends Screen {
     @Override public void render(int mx, int my, float pt) {
         renderBackground();
         int cx = width / 2, y = height / 4 + 20;
-        drawStringCenteredShadow(fontRenderer, "Connection lost", cx, y, 0xFFFFFF);
         String dots = "...".substring(0, (int) (System.currentTimeMillis() / 400 % 4));
-        drawStringCenteredShadow(fontRenderer, "Getting you back in" + dots, cx, y + 20, 0xE0E0E0);
-        drawStringCenteredShadow(fontRenderer, "Your spot and your things are where you left them.", cx, y + 40, 0xA0A0A0);
-        if (tries > 1) drawStringCenteredShadow(fontRenderer, "Try " + tries + (why == null || why.isEmpty() ? "" : " (" + why + ")"), cx, y + 60, 0x808080);
+        String kept = "Your spot and things are kept.", again = tries > 1 ? "Try " + tries + (why == null || why.isEmpty() ? "" : " (" + why + ")") : null;
+        ScreenRoomCode.head("Connection lost", cx, y, 0xFFFFFF, again == null ? 44 : 58, kept, again);
+        drawStringCenteredShadow(fontRenderer, "Getting you back in" + dots, cx, y + 18, 0xE0E0E0);
+        drawStringCenteredShadow(fontRenderer, kept, cx, y + 30, 0xA0A0A0);
+        if (again != null) drawStringCenteredShadow(fontRenderer, again, cx, y + 44, 0x808080);
         super.render(mx, my, pt);
     }
 }

@@ -21,13 +21,17 @@ public final class AfkServer {
 
     private static final Map<PacketHandler, Long> afk = java.util.Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static final java.util.Set<PacketHandler> paused = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new WeakHashMap<>()));
+
     static volatile int idle_s = 60, kick_s = 120;
     private static long beat_at;
     private static boolean dirty;
 
-    static void got(PacketHandler from, byte[] d) {
+    public static void got(PacketHandler from, byte[] d) {
         if (d.length < 2) return;
-        boolean on = d[1] != 0;
+
+        boolean on = d[1] == 1;
+        if (d[1] == 2 ? paused.add(from) : paused.remove(from)) dirty = true;
         boolean changed;
         synchronized (afk) {
             Long was = afk.get(from);
@@ -64,9 +68,13 @@ public final class AfkServer {
         kicks(srv, now);
         List<PlayerServer> all = VoiceRelay.players(srv);
         java.util.List<int[]> rows = new java.util.ArrayList<>();
+
+        String host = ServerRoom.LAN ? ServerRoom.lanHostName : null;
         for (PlayerServer p : all) {
+            if (host != null && host.equalsIgnoreCase(p.username)) continue;
             Long t = afk.get(p.playerNetServerHandler);
             if (t != null && t != 0) rows.add(new int[] { p.id, (int) Math.min(Integer.MAX_VALUE, now - t) });
+            else if (paused.contains(p.playerNetServerHandler)) rows.add(new int[] { p.id, -1 });
         }
         World w = srv.getDimensionWorld(0);
         boolean fade = w == null || !Boolean.FALSE.equals(w.getLevelData().getGameRules().getValue(VoiceWire.AFK_FADE));
@@ -84,6 +92,14 @@ public final class AfkServer {
     static void put(byte[] d, int o, int v) { d[o] = (byte) (v >>> 24); d[o + 1] = (byte) (v >>> 16); d[o + 2] = (byte) (v >>> 8); d[o + 3] = (byte) v; }
 
     private static void kicks(MinecraftServer srv, long now) {
+
+        if (ServerRoom.LAN && ServerRoom.lanHostName == null) {
+            List<PlayerServer> in = VoiceRelay.players(srv);
+            if (!in.isEmpty() && in.get(0).username != null) {
+                ServerRoom.lanHostName = in.get(0).username;
+                ServerRoom.LOG.info("{} is the host (first one in)", ServerRoom.lanHostName);
+            }
+        }
         String host = ServerRoom.LAN ? ServerRoom.lanHostName : null;
         for (PlayerServer p : VoiceRelay.players(srv)) {
             Long t = afk.get(p.playerNetServerHandler);

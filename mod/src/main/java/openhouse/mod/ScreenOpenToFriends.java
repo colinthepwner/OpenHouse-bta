@@ -121,11 +121,11 @@ public final class ScreenOpenToFriends extends Screen {
             super.render(mx, my, partialTick);
             return;
         }
-        drawStringCenteredShadow(fontRenderer, t.translateKey(closing ? "gui.openhouse.lan.closing" : "gui.openhouse.lan.opening"), cx, y, 0xFFFFFF);
         boolean failed = server.state == LocalServer.State.FAILED;
         String line = server.detail;
         if (line.isEmpty()) line = closing ? t.translateKey("gui.openhouse.lan.saving") : t.translateKey("gui.openhouse.join.starting");
-        drawStringCenteredShadow(fontRenderer, line, cx, y + 30, failed ? 0xFF6060 : 0xA0A0A0);
+        ScreenRoomCode.head(t.translateKey(closing ? "gui.openhouse.lan.closing" : "gui.openhouse.lan.opening"), cx, y, 0xFFFFFF, 36, line);
+        drawStringCenteredShadow(fontRenderer, line, cx, y + 22, failed ? 0xFF6060 : 0xA0A0A0);
         super.render(mx, my, partialTick);
     }
 

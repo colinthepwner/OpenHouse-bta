@@ -161,9 +161,9 @@ public final class ScreenOpenHost extends Screen {
 
     static String names(List<String> jars) {
         List<String> n = new ArrayList<>();
-        for (String j : jars) n.add(j.replaceAll("(?i)\\.jar$", ""));
-        String s = String.join(", ", n);
-        return s.length() > 70 ? s.substring(0, 67) + "..." : s;
+
+        for (String j : jars) n.add(j.replaceAll("(?i)\\.jar$", "").replaceAll("[-+_ ]v?\\d[\\w.+-]*$", ""));
+        return ScreenRoomCode.fit(String.join(", ", n), 250);
     }
 
     @Override public void keyPressed(char c, int key, int mx, int my) {
@@ -177,42 +177,50 @@ public final class ScreenOpenHost extends Screen {
         String title;
         if (mode == Mode.MOVE) {
             title = "Move \"" + display + "\" to OpenHost";
-            lines.add(new String[] { "OpenHost runs this world as its own server:", "FFFFFF" });
-            lines.add(new String[] { "more than 9 players, and friends can play while your game is closed.", "FFFFFF" });
+            lines.add(new String[] { "Its own server: more than 9 players,", "FFFFFF" });
+            lines.add(new String[] { "open while your game is closed.", "FFFFFF" });
             lines.add(new String[] { "", "" });
-            lines.add(new String[] { "The world MOVES to the server. It won't be a single player world", "FFD080" });
-            lines.add(new String[] { "any more: it shows in this list in orange, and clicking it joins the server.", "FFD080" });
+            lines.add(new String[] { "The world moves there and shows orange in this list.", "FFD080" });
             lines.add(new String[] { "", "" });
-            lines.add(new String[] { "Your mods, password and whitelist go with it. A backup is made first,", "A0A0A0" });
-            lines.add(new String[] { "and Move Back brings it back to single player any time.", "A0A0A0" });
+            lines.add(new String[] { "Mods, password and whitelist go along.", "A0A0A0" });
+            lines.add(new String[] { "A backup is made first. Move Back undoes it.", "A0A0A0" });
         } else if (mode == Mode.BACK) {
             title = (moved() ? "Move \"" : "Copy \"") + display + (moved() ? "\" back to single player" : "\" to single player");
             if (moved()) {
-                lines.add(new String[] { "The world leaves its OpenHost server and becomes a normal world", "FFFFFF" });
-                lines.add(new String[] { "in this list again. Friends join through Open to Friends (up to 9).", "FFFFFF" });
+                lines.add(new String[] { "A normal world again.", "FFFFFF" });
+                lines.add(new String[] { "Friends join with Open to Friends (up to 9).", "FFFFFF" });
                 lines.add(new String[] { "", "" });
                 lines.add(new String[] { "The server folder stays, without the world.", "A0A0A0" });
             } else {
-                lines.add(new String[] { "This server was made on OpenHost, so its world stays there.", "FFFFFF" });
-                lines.add(new String[] { "A COPY comes to your single player worlds.", "FFD080" });
+                lines.add(new String[] { "This world lives on its server.", "FFFFFF" });
+                lines.add(new String[] { "A copy comes to single player.", "FFD080" });
                 lines.add(new String[] { "", "" });
-                lines.add(new String[] { "Changes in the copy don't reach the server, and the other way round.", "A0A0A0" });
+                lines.add(new String[] { "The two don't sync.", "A0A0A0" });
             }
         } else {
-            title = "\"" + display + "\" (World hosted using OpenHost)";
-            lines.add(new String[] { done || !busy ? "Joining its server..." : "Starting its server. OpenHost opens on your taskbar.", "FFFFFF" });
-            if (busy) lines.add(new String[] { "It stays up while anyone is on, and stops once everyone has left.", "A0A0A0" });
+
+            title = display;
+            lines.add(new String[] { "OpenHost world", "A0A0A0" });
+            if (busy) lines.add(new String[] { "Stops when everyone has left.", "707070" });
             ModSync.Result r = sync;
-            if (r != null) {
-                if (!r.added.isEmpty()) lines.add(new String[] { "New mods for the server: " + names(r.added), "80FF80" });
-                if (!r.removed.isEmpty()) lines.add(new String[] { "Taken off the server: " + names(r.removed), "C0C0C0" });
+            if (r != null && !(r.added.isEmpty() && r.removed.isEmpty() && r.kept.isEmpty())) {
+                lines.add(new String[] { "", "" });
+                if (!r.added.isEmpty()) lines.add(new String[] { "+ " + names(r.added), "80FF80" });
+                if (!r.removed.isEmpty()) lines.add(new String[] { "- " + names(r.removed), "C0C0C0" });
                 if (!r.kept.isEmpty()) {
-                    lines.add(new String[] { "Kept on the server: " + names(r.kept), "FFD080" });
-                    lines.add(new String[] { "Your world already has their things. Put them back in your mods folder to see them.", "A0A0A0" });
+                    lines.add(new String[] { "Stays on the server: " + names(r.kept), "FFD080" });
+                    lines.add(new String[] { "Add to your mods folder to see their things.", "A0A0A0" });
                 }
             }
         }
-        drawStringCenteredShadow(fontRenderer, title, cx, y, 0xFFB43C);
+
+        int pw = Txt.width(title) + 26, ph = 26;
+        for (String[] l : lines) { pw = Math.max(pw, Txt.width(l[0])); ph += l[0].isEmpty() ? 6 : 11; }
+        pw = Math.min(width - 16, pw + 24);
+        drawRect(cx - pw / 2, y - 10, cx + pw / 2, y + ph, 0xC0101010);
+        int tw = Txt.width(title), gx = cx - (20 + 6 + tw) / 2;
+        ScreenRoomCode.house(gx, y + 4 - 10, 20);
+        drawStringShadow(fontRenderer, title, gx + 26, y, 0xFFB43C);
         y += 20;
         for (String[] l : lines) {
             if (!l[0].isEmpty()) drawStringCenteredShadow(fontRenderer, l[0], cx, y, Integer.parseInt(l[1], 16));

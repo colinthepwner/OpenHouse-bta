@@ -50,6 +50,9 @@ public final class ModShare {
                                 version = Json.str(m.get("version"));
                                 name = Json.str(m.get("name"));
                                 if (Json.str(m.get("environment")) != null) env = Json.str(m.get("environment"));
+
+                                Map<String, Object> cu = Json.obj(m.get("custom"));
+                                if (cu != null && Boolean.TRUE.equals(cu.get("openhouse:host_only"))) env = "server";
                             }
                         } catch (RuntimeException badJson) {
 
@@ -87,6 +90,75 @@ public final class ModShare {
         return m;
     }
 
+    public static boolean built_pack(File dir) {
+        File[] s = dir == null ? null : dir.listFiles((d, n) -> n.endsWith("-source.txt"));
+        return s != null && s.length > 0;
+    }
+
+    public static File zip_pack(File pack, File out) throws IOException {
+        List<File> fs = new ArrayList<>();
+        java.util.ArrayDeque<File> todo = new java.util.ArrayDeque<>();
+        todo.add(pack);
+        long bytes = 0, newest = 0;
+        while (!todo.isEmpty()) {
+            File[] in = todo.poll().listFiles();
+            if (in == null) continue;
+            for (File f : in) {
+                if (f.isDirectory()) { todo.add(f); continue; }
+                fs.add(f); bytes += f.length(); newest = Math.max(newest, f.lastModified());
+                if (bytes > ORIGINAL_MAX) return null;
+            }
+        }
+        if (fs.isEmpty()) return null;
+        String sig = fs.size() + "|" + bytes + "|" + newest;
+        out.mkdirs();
+        File z = new File(out, pack.getName() + ".zip"), sf = new File(out, pack.getName() + ".sig");
+        try { if (z.isFile() && sf.isFile() && sig.equals(new String(java.nio.file.Files.readAllBytes(sf.toPath()), StandardCharsets.UTF_8))) return z; }
+        catch (IOException ignored) { }
+        String root = pack.getCanonicalPath();
+        fs.sort(null);
+        File tmp = new File(out, pack.getName() + ".zip.tmp");
+        try (java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(new FileOutputStream(tmp))) {
+            for (File f : fs) {
+                String rel = f.getCanonicalPath().substring(root.length() + 1).replace('\\', '/');
+                ZipEntry e = new ZipEntry(rel);
+                e.setTime(f.lastModified());
+                zo.putNextEntry(e);
+                java.nio.file.Files.copy(f.toPath(), zo);
+                zo.closeEntry();
+            }
+        }
+        java.nio.file.Files.move(tmp.toPath(), z.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        java.nio.file.Files.write(sf.toPath(), sig.getBytes(StandardCharsets.UTF_8));
+        return z;
+    }
+
+    public static java.util.Set<String> pack_spaces(File pack) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        if (pack.isDirectory()) {
+            File[] ns = new File(pack, "assets").listFiles(File::isDirectory);
+            if (ns != null) for (File d : ns) out.add(d.getName().toLowerCase(java.util.Locale.ROOT));
+            return out;
+        }
+        try (ZipFile z = new ZipFile(pack)) {
+            java.util.Enumeration<? extends ZipEntry> en = z.entries();
+            while (en.hasMoreElements()) {
+                String n = en.nextElement().getName().replace('\\', '/');
+                if (!n.startsWith("assets/")) continue;
+                int s = n.indexOf('/', 7);
+                if (s > 7) out.add(n.substring(7, s).toLowerCase(java.util.Locale.ROOT));
+            }
+        } catch (IOException | RuntimeException ignored) { }
+        return out;
+    }
+
+    public static final String PACKS_ON = "openhouse:packson";
+    public static Mod packs_on(List<String> names, File f) throws IOException {
+        String list = String.join("\n", names);
+        java.nio.file.Files.write(f.toPath(), list.getBytes(StandardCharsets.UTF_8));
+        return extra(f, PACKS_ON, list);
+    }
+
     public static List<Mod> texturePacks(File dir) {
         List<Mod> out = new ArrayList<>();
         File[] zips = dir.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
@@ -111,10 +183,16 @@ public final class ModShare {
         return m;
     }
 
-    public static List<Mod> originals(File gameDir, File... dirs) {
+    static boolean is_mod(File f) {
+        if (!f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) return false;
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) { return z.getEntry("fabric.mod.json") != null; }
+        catch (IOException | RuntimeException e) { return false; }
+    }
+
+    public static java.util.LinkedHashMap<String, File> stamped(File gameDir) {
         java.util.LinkedHashMap<String, File> found = new java.util.LinkedHashMap<>();
         String root;
-        try { root = gameDir.getCanonicalPath() + File.separator; } catch (IOException e) { return new ArrayList<>(); }
+        try { root = gameDir.getCanonicalPath() + File.separator; } catch (IOException e) { return found; }
         File[] packs = new File(gameDir, "texturepacks").listFiles(File::isDirectory);
         if (packs != null) for (File pack : packs) {
             File[] stamps = pack.listFiles((d, n) -> n.endsWith("-source.txt"));
@@ -128,13 +206,23 @@ public final class ModShare {
                     if (bar <= 0) continue;
                     String rel = l.substring(0, bar).trim().replace('\\', '/');
                     String low = rel.toLowerCase(java.util.Locale.ROOT);
-                    if (low.startsWith("mods/") || low.startsWith("texturepacks/")) continue;
+                    if (low.startsWith("texturepacks/")) continue;
                     File f = new File(gameDir, rel);
+
+                    if (low.startsWith("mods/") && is_mod(f)) continue;
                     try { if (!f.getCanonicalPath().startsWith(root)) continue; } catch (IOException e) { continue; }
                     if (f.isFile()) found.put(f.getAbsolutePath(), f);
                 }
             }
         }
+        return found;
+    }
+
+    public static List<Mod> originals(File gameDir, File... dirs) { return originals(gameDir, new ArrayList<>(), dirs); }
+
+    public static List<Mod> originals(File gameDir, List<File> extra, File... dirs) {
+        java.util.LinkedHashMap<String, File> found = stamped(gameDir);
+        for (File f : extra) if (f != null && f.isFile()) found.put(f.getAbsolutePath(), f);
         for (File d : dirs) {
             File[] fs = d == null ? null : d.listFiles(File::isFile);
             if (fs != null) { Arrays.sort(fs); for (File f : fs) found.put(f.getAbsolutePath(), f); }
@@ -152,6 +240,86 @@ public final class ModShare {
             } catch (IOException ignored) { }
         }
         return out;
+    }
+
+    public static List<java.util.Set<String>> bridge_keys(List<File> jars) {
+        List<java.util.Set<String>> out = new ArrayList<>();
+        for (File j : jars) {
+            if (j == null || !j.isFile()) continue;
+            try (ZipFile z = new ZipFile(j)) {
+                java.util.Enumeration<? extends ZipEntry> en = z.entries();
+                while (en.hasMoreElements()) {
+                    ZipEntry e = en.nextElement();
+                    String n = e.getName().toLowerCase(java.util.Locale.ROOT);
+
+                    if (!n.startsWith("assets/") || !n.endsWith(".properties") || n.endsWith("-hashes.properties")) continue;
+                    String base = n.substring(n.lastIndexOf('/') + 1);
+                    if (!base.startsWith("asset-bridge") && !base.startsWith("asset-sidecar")) continue;
+                    java.util.Set<String> keys = new java.util.HashSet<>();
+                    try (InputStream in = z.getInputStream(e)) {
+                        for (String l : new String(readAll(in), StandardCharsets.UTF_8).split("\r?\n")) {
+                            l = l.trim();
+                            int eq = l.indexOf('=');
+                            if (l.isEmpty() || l.startsWith("#") || eq <= 0) continue;
+                            String k = l.substring(0, eq).trim().replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
+                            if (k.lastIndexOf('.') > k.lastIndexOf('/')) keys.add(k);
+                        }
+                    }
+                    if (keys.size() >= 3) out.add(keys);
+                }
+            } catch (IOException | RuntimeException ignored) { }
+        }
+        return out;
+    }
+
+    public static List<File> originals_in(File dir, List<java.util.Set<String>> keys) {
+        List<File> out = new ArrayList<>();
+        File[] fs = dir == null || keys.isEmpty() ? null : dir.listFiles(File::isFile);
+        if (fs == null) return out;
+        Arrays.sort(fs);
+        for (File f : fs) if (original_of(f, keys)) out.add(f);
+        return out;
+    }
+
+    public static boolean original_of(File f, List<java.util.Set<String>> keys) {
+        if (f == null || !f.isFile() || keys.isEmpty()) return false;
+        String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+        if (!(n.endsWith(".zip") || n.endsWith(".jar")) || is_mod(f) || f.length() > ORIGINAL_MAX) return false;
+        return is_original(f, keys);
+    }
+
+    static boolean is_original(File f, List<java.util.Set<String>> keys) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        try (ZipFile z = new ZipFile(f)) {
+            java.util.Enumeration<? extends ZipEntry> en = z.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                String n = e.getName();
+                add_names(names, n);
+
+                if (n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") && e.getSize() < ORIGINAL_MAX) {
+                    try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(z.getInputStream(e))) {
+                        for (ZipEntry ie; (ie = in.getNextEntry()) != null; ) add_names(names, ie.getName());
+                    } catch (IOException | RuntimeException ignored) { }
+                }
+            }
+        } catch (IOException | RuntimeException e) { return false; }
+        for (java.util.Set<String> ks : keys) {
+            int hit = 0;
+            for (String k : ks) if (names.contains(k)) hit++;
+
+            if (hit >= 3 && (hit * 10 >= ks.size() || hit >= 20)) return true;
+        }
+        return false;
+    }
+
+    static void add_names(java.util.Set<String> names, String entry) {
+        String n = entry.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
+        if (n.endsWith("/")) return;
+        int a = n.lastIndexOf('/');
+        names.add(n.substring(a + 1));
+        int b = a <= 0 ? -1 : n.lastIndexOf('/', a - 1);
+        if (a > 0) names.add(n.substring(b + 1));
     }
 
     public static String toJson(List<Mod> mods) {

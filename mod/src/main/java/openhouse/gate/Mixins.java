@@ -10,12 +10,67 @@ import java.util.Set;
 public final class Mixins implements IMixinConfigPlugin {
     boolean mine;
 
-    @Override public void onLoad(String pkg) { mine = (pkg.startsWith("openhouse.mod7.") || pkg.startsWith("openhouse.v7.")) == Gate.v7(); }
+    static boolean handler;
+    @Override public void onLoad(String pkg) {
+
+        if (!handler) { handler = true; try { org.spongepowered.asm.mixin.Mixins.registerErrorHandlerClass("openhouse.gate.MixinErrors"); } catch (Throwable ignored) { } }
+        MixinPrecheck.run();
+
+        if (Gate.copy().isEmpty()) openhouse.vt.PassesLive.hook();
+        String c = Gate.copy();
+        mine = c.isEmpty() ? pkg.startsWith("openhouse.mod.") : pkg.startsWith("openhouse.mod" + c + ".") || pkg.startsWith("openhouse.v" + c + ".");
+    }
     @Override public String getRefMapperConfig() { return null; }
 
-    @Override public boolean shouldApplyMixin(String target, String mixin) { return mine && !(Gate.v7() && mixin.endsWith(".WorldSlotMixin")); }
+    static final String[] MIXOFF = System.getProperty("openhouse.mixoff", "").split(",");
+    @Override public boolean shouldApplyMixin(String target, String mixin) {
+        if (!mine) return false;
+        for (String o : MIXOFF) if (!o.isEmpty() && mixin.contains(o)) return false;
+
+        if (mixin.contains(".Sov") && net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sovryncmds")) return false;
+
+        if ((mixin.endsWith(".SovCommandsMixin") || mixin.endsWith(".SovAdminMixin")) && Gate.copy().matches("72|71|173")) return false;
+        boolean v7 = Gate.v7();
+        if (mixin.endsWith(".NewerUnfinalMixin")) return !v7 && Unfinal.newer();
+        if (v7 && (mixin.endsWith(".WorldSlotMixin") || mixin.endsWith(".StreamerChatMixin") || mixin.endsWith(".PlayerListNamesMixin"))) return false;
+
+        if (v7 && mixin.endsWith(".ParticleFastMixin")) return false;
+
+        if ("71".equals(Gate.copy()) && (mixin.endsWith(".ItemModelsMixin") || mixin.endsWith(".ItemModels8Mixin"))) return false;
+        if (v7 && (mixin.endsWith(".AfkHold8Mixin") || mixin.endsWith(".AfkShadow8Mixin") || mixin.endsWith(".AfkLate8Mixin"))) return false;
+        if (v7 && (mixin.endsWith(".Bucket7Mixin") || mixin.endsWith(".Bucket7KeepMixin"))) return false;
+        if (v7 && mixin.endsWith(".ArmorSlotsMixin")) return false;
+        if (v7 && mixin.endsWith(".BlockLogicKeepMixin")) return false;
+        if (v7 && (mixin.endsWith(".BlockFlags7Mixin") || mixin.endsWith(".PistonFlag7Mixin") || mixin.endsWith(".DimOrderMixin"))) return false;
+        if (v7 && mixin.endsWith(".Settings7EarlyMixin")) return false;
+        if (v7 && mixin.endsWith(".DimGapMixin")) return false;
+
+        if (!"71".equals(Gate.copy()) && (mixin.endsWith(".PaintingSheetMixin") || mixin.endsWith(".OptionsRegistry71Mixin")
+                || mixin.endsWith(".OptionsPagesLate71Mixin") || mixin.endsWith(".DispatcherEarlyMixin") || mixin.endsWith(".MobSkin71Mixin"))) return false;
+
+        if (mixin.endsWith(".PayloadFullMixin") && (!v7 || net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("halplibe"))) return false;
+
+        if (!"71".equals(Gate.copy()) && mixin.endsWith(".ItemStackTagMixin")) return false;
+        if ("173".equals(Gate.copy()) && (mixin.endsWith(".WorldWeatherMixin") || mixin.endsWith(".PlayerLabelMixin") || mixin.endsWith(".AfkLateMixin") || mixin.endsWith(".WorldTypeSunMixin") || mixin.endsWith(".MobRendererAfkMixin") || mixin.endsWith(".ChatCodesMixin") || mixin.endsWith(".TextureFormatMixin") || mixin.endsWith(".EntityShadowMixin") || mixin.endsWith(".EntityFactoryMixin") || mixin.endsWith(".AfkShadowMixin") || mixin.endsWith(".RespawnIdMixin") || mixin.endsWith(".VoiceKeyMixin"))) return false;
+        if (!"71".equals(Gate.copy()) && !"72".equals(Gate.copy()) && (mixin.endsWith(".TessVboOffMixin") || mixin.endsWith(".MobSkinVariantMixin") || mixin.endsWith(".PacketCap7xMixin") || mixin.endsWith(".WaterColorClampMixin"))) return false;
+
+        if (("71".equals(Gate.copy()) || "72".equals(Gate.copy())) && (mixin.endsWith(".v" + Gate.copy() + ".mixin.BlocksMixin")
+                || mixin.endsWith(".v" + Gate.copy() + ".mixin.FluidsMixin") || mixin.endsWith(".v" + Gate.copy() + ".mixin.FluidFlowMixin"))) return false;
+        if (v7 && (mixin.endsWith(".PreLoadMixin") || mixin.endsWith(".PreLoadKeepMixin"))) return false;
+
+        if (Gate.copy().equals("173") && mixin.endsWith(".ScreenSelectServerRoomMixin")) return false;
+
+        if (Gate.copy().equals("173") && mixin.endsWith(".OldConnectMixin")) return false;
+
+        String k = Speed.key_of(mixin);
+        if (k != null && !Speed.on(k)) return false;
+        return v7 || !(mixin.endsWith(".StreamerChatOldMixin") || mixin.endsWith(".PlayerListNamesOldMixin"));
+    }
     @Override public void acceptTargets(Set<String> mine, Set<String> others) { }
     @Override public List<String> getMixins() { return null; }
-    @Override public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) { }
+    @Override public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {
+        if (mixin.endsWith(".WidenMixin")) Widen.apply(node);
+        if (mixin.endsWith(".NewerUnfinalMixin")) Unfinal.apply(node);
+    }
     @Override public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) { }
 }

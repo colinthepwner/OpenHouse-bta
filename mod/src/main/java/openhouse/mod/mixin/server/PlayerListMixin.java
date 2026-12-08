@@ -38,6 +38,12 @@ public abstract class PlayerListMixin {
             if (!name.equalsIgnoreCase(p.username) && (uuid == null || !uuid.equals(p.uuid))) continue;
             boolean host = p.username.equalsIgnoreCase(openhouse$hostName) && p.uuid != null && p.uuid.equals(openhouse$hostId);
             if (verified && !host) continue;
+
+            if (!host && p.playerNetServerHandler != null && p.playerNetServerHandler.netManager instanceof openhouse.mod.LastRead
+                    && System.currentTimeMillis() - ((openhouse.mod.LastRead) p.playerNetServerHandler.netManager).openhouse$lastRead() > 3000) {
+                ServerRoom.LOG.info("{} is back - their old connection had gone quiet", name);
+                continue;
+            }
             if (host && verified) {
                 ServerRoom.LOG.info("{} tried to join on the host's own account while the host is playing - turned away", name);
                 handler.kickUser("The host is playing on this account. Join with another one.");
@@ -48,6 +54,11 @@ public abstract class PlayerListMixin {
             cir.setReturnValue(null);
             return;
         }
+    }
+
+    @Inject(method = "getPlayerForLogin(Lnet/minecraft/server/net/handler/PacketHandlerLogin;Ljava/lang/String;)Lnet/minecraft/server/entity/player/PlayerServer;", at = @At("HEAD"), cancellable = true, require = 0)
+    private void openhouse$nameTaken_old(PacketHandlerLogin handler, String name, CallbackInfoReturnable<PlayerServer> cir) {
+        openhouse$nameTaken(handler, name, null, cir);
     }
 
     @Unique private static final int[][] openhouse$around = { {0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1} };

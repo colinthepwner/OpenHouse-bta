@@ -36,6 +36,8 @@ public final class ServerMods {
         final String id, version, name;
         final File jar;
         final boolean clientOnly;
+
+        ServerCopy.Plan plan;
         Entry(String id, String version, String name, File jar, boolean clientOnly) {
             this.id = id; this.version = version; this.name = name; this.jar = jar; this.clientOnly = clientOnly;
         }
@@ -58,6 +60,24 @@ public final class ServerMods {
                         c.getMetadata().getEnvironment() == ModEnvironment.CLIENT));
             }
         }
+        return out;
+    }
+
+    static List<File> plain() {
+        List<File> out = new ArrayList<>();
+        File[] fs = LocalServer.modsFolder().getAbsoluteFile().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        if (fs == null) return out;
+        java.util.Arrays.sort(fs);
+        Map<String, File> art = openhouse.ModShare.stamped(FabricLoader.getInstance().getGameDir().toFile());
+        List<File> mods = new ArrayList<>(), maybe = new ArrayList<>();
+        for (File f : fs) {
+            if (!f.isFile() || art.containsKey(f.getAbsolutePath())) continue;
+            try (ZipFile z = new ZipFile(f)) { (z.getEntry("fabric.mod.json") == null ? maybe : mods).add(f); }
+            catch (IOException | RuntimeException e) {  }
+        }
+
+        List<java.util.Set<String>> keys = openhouse.ModShare.bridge_keys(mods);
+        for (File f : maybe) if (!openhouse.ModShare.original_of(f, keys)) out.add(f);
         return out;
     }
 
@@ -94,33 +114,70 @@ public final class ServerMods {
     static Map<String, String> serverCrashers(List<Entry> all) {
         Map<String, String> out = new LinkedHashMap<>();
         if (Boolean.getBoolean("openhouse.allServerMods")) return out;
+        boolean trim = !"false".equals(System.getProperty("openhouse.trimMods"));
+        ServerCopy.CACHE = new File(new File(OpenHouseMod.dataDir(), "server"), "server-copies-cache.txt");
+        Map<String, Set<String>> learned = ServerCopy.learned(learnFile());
         for (Entry e : all) {
             if (e.clientOnly) continue;
             String why = ClientCode.serverCrasher(e.jar);
+
+            ServerCopy.Plan p = trim ? ServerCopy.plan(e.jar, learned.get(e.id + "@" + e.version)) : null;
+            if (p != null && (why == null || !p.mixins.isEmpty())) {
+                e.plan = p;
+                OpenHouseMod.LOG.info("{} goes to the Open to Friends server without what only players' games can run ({})", e.id, p.describe());
+                continue;
+            }
             if (why != null) out.put(e.id, why);
         }
         return out;
     }
 
+    static File learnFile() { return new File(new File(OpenHouseMod.dataDir(), "server"), "server-copies.properties"); }
+
+    static boolean learn(Entry e, Set<String> classes) {
+        if ("false".equals(System.getProperty("openhouse.trimMods")) || !ServerCopy.learn(learnFile(), e.id, e.version, classes)) return false;
+        e.plan = ServerCopy.plan(e.jar, ServerCopy.learned(learnFile()).get(e.id + "@" + e.version));
+        return e.plan != null;
+    }
+
+    static void trim(Entry e, File to) throws IOException { ServerCopy.write(e.jar, e.plan, to); }
+
     static List<Entry> forServer(List<Entry> all, Map<String, String> skip, Map<String, String> crashers, List<Entry> leftOut) {
         List<Entry> in = new ArrayList<>();
         for (Entry e : all) {
             if (e.clientOnly) continue;
-            if (e.version.equals(skip.get(e.id)) || crashers.containsKey(e.id)) { leftOut.add(e); continue; }
+
+            if (!e.id.equals("openhouse") && (e.version.equals(skip.get(e.id)) || crashers.containsKey(e.id))) { leftOut.add(e); continue; }
             in.add(e);
         }
         return in;
     }
 
-    static File sync(List<Entry> in) throws IOException {
+    static File sync(List<Entry> in, List<File> plain) throws IOException {
         File dir = new File(new File(OpenHouseMod.dataDir(), "server"), "mods");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
         Set<String> names = new HashSet<>();
         for (Entry e : in) {
             File to = new File(dir, e.jar.getName());
             names.add(to.getName());
+            if (e.plan != null) {
+
+                try { trim(e, to); continue; }
+                catch (IOException x) {
+
+                    OpenHouseMod.LOG.warn("couldn't make {} without its client-only parts ({}), so it stays out of the server", e.jar.getName(), x.toString());
+                    to.delete();
+                    names.remove(to.getName());
+                    continue;
+                }
+            }
             if (to.isFile() && to.length() == e.jar.length() && to.lastModified() == e.jar.lastModified()) continue;
             Files.copy(e.jar.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        }
+        for (File f : plain) {
+            File to = new File(dir, f.getName());
+            if (!names.add(to.getName()) || (to.isFile() && to.length() == f.length() && to.lastModified() == f.lastModified())) continue;
+            Files.copy(f.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         }
         File[] old = dir.listFiles();
         if (old != null) for (File f : old) if (f.isFile() && !names.contains(f.getName())) f.delete();

@@ -93,6 +93,11 @@ public final class WorldGuard {
 
     private static File backupLocked(File world, String why) throws IOException {
         if (!new File(world, "level.dat").isFile()) return null;
+
+        if (BackupSpace.pause_routine(world, why)) {
+            OpenHouseMod.LOG.info("not backing up {} ({}): low on disk space, and it's a world not played in a while", world.getName(), why);
+            return null;
+        }
         File root = backupsRoot(world);
         List<File> old = backups(world);
         File prev = old.isEmpty() ? null : old.get(0);
@@ -116,6 +121,7 @@ public final class WorldGuard {
             } catch (IOException e) { need += 0; }
         }
         Files.createDirectories(root.toPath());
+        if (!roomFor(root, need)) BackupSpace.free_up(root.getParentFile());
         if (!roomFor(root, need)) {
             OpenHouseMod.LOG.warn("not backing up {} ({}): it needs {} MB and the disk would be left with under {} MB free", world.getName(), why, need >> 20, MIN_FREE >> 20);
             return null;
@@ -255,6 +261,7 @@ public final class WorldGuard {
 
     public static void left(String worldDirName) {
         if (worldDirName == null || isVisit(worldDirName)) return;
+        BackupSpace.closed(worldDirName);
         File world = saveDir(worldDirName);
         Thread t = new Thread(() -> {
             RegionFiles.wait_saves();
@@ -343,7 +350,7 @@ public final class WorldGuard {
         Files.write(new File(to_dir, CHECKED).toPath(), CHECK_VERSION.getBytes(StandardCharsets.UTF_8));
     }
 
-    static void deleteTree(File f) {
+    public static void deleteTree(File f) {
         try (Stream<Path> s = Files.walk(f.toPath())) {
             s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
         } catch (IOException ignored) { }
@@ -365,6 +372,7 @@ public final class WorldGuard {
             if (!new File(world, "level.dat").isFile()) return;
             if (isVisit(worldDirName)) return;
             if (visit_of != null) visit_of = visit_name = null;
+            BackupSpace.opened(worldDirName);
             LocalServer.wait_for_old(worldDirName, s -> progress(mc, s, null, 0));
             synchronized (LOCK) {
                 File checked = new File(world, CHECKED);

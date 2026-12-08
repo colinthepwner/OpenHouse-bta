@@ -19,26 +19,43 @@ public abstract class ScreenMainMenuMixin {
     @Unique
     private String openhouse$quiet_text() {
         openhouse.Update.Release r = openhouse.mod.Updater.quiet;
-        return r == null ? null : net.minecraft.core.lang.I18n.getInstance().translateKeyAndFormat("gui.openhouse.update.quiet", r.version);
+        if (r == null) return null;
+        net.minecraft.core.lang.I18n t = net.minecraft.core.lang.I18n.getInstance();
+        switch (openhouse.mod.Updater.bg) {
+            case DOWNLOADING: return t.translateKeyAndFormat("gui.openhouse.update.quiet.downloading", r.version, openhouse.mod.Updater.bg_pct);
+            case READY: return t.translateKeyAndFormat("gui.openhouse.update.quiet.ready", r.version);
+            case FAILED: return t.translateKeyAndFormat("gui.openhouse.update.quiet.failed", r.version);
+
+            default: return r.important == null ? t.translateKeyAndFormat("gui.openhouse.update.quiet", r.version)
+                    : r.important.isEmpty() ? t.translateKeyAndFormat("gui.openhouse.update.quiet.important", r.version)
+                    : t.translateKeyAndFormat("gui.openhouse.update.quiet.important.why", r.version, r.important);
+        }
     }
 
     @Inject(method = "render", at = @At("TAIL"))
     private void openhouse$quiet(int mx, int my, float pt, CallbackInfo ci) {
+        Screen me = (Screen) (Object) this;
+
+        String bs = openhouse.mod.BackupSpace.notice;
+        if (bs != null) me.drawStringShadow(me.fontRenderer, bs, 2, 22, 0xA0A0A0);
         String s = openhouse$quiet_text();
         if (s == null) return;
-        Screen me = (Screen) (Object) this;
-        int w = me.fontRenderer.stringWidth(s);
-        boolean over = mx >= 2 && mx < 2 + w && my >= 12 && my < 21;
-        me.drawStringShadow(me.fontRenderer, s, 2, 12, over ? 0xFFFFA0 : 0xE0C040);
+        int w = openhouse.mod.Txt.width(s);
+        openhouse.mod.Updater.Bg st = openhouse.mod.Updater.bg;
+        boolean click = st == openhouse.mod.Updater.Bg.IDLE || st == openhouse.mod.Updater.Bg.FAILED;
+        boolean over = click && mx >= 2 && mx < 2 + w && my >= 12 && my < 21;
+        boolean imp = openhouse.mod.Updater.quiet != null && openhouse.mod.Updater.quiet.important != null;
+        me.drawStringShadow(me.fontRenderer, s, 2, 12, st == openhouse.mod.Updater.Bg.READY ? 0x80E080 : over ? 0xFFFFA0 : imp ? 0xFF7040 : 0xE0C040);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void openhouse$quiet_click(int mx, int my, int btn, CallbackInfo ci) {
         String s = openhouse$quiet_text();
-        if (s == null || btn != 0) return;
+        openhouse.mod.Updater.Bg st = openhouse.mod.Updater.bg;
+        if (s == null || btn != 0 || st == openhouse.mod.Updater.Bg.DOWNLOADING || st == openhouse.mod.Updater.Bg.READY) return;
         Screen me = (Screen) (Object) this;
-        if (mx < 2 || mx >= 2 + me.fontRenderer.stringWidth(s) || my < 12 || my >= 21) return;
+        if (mx < 2 || mx >= 2 + openhouse.mod.Txt.width(s) || my < 12 || my >= 21) return;
         ci.cancel();
-        me.mc.displayScreen(new openhouse.mod.ScreenUpdate(me, openhouse.mod.Updater.quiet, null));
+        openhouse.mod.Updater.updateOnQuit();
     }
 }

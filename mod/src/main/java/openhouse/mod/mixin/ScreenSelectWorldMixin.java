@@ -71,6 +71,8 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
         return saveList != null && row >= 0 && row < saveList.size() && openhouse$oh.containsKey(saveList.get(row));
     }
 
+    @Override public boolean openhouse$picked(int row) { return row == selectedWorld; }
+
     @Unique private OpenHostList.Server openhouse$server() {
         return saveList == null || selectedWorld < 0 || selectedWorld >= saveList.size() ? null : openhouse$oh.get(saveList.get(selectedWorld));
     }
@@ -89,6 +91,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
         openhouse$rewind = new ButtonElement(REWIND, 0, y, 20, h, "");
         openhouse$rewind.enabled = false;
         s.buttons.add(openhouse$rewind);
+
         openhouse$move = new ButtonElement(MOVE, 0, y, 20, h, "");
         openhouse$move.enabled = false;
         s.buttons.add(openhouse$move);
@@ -104,6 +107,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
             if (bf != null) {
                 openhouse$bfolder = bf;
                 openhouse$folderX = bf.xPosition;
+                openhouse$folderW = bf.width;
                 final net.minecraft.core.util.helper.Listener<ButtonElement> was = bf.listener;
                 bf.listener = b -> {
                     OpenHostList.Server oh = openhouse$server();
@@ -122,6 +126,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
     @Unique private int[] openhouse$row;
     @Unique private ButtonElement openhouse$bfolder;
     @Unique private int openhouse$folderX = -1;
+    @Unique private int openhouse$folderW = 20;
 
     @Unique private void openhouse$layout(OpenHostList.Server oh) {
         Screen s = (Screen) (Object) this;
@@ -150,6 +155,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
         if (buttonDelete != null && !on) buttonDelete.displayString = openhouse$iconMode.contains(buttonDelete) ? "" : openhouse$deleteText;
     }
 
+    @Unique private ButtonElement openhouse$said_in_row;
     @Unique private void openhouse$pack(java.util.List<ButtonElement> icons, java.util.List<ButtonElement> texts) {
         Screen s = (Screen) (Object) this;
         int[] row = openhouse$row;
@@ -170,6 +176,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
         for (ButtonElement o : s.buttons) {
             if (o == null || !o.visible || mine.contains(o)) continue;
             if (o.yPosition >= y + h || o.yPosition + o.height <= y || o.xPosition >= row[2] || o.xPosition + o.width <= x0) continue;
+            if (openhouse$said_in_row != o) { openhouse$said_in_row = o; openhouse.mod.OpenHouseMod.LOG.info("world list: button {} '{}' at {}..{} is in Rename / Delete's row, ours go round it", o.id, o.displayString, o.xPosition, o.xPosition + o.width); }
             openhouse$packAround(icons, texts, row, x0);
             return;
         }
@@ -188,14 +195,14 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
             boolean even = true;
             for (int i = 0; i < n; i++) {
                 int t = texts.indexOf(all.get(i));
-                w[i] = t < 0 ? 20 : left / texts.size() + (t < left % texts.size() ? 1 : 0);
+                w[i] = t < 0 ? (all.get(i) == bf ? openhouse$folderW : 20) : left / texts.size() + (t < left % texts.size() ? 1 : 0);
                 if (t >= 0 && w[i] < need[t]) even = false;
             }
             if (!even) {
                 int extra = left - sum, done = 0;
                 for (int i = 0; i < n; i++) {
                     int t = texts.indexOf(all.get(i));
-                    w[i] = t < 0 ? 20 : need[t] + extra / texts.size();
+                    w[i] = t < 0 ? (all.get(i) == bf ? openhouse$folderW : 20) : need[t] + extra / texts.size();
                     done += w[i];
                 }
                 w[n - 1] += left + iconCount * 20 - done;
@@ -203,11 +210,12 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
         } else {
 
             int fixed = 0, eq = 0;
-            for (int i = 0; i < n; i++) { int t = texts.indexOf(all.get(i)); if (t >= 0 && !openhouse$iconMode.contains(all.get(i))) fixed += need[t]; else eq++; }
+            for (int i = 0; i < n; i++) { int t = texts.indexOf(all.get(i)); if (all.get(i) == bf) fixed += openhouse$folderW; else if (t >= 0 && !openhouse$iconMode.contains(all.get(i))) fixed += need[t]; else eq++; }
             int each = eq == 0 ? 0 : (avail - fixed) / eq, rem = eq == 0 ? 0 : (avail - fixed) % eq;
             for (int i = 0, k = 0; i < n; i++) {
                 int t = texts.indexOf(all.get(i));
-                if (t >= 0 && !openhouse$iconMode.contains(all.get(i))) w[i] = need[t];
+                if (all.get(i) == bf) w[i] = openhouse$folderW;
+                else if (t >= 0 && !openhouse$iconMode.contains(all.get(i))) w[i] = need[t];
                 else { w[i] = each + (k < rem ? 1 : 0); k++; }
             }
         }
@@ -222,7 +230,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
     @Unique private int openhouse$need(ButtonElement b) {
         Screen s = (Screen) (Object) this;
         String label = openhouse$label(b);
-        return (s.mc != null && s.mc.font != null ? s.mc.font.stringWidth(label) : label.length() * 6) + 10;
+        return openhouse.mod.Txt.width(label) + 10;
     }
 
     @Unique private void openhouse$packAround(java.util.List<ButtonElement> icons, java.util.List<ButtonElement> texts, int[] row, int x0) {
@@ -272,7 +280,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
 
     @Unique private String openhouse$fit(String[] tries, int w) {
         Screen s = (Screen) (Object) this;
-        for (String t : tries) if (s.mc == null || s.mc.font == null || s.mc.font.stringWidth(t) <= w - 4) return t;
+        for (String t : tries) if (openhouse.mod.Txt.width(t) <= w - 4) return t;
         return tries[tries.length - 1];
     }
 
@@ -306,7 +314,12 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
     private void openhouse$rewind_icon(int mx, int my, float pt, CallbackInfo ci) {
         Screen s = (Screen) (Object) this;
         ButtonElement b = openhouse$rewind;
-        if (b != null && b.visible) Icons.rewind(s, b.xPosition, b.yPosition, b.width, b.height, b.enabled);
+        if (b != null && b.visible) {
+            Icons.rewind(s, b.xPosition, b.yPosition, b.width, b.height, b.enabled);
+
+            if (openhouse$over(b, mx, my)) s.drawStringCenteredShadow(s.fontRenderer, net.minecraft.core.lang.I18n.getInstance()
+                    .translateKey(b.enabled ? "gui.openhouse.rewind.tip" : "gui.openhouse.rewind.tip.none"), s.width / 2, b.yPosition - 34, 0xA0A0A0);
+        }
         ButtonElement m = openhouse$move;
         if (m != null && m.visible) {
             OpenHostList.Server oh = openhouse$server();

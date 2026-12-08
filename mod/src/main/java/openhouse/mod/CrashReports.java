@@ -48,9 +48,16 @@ public final class CrashReports {
             OhCrash.note("CRASH: " + desc + ": " + t);
             List<String> lines = new ArrayList<>();
             if (t != null) for (String l : stack(t).split("\r?\n")) lines.add(l);
+            String who = blame(lines);
             OhCrash.Report r = new OhCrash.Report("Game", "The game crashed (" + desc + ")").error(t).bta(bta()).mods(mods())
-                    .blame(blame(lines)).logFile(new File(game(), "logs/latest.log"), 400);
-            OhCrash.send(game(), r, false);
+                    .blame(who).logFile(new File(game(), "logs/latest.log"), 400);
+
+            Thread hl = new Thread(() -> {
+                String fix = HalpLibeKeeper.after_crash(lines, who);
+                if (fix != null) r.fixed(fix);
+                OhCrash.send(game(), r, false);
+            }, "openhouse crash report");
+            hl.start();
         } catch (Throwable ignored) { }
     }
 
@@ -65,13 +72,14 @@ public final class CrashReports {
     }
 
     static final String[] DIED = { "A mod crashed on startup", "Could not execute entrypoint", "Mixin apply failed", "MixinApplyError",
-            "Critical injection failure", "An exception has occurred while trying to start the game", "Exception in thread \"main\"",
+            "Critical injection failure", "while trying to start the game", "Exception in thread \"main\"",
             "Better than Adventure has crashed" };
 
     static synchronized void quiet(boolean wait) {
         OhCrash.softFile(new File(game(), "logs/latest.log"), 0);
         OhCrash.softFile(new File(OpenHouseMod.dataDir(), "server/console.log"), OhCrashStart.T);
         OhCrash.flushSoft(game(), new OhCrash.Report("Game", "Things went wrong quietly").bta(bta()).mods(mods()), wait);
+        GapReport.flush(game(), wait);
     }
     static final class OhCrashStart { static final long T = System.currentTimeMillis(); }
 
@@ -91,9 +99,12 @@ public final class CrashReports {
             for (int i = 0; i < lines.size() && at < 0; i++) for (String d : DIED) if (lines.get(i).contains(d)) { at = i; break; }
             if (at < 0) return;
             List<String> from = lines.subList(Math.max(0, at - 5), lines.size());
+            String who = blame(lines);
             OhCrash.Report r = new OhCrash.Report("Game", "The game closed after an error while starting").bta(bta()).mods(mods())
-                    .trace(OhCrash.story(from, 200)).blame(blame(lines)).log(lines, 400);
+                    .trace(OhCrash.story(from, 200)).blame(who).log(lines, 400);
 
+            String fix = HalpLibeKeeper.after_crash(lines, who);
+            if (fix != null) r.fixed(fix);
             OhCrash.send(game(), r, true);
         } catch (Throwable ignored) { }
     }
@@ -199,7 +210,9 @@ public final class CrashReports {
     static boolean benign(String t) {
         if (t == null) return true;
         String l = t.toLowerCase(java.util.Locale.ROOT);
-        return l.contains("whitelist") || l.contains("password") || l.contains("banned") || l.contains("kicked") || l.contains("server closed")
+
+        if (l.startsWith("disconnected by server") && !l.contains("openhouse couldn't")) return true;
+        return l.contains("afk") || l.contains("idle") || l.contains("whitelist") || l.contains("password") || l.contains("banned") || l.contains("kicked") || l.contains("server closed")
                 || l.contains("closed the world") || l.contains("server is full") || l.contains("stopped") || l.contains("outdated")
                 || l.contains("no room") || l.contains("not found") || l.contains("cancel") || l.contains("quit") || l.contains("left the game");
     }

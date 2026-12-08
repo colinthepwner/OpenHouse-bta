@@ -42,6 +42,7 @@ public final class RegionFiles {
             }
             OpenHouseMod.LOG.warn("the chunk save thread is still busy after 30 s - closing the region files anyway");
         } catch (Throwable t) {
+            if ("173".equals(openhouse.gate.Gate.copy())) return;
             OpenHouseMod.LOG.warn("can't see BTA's chunk save queue ({}) - waiting a moment before closing the region files", t.toString());
             try { Thread.sleep(250); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
         }

@@ -1,0 +1,27 @@
+package openhouse.mod.mixin;
+
+import net.fabricmc.loader.api.metadata.ModMetadata;
+import openhouse.mod.Holiday;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Pseudo
+@Mixin(targets = "io.github.prospector.modmenu.gui.ModListEntry", remap = false)
+public abstract class ModMenuIconMixin {
+    @Shadow @Final protected ModMetadata metadata;
+
+    @Inject(method = "createIcon", at = @At("HEAD"), cancellable = true, require = 0)
+    private void openhouse$holiday(CallbackInfoReturnable<java.awt.image.BufferedImage> cir) {
+        if (metadata == null || !"openhouse".equals(metadata.getId())) return;
+        String p = Holiday.icon512();
+        if (p == null) return;
+        try (java.io.InputStream in = Holiday.class.getResourceAsStream(p)) {
+            if (in != null) cir.setReturnValue(javax.imageio.ImageIO.read(in));
+        } catch (Exception ignored) { }
+    }
+}

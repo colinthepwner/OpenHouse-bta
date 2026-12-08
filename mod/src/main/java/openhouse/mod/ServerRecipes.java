@@ -35,6 +35,7 @@ public final class ServerRecipes {
     }
 
     public static void add(RecipeRegistry r, String key, RecipeEntryBase<?, ?, ?> recipe) {
+        if (recipe == null) return;
         try {
             ensureGroup(r, key);
         } catch (Throwable t) {

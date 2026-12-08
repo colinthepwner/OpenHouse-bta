@@ -13,13 +13,15 @@ import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 
 public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
 
+    static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
+
     private static volatile java.nio.file.Path configRoot;
     private static boolean unpacked;
 
     public static synchronized java.nio.file.Path configRoot() {
         if (!unpacked) {
             unpacked = true;
-            try { roomConfigs(); } catch (Exception e) { OpenHouseMod.LOG.warn("couldn't unpack the host's mod settings: {}", e.toString()); }
+            try { roomConfigs(); } catch (Exception e) { LOG.warn("couldn't unpack the host's mod settings: {}", e.toString()); }
         }
         return configRoot;
     }
@@ -39,19 +41,72 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
         f.setAccessible(true);
         f.set(loader, cfg.toPath());
         configRoot = packDir.toPath();
-        OpenHouseMod.LOG.info("using the host's mod settings ({})", cfg);
+        LOG.info("using the host's mod settings ({})", cfg);
+    }
+
+    static void older_copies() throws Exception {
+
+        if (!System.getProperty("openhouse.pack", "").isEmpty()) return;
+        net.fabricmc.loader.api.ModContainer me = FabricLoader.getInstance().getModContainer(OpenHouseMod.MOD_ID).orElse(null);
+        if (me == null) return;
+        java.util.Set<java.nio.file.Path> mine = new java.util.HashSet<>();
+        for (java.nio.file.Path p : me.getOrigin().getPaths()) mine.add(p.toAbsolutePath().normalize());
+        File mods = new File(FabricLoader.getInstance().getGameDir().toFile(), "mods");
+        File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (jars == null) return;
+        for (File j : jars) {
+            if (mine.contains(j.toPath().toAbsolutePath().normalize())) continue;
+            String id;
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) {
+                java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
+                if (e == null) continue;
+                String js = new String(z.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(js);
+                id = m.find() ? m.group(1) : null;
+            } catch (Exception e) { continue; }
+            if (!OpenHouseMod.MOD_ID.equals(id)) continue;
+            File off = new File(j.getPath() + ".disabled");
+            if (off.exists()) off.delete();
+            if (j.renameTo(off)) LOG.info("another OpenHouse jar was in mods/ ({}): the newest one runs, that one is now {}", j.getName(), off.getName());
+            else LOG.warn("another OpenHouse jar is in mods/ ({}) and couldn't be set aside: take it out by hand", j.getName());
+        }
     }
 
     @Override
     public void onPreLaunch() {
 
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
+            try {
+                Handoff.say("gui.openhouse.handoff.mods");
+
+                if (!Handoff.FILE.isEmpty() || !OpenHouseMod.PACK.isEmpty()) Handoff.watch_start();
+                if (!OpenHouseMod.PACK.isEmpty()) Sampler.start();
+            } catch (Throwable ignored) { }
+
         try {
             if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) CrashReports.install();
-        } catch (Throwable t) { OpenHouseMod.LOG.warn("crash reports are off: {}", t.toString()); }
+
+            if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty()) openhouse.NetCheck.startInBackground();
+        } catch (Throwable t) { LOG.warn("crash reports are off: {}", t.toString()); }
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
+            try { older_copies(); } catch (Throwable t) { LOG.warn("couldn't look for older OpenHouse jars: {}", t.toString()); }
+
+        try { int n = DepRelax.run(); if (n > 0) LOG.info("{} mod(s) made for this BTA will also load on its next releases (config/fabric_loader_dependencies.json)", n); }
+        catch (Throwable t) { LOG.warn("couldn't relax mods' BTA version pins: {}", t.toString()); }
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { UpdateBeforeLoad.run(); } catch (Throwable t) { LOG.warn("couldn't look at updates before loading: {}", t.toString()); }
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { ModUpdate.run(); } catch (Throwable t) { LOG.warn("couldn't look at mod updates before loading: {}", t.toString()); }
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { HalpLibeKeeper.ensure(); } catch (Throwable t) { LOG.warn("couldn't check for HalpLibe: {}", t.toString()); }
         try {
             run();
         } catch (Throwable t) {
-            OpenHouseMod.LOG.warn("couldn't set up the room's configs / id table: {}", t.toString());
+            LOG.warn("couldn't set up the room's configs / id table: {}", t.toString());
         }
     }
 
@@ -74,13 +129,13 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
                     else noneMarker.createNewFile();
                 }
                 Files.copy(hostTable.toPath(), table.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                OpenHouseMod.LOG.info("using the host's id table for UselessNumerical");
+                LOG.info("using the host's id table for UselessNumerical");
             }
         } else if (mine.isFile() || noneMarker.exists()) {
             if (mine.isFile()) Files.move(mine.toPath(), table.toPath(), StandardCopyOption.REPLACE_EXISTING);
             else table.delete();
             noneMarker.delete();
-            OpenHouseMod.LOG.info("put this game's own UselessNumerical id table back");
+            LOG.info("put this game's own UselessNumerical id table back");
         }
     }
 

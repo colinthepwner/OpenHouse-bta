@@ -7,6 +7,9 @@ import dev.onvoid.webrtc.RTCAnswerOptions;
 import dev.onvoid.webrtc.RTCConfiguration;
 import dev.onvoid.webrtc.RTCDataChannel;
 import dev.onvoid.webrtc.RTCDataChannelBuffer;
+import dev.onvoid.webrtc.RTCDataChannelInit;
+import dev.onvoid.webrtc.RTCStatsType;
+import dev.onvoid.webrtc.RTCStats;
 import dev.onvoid.webrtc.RTCDataChannelObserver;
 import dev.onvoid.webrtc.RTCDataChannelState;
 import dev.onvoid.webrtc.RTCIceCandidate;
@@ -114,6 +117,8 @@ public final class HostMain {
     static final Map<String, java.io.File> shareFiles = new ConcurrentHashMap<>();
     static final String MODS_LABEL = "openhouse-mods";
 
+    static final String ASSIST_LABEL = "openhouse-assist";
+
     static volatile openhouse.bridge.Bridge.HostInfo bridge_info;
     static volatile int server_proto;
     static volatile boolean bridge_off;
@@ -189,6 +194,7 @@ public final class HostMain {
 
         try {
             factory = new PeerConnectionFactory(new HeadlessAudioDeviceModule());
+            Ice.keep_fresh(HostMain::log);
         } catch (Throwable e) {
             System.out.println(openhouse.Rtc.NO_LIB + openhouse.Rtc.why(e));
             System.out.flush();
@@ -248,7 +254,7 @@ public final class HostMain {
 
                 synchronized (System.out) { System.out.println("TAKEN " + mine); System.out.flush(); }
                 if (!openhouse.Rtc.isPicked(mine) && ++taken >= 4) {
-                    synchronized (HostMain.class) { if (mine.equals(code)) { code = newCode(); log("code was taken, using a new one"); } }
+                    synchronized (HostMain.class) { if (mine.equals(code)) { code = openhouse.RoomCodes.reroll(code); log("code was taken, using a new one"); } }
                     taken = 0;
                 }
             } else taken = 0;
@@ -287,6 +293,10 @@ public final class HostMain {
         synchronized (System.out) { System.out.println("WARN " + line); System.out.flush(); }
     }
 
+    static void tell(String line) {
+        synchronized (System.out) { System.out.println("TELL " + line.replace('\n', ' ')); System.out.flush(); }
+    }
+
     static void sendSignal(int k, Map<String, Object> m) {
         WsClient s = sigs[k];
         if (s == null) return;
@@ -306,10 +316,22 @@ public final class HostMain {
             Map<String, Object> sdp = Json.obj(payload.get("sdp"));
             if (cid == null || sdp == null) return;
             if (!peers.containsKey(cid) && !offerOk(src)) { debug("offer from " + src + " dropped (flood caps)"); return; }
+
+            Peer had = peers.get(cid);
+            if (had != null && Boolean.TRUE.equals(payload.get("restart")) && !had.closed && had.piped) {
+                log("a player's network changed, moving their connection over");
+                had.remote = src;
+                had.via = k;
+                had.down_at = 0;
+                had.offer(Json.str(sdp.get("sdp")));
+                return;
+            }
             Peer old = peers.remove(cid);
             if (old != null) old.close();
             Peer p = new Peer(src, cid, MODS_LABEL.equals(Json.str(payload.get("label"))), Json.str(payload.get("oh")), payload.get("ohp"));
             p.pack = Boolean.TRUE.equals(payload.get("pack"));
+            p.assist = ASSIST_LABEL.equals(Json.str(payload.get("label")));
+            p.pace = Boolean.TRUE.equals(payload.get("pace"));
             p.web = !src.startsWith(JOINER_PREFIX);
             p.via = k;
             peers.put(cid, p);
@@ -342,14 +364,20 @@ public final class HostMain {
     }
 
     static final class Peer implements PeerConnectionObserver {
-        final String remote, cid;
+        volatile String remote;
+        final String cid;
         final boolean mods;
+        volatile boolean assist;
         final String theirVersion;
         volatile boolean pack;
         final Object their_proto;
 
         volatile boolean web;
         volatile int via;
+        volatile boolean pace;
+        volatile Pacer pacer;
+        volatile java.util.concurrent.ScheduledFuture<?> pacing, netting;
+        volatile int srv_port;
         final RTCPeerConnection pc;
         final List<RTCIceCandidate> early = new ArrayList<>();
         boolean remoteSet;
@@ -369,13 +397,7 @@ public final class HostMain {
             this.their_proto = their_proto;
             RTCConfiguration cfg = new RTCConfiguration();
 
-            RTCIceServer stun = new RTCIceServer();
-            stun.urls = Arrays.asList("stun:stun.l.google.com:19302");
-            RTCIceServer turn = new RTCIceServer();
-            turn.urls = Arrays.asList("turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478");
-            turn.username = "peerjs";
-            turn.password = "peerjsp";
-            cfg.iceServers = new ArrayList<>(Arrays.asList(stun, turn));
+            cfg.iceServers = Ice.servers();
             pc = factory.createPeerConnection(cfg, this);
         }
 
@@ -420,9 +442,18 @@ public final class HostMain {
                              "type", "data", "connectionId", cid)));
         }
 
+        volatile long down_at;
+        static final long GRACE_MS = 35000;
         @Override public void onConnectionChange(RTCPeerConnectionState s) {
             debug(cid + " connection " + s);
-            if (s == RTCPeerConnectionState.FAILED || s == RTCPeerConnectionState.CLOSED) close();
+            if (s == RTCPeerConnectionState.CONNECTED) { down_at = 0; return; }
+            if (s == RTCPeerConnectionState.CLOSED || (s == RTCPeerConnectionState.FAILED && !(piped && !mods))) { close(); return; }
+            if ((s == RTCPeerConnectionState.FAILED || s == RTCPeerConnectionState.DISCONNECTED) && down_at == 0) {
+                final long at = down_at = System.currentTimeMillis();
+                Pacer.CLOCK.schedule(() -> {
+                    if (!closed && down_at == at) { log("a player's connection didn't come back, closing it"); close(); }
+                }, GRACE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }
         }
 
         @Override public void onDataChannel(RTCDataChannel channel) {
@@ -454,15 +485,111 @@ public final class HostMain {
             if (channel.getState() == RTCDataChannelState.OPEN) startPipe();
         }
 
+        void start_pacer() {
+            try {
+                RTCDataChannelInit init = new RTCDataChannelInit();
+                init.ordered = false;
+                init.maxRetransmits = 0;
+                final RTCDataChannel ch = pc.createDataChannel(Pacer.LABEL, init);
+                final Pacer p = new Pacer(b -> {
+                    if (ch.getState() != RTCDataChannelState.OPEN) return false;
+                    try { ch.send(new RTCDataChannelBuffer(ByteBuffer.wrap(b), true)); return true; } catch (Exception e) { return false; }
+                });
+                ch.registerObserver(new RTCDataChannelObserver() {
+                    public void onBufferedAmountChange(long previous) { }
+                    public void onStateChange() { }
+                    public void onMessage(RTCDataChannelBuffer b) {
+                        ByteBuffer d = b.data;
+                        byte[] x = new byte[d.remaining()];
+                        d.get(x);
+                        p.pong(x);
+                    }
+                });
+                p.buffered = () -> { RTCDataChannel d = dc; return d == null ? 0 : d.getBufferedAmount(); };
+                pacer = p;
+                pacing = Pacer.CLOCK.scheduleAtFixedRate(p::tick, Pacer.TICK_MS, Pacer.TICK_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (Throwable t) {
+                debug(cid + " no pacer: " + t);
+            }
+        }
+
+        void net_report() {
+            if (closed || srv_port <= 0) return;
+            try {
+                pc.getStats(report -> {
+                    try {
+                        Map<String, RTCStats> all = report.getStats();
+                        for (RTCStats st : all.values()) {
+                            if (st.getType() != RTCStatsType.CANDIDATE_PAIR) continue;
+                            Map<String, Object> a = st.getAttributes();
+                            if (!"succeeded".equals(String.valueOf(a.get("state"))) || !Boolean.TRUE.equals(a.get("nominated"))) continue;
+                            RTCStats lc = all.get(String.valueOf(a.get("localCandidateId")));
+                            RTCStats rc = all.get(String.valueOf(a.get("remoteCandidateId")));
+                            boolean relay = (lc != null && "relay".equals(String.valueOf(lc.getAttributes().get("candidateType"))))
+                                    || (rc != null && "relay".equals(String.valueOf(rc.getAttributes().get("candidateType"))));
+                            Object rtt = a.get("currentRoundTripTime");
+                            int ms = rtt instanceof Number ? (int) Math.round(((Number) rtt).doubleValue() * 1000) : -1;
+                            if (ms < 0) continue;
+                            synchronized (System.out) { System.out.println("NET " + srv_port + " " + ms + " " + (relay ? "relay" : "direct")); System.out.flush(); }
+                            return;
+                        }
+                    } catch (Throwable ignored) { }
+                });
+            } catch (Throwable ignored) { }
+        }
+
         volatile boolean piped;
         synchronized void startPipe() {
             debug(cid + " channel open" + (piped ? " (already piped)" : "") + (closed ? " (already closed)" : ""));
             if (piped || closed) return;
             piped = true;
-            Runnable job = mods ? this::serveMods : openhouse.Version.compatible(theirVersion, their_proto) ? this::pipe : this::refuse;
-            Thread t = new Thread(job, mods ? "openhouse mods" : "openhouse player");
+            if (pace) start_pacer();
+            Runnable job = assist ? this::pipe_assist : mods ? this::serveMods : openhouse.Version.compatible(theirVersion, their_proto) ? this::pipe : this::refuse;
+            Thread t = new Thread(job, assist ? "openhouse assist" : mods ? "openhouse mods" : "openhouse player");
             t.setDaemon(true);
             t.start();
+        }
+
+        void pipe_assist() {
+            try {
+                int port = assist_port();
+                if (port <= 0) {
+                    sendText("{\"ok\":false,\"error\":\"the host doesnt have the assistant add-on installed (or has it turned off)\"}\n");
+                    Thread.sleep(800);
+                    close();
+                    return;
+                }
+                Socket s = new Socket();
+                s.connect(new InetSocketAddress("127.0.0.1", port), 5000);
+                s.setTcpNoDelay(true);
+                tcp = s;
+                log("assistant connected");
+                Thread up = new Thread(() -> {
+                    try {
+                        OutputStream o = s.getOutputStream();
+                        while (!closed) { byte[] b = toServer.take(); if (b.length == 0) break; o.write(b); o.flush(); }
+                    } catch (Exception ignored) { }
+                    try { s.close(); } catch (Exception ignored) { }
+                }, "openhouse assist up");
+                up.setDaemon(true);
+                up.start();
+                InputStream in = s.getInputStream();
+                byte[] buf = new byte[16384];
+                for (int n; !closed && (n = in.read(buf)) > 0; ) {
+                    RTCDataChannel ch = dc;
+                    while (!closed && ch.getBufferedAmount() > MAX_BUFFERED) Thread.sleep(5);
+                    ch.send(new RTCDataChannelBuffer(ByteBuffer.wrap(Arrays.copyOf(buf, n)), true));
+                }
+            } catch (Exception e) {
+                debug(cid + " assist pipe ended: " + e);
+            }
+            close();
+        }
+
+        static int assist_port() {
+            java.io.File f = new java.io.File(System.getProperty("java.io.tmpdir"), "openhouse-assist-" + targetPort + ".port");
+            try { return Integer.parseInt(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim()); }
+            catch (Exception e) { return 0; }
         }
 
         void serveMods() {
@@ -480,23 +607,35 @@ public final class HostMain {
                         String none = "{\"mods\":[],\"openhouse\":\"" + as + "\",\"ohp\":" + openhouse.Version.PROTOCOL + "}";
                         String list = shareJson == null || theirVersion == null ? none : as.equals(openhouse.Version.VERSION) ? shareJson : share_as(as);
 
+                        int sp = openhouse.Version.speak_proto(theirVersion, their_proto);
+                        if (sp != openhouse.Version.PROTOCOL) list = list.replaceFirst("\"ohp\"\\s*:\\s*" + openhouse.Version.PROTOCOL + "\\b", "\"ohp\":" + sp);
+
                         int bta = bridge_off ? 0 : server_proto();
                         if (bta != 0 && list.startsWith("{")) list = "{\"bta\":" + bta + "," + list.substring(1);
+
+                        if (list.startsWith("{")) list = "{\"resume\":true," + list.substring(1);
                         sendText(list);
                     } else if (cmd.startsWith("GET ")) {
-                        String sha = cmd.substring(4).trim();
+                        String[] g = cmd.substring(4).trim().split(" ");
+                        String sha = g[0];
+                        long from = 0;
+                        try { if (g.length > 1) from = Long.parseLong(g[1]); } catch (NumberFormatException ignored) { }
                         java.io.File f = shareFiles.get(sha);
                         if (f == null || !f.isFile()) {
                             sendText(Json.write(Json.map("get", sha, "error", "not shared")));
                             continue;
                         }
-                        sendText(Json.write(Json.map("get", sha, "size", (double) f.length())));
+                        if (from < 0 || from >= f.length()) from = 0;
+                        sendText(Json.write(from > 0 ? Json.map("get", sha, "size", (double) f.length(), "from", (double) from) : Json.map("get", sha, "size", (double) f.length())));
                         try (InputStream in = new java.io.FileInputStream(f)) {
+                            for (long left = from; left > 0; ) { long k = in.skip(left); if (k <= 0) throw new IOException("can't seek " + f.getName()); left -= k; }
                             byte[] buf = new byte[16384];
                             int n;
                             while (!closed && (n = in.read(buf)) > 0) {
                                 RTCDataChannel ch = dc;
                                 while (!closed && ch.getBufferedAmount() > MAX_BUFFERED) Thread.sleep(5);
+                                Pacer pc_ = pacer;
+                                if (pc_ != null) pc_.pay(n);
                                 ch.send(new RTCDataChannelBuffer(ByteBuffer.wrap(Arrays.copyOf(buf, n)), true));
                             }
                         }
@@ -635,16 +774,27 @@ public final class HostMain {
                 s.setTcpNoDelay(true);
                 tcp = s;
                 debug(cid + " piped to the server from port " + s.getLocalPort());
+                srv_port = s.getLocalPort();
+                netting = Pacer.CLOCK.scheduleAtFixedRate(this::net_report, 1000, 2000, java.util.concurrent.TimeUnit.MILLISECONDS);
                 if (web) synchronized (System.out) { System.out.println("WEB " + s.getLocalPort()); System.out.flush(); }
                 players();
 
-                final openhouse.bridge.Bridge br = new openhouse.bridge.Bridge(bridge_off ? 0 : server_proto(), bridge_info, HostMain::log);
+                final int sp = bridge_off ? 0 : server_proto();
+                final InputStream jin = new java.io.BufferedInputStream(test_record_up(new QueueIn(toServer)), 16384);
+                final boolean beta_srv = sp == openhouse.bridge.BetaLayer.BETA;
+                final boolean beta_cli = !bridge_off && openhouse.bridge.BetaLayer.is_beta_handshake(jin);
+                final openhouse.bridge.BetaLayer bl = beta_srv != beta_cli ? new openhouse.bridge.BetaLayer(HostMain::log) : null;
+                if (bl != null) bl.tell = HostMain::tell;
+                if (bl != null) log(beta_cli ? "a Beta 1.7.3 player: through the Beta bridge" : "a BTA player in a Beta 1.7.3 room: through the Beta bridge");
+                final openhouse.bridge.Bridge br = new openhouse.bridge.Bridge(bl != null && beta_srv ? openhouse.bridge.BetaLayer.P71 : sp, bridge_info, HostMain::log);
                 br.cli_pack = pack;
+                if (bl != null && beta_srv) br.srv_label = "Beta 1.7.3";
+                if (bl != null && beta_cli) { bl.info = bridge_info; br.beta = bl; openhouse.bridge.BetaLayer.JARS = shareFiles::values; }
                 if (pack) log("player runs this room's own mods");
                 Thread up = new Thread(() -> {
                     try {
-                        OutputStream out = s.getOutputStream();
-                        br.up(new QueueIn(toServer), out);
+                        OutputStream out = bl != null && beta_srv ? bl.to_beta(s.getOutputStream(), true) : s.getOutputStream();
+                        br.up(bl != null && beta_cli ? bl.from_beta(jin, true) : jin, out);
                         out.flush();
                         serverDone.await(UP_LINGER_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
                     } catch (Exception e) {
@@ -659,7 +809,8 @@ public final class HostMain {
                 up.start();
 
                 try {
-                    br.down(s.getInputStream(), new DcOut());
+                    InputStream sin = test_record(s.getInputStream());
+                    br.down(bl != null && beta_srv ? bl.from_beta(sin, false) : sin, bl != null && beta_cli ? bl.to_beta(new DcOut(), false) : new DcOut());
                 } catch (IOException e) {
                     if (br.bridging() && !closed) log("player connection ended (bridge): " + e.getMessage());
                     close();
@@ -675,6 +826,34 @@ public final class HostMain {
                 serverDone.countDown();
                 close();
             }
+        }
+
+        static volatile boolean recorded;
+        static InputStream test_record(InputStream in) {
+            String f = System.getenv("OPENHOUSE_TEST_RECORD");
+            if (f == null || recorded) return in;
+            recorded = true;
+            try {
+                final OutputStream rec = new java.io.FileOutputStream(f);
+                return new java.io.FilterInputStream(in) {
+                    @Override public int read() throws IOException { int b = super.read(); if (b >= 0) rec.write(b); return b; }
+                    @Override public int read(byte[] b, int o, int n) throws IOException { int k = super.read(b, o, n); if (k > 0) { rec.write(b, o, k); rec.flush(); } return k; }
+                };
+            } catch (IOException e) { return in; }
+        }
+
+        static volatile boolean recorded_up;
+        static InputStream test_record_up(InputStream in) {
+            String f = System.getenv("OPENHOUSE_TEST_RECORD");
+            if (f == null || recorded_up) return in;
+            recorded_up = true;
+            try {
+                final OutputStream rec = new java.io.FileOutputStream(f + ".up");
+                return new java.io.FilterInputStream(in) {
+                    @Override public int read() throws IOException { int b = super.read(); if (b >= 0) { rec.write(b); rec.flush(); } return b; }
+                    @Override public int read(byte[] b, int o, int n) throws IOException { int k = super.read(b, o, n); if (k > 0) { rec.write(b, o, k); rec.flush(); } return k; }
+                };
+            } catch (IOException e) { return in; }
         }
 
         static final class QueueIn extends InputStream {
@@ -709,7 +888,7 @@ public final class HostMain {
             @Override public void write(int b) { write(new byte[] { (byte) b }, 0, 1); }
             @Override public void write(byte[] b, int off, int len) {
                 while (len > 0) {
-                    int n = Math.min(len, 16384);
+                    int n = Math.min(len, pacer != null && pacer.on ? Pacer.PIECE : 16384);
                     send_part(Arrays.copyOfRange(b, off, off + n));
                     off += n;
                     len -= n;
@@ -721,6 +900,8 @@ public final class HostMain {
                 if (ch == null) { sending = false; Peer.this.close(); return; }
                 try {
                     while (!closed && ch.getBufferedAmount() > GAME_BUFFERED) Thread.sleep(5);
+                    Pacer pc_ = pacer;
+                    if (pc_ != null && !closed) pc_.pay(part.length);
                     if (!closed) ch.send(new RTCDataChannelBuffer(ByteBuffer.wrap(part), true));
                 } catch (Exception e) {
 
@@ -748,7 +929,12 @@ public final class HostMain {
                 if (closed) return;
                 closed = true;
             }
-            debug(cid + " closed" + (piped ? "" : " (never piped)"));
+            debug(cid + " closed" + (piped ? "" : " (never piped)") + (pacer != null ? ", pacer " + pacer.state() : ""));
+            java.util.concurrent.ScheduledFuture<?> f = pacing;
+            if (f != null) f.cancel(false);
+            f = netting;
+            if (f != null) f.cancel(false);
+            if (srv_port > 0) synchronized (System.out) { System.out.println("NET " + srv_port + " -"); System.out.flush(); }
             peers.remove(cid, this);
             toServer.offer(new byte[0]);
             toServer.release();

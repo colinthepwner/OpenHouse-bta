@@ -1,0 +1,473 @@
+package openhouse.mod;
+
+import openhouse.ModShare;
+import openhouse.Rtc;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+final class DropIn {
+    private DropIn() { }
+
+    static final String NAME = "dropin", FOLDER = "other-versions";
+
+    static File folder() {
+        String home = System.getProperty("openhouse.home", "");
+        return new File(home.isEmpty() ? LocalServer.modsFolder() : new File(home), FOLDER);
+    }
+
+    static File pack() { return new File(new File(OpenHouseMod.dataDir(), "packs"), NAME); }
+
+    static List<File> jars() {
+        File[] f = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        List<File> l = new ArrayList<>();
+        if (f != null) for (File x : f) if (x.isFile()) l.add(x);
+        return l;
+    }
+
+    static boolean wanted() {
+        if (!OpenHouseMod.PACK.isEmpty() || Boolean.getBoolean("openhouse.nodropin")) return false;
+        String c = openhouse.gate.Gate.copy();
+
+        if (!(c.isEmpty() || c.equals("7") || c.equals("731") || c.equals("730") || c.equals("72") || c.equals("71"))) return false;
+        return !jars().isEmpty() || !strays().isEmpty();
+    }
+
+    static final java.util.Properties STRAY = new java.util.Properties();
+    static boolean stray_read;
+
+    static File stray_notes() { return new File(OpenHouseMod.dataDir(), "strays2.properties"); }
+
+    static List<File> strays() {
+        List<File> l = new ArrayList<>();
+        if (!openhouse.gate.Gate.copy().isEmpty()) return l;
+        File[] f = LocalServer.modsFolder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        if (f == null) return l;
+        synchronized (STRAY) {
+            if (!stray_read) {
+                stray_read = true;
+                try (java.io.InputStream in = Files.newInputStream(stray_notes().toPath())) { STRAY.load(in); } catch (Exception ignored) { }
+            }
+            boolean fresh = false;
+            List<File> game = null;
+            boolean no_srv = false;
+            List<java.util.Set<String>> keys = null;
+            File self = null;
+            try { self = Rtc.self(); } catch (Exception ignored) { }
+
+            String gv = LocalServer.gameVersion(), pre = gv.equals(openhouse.Bta.ALL[0].name) ? "" : gv + "|";
+            openhouse.Bta.V gbv = openhouse.Bta.byName(gv);
+            boolean newer = gbv != null && gbv.is8() && gbv.server_sha == null;
+            for (File x : f) {
+                if (!x.isFile() || x.equals(self)) continue;
+                String key = pre + x.getName() + "|" + x.length() + "|" + x.lastModified(), was = STRAY.getProperty(key);
+                if (was == null) {
+                    try {
+                        if (game == null) {
+                            openhouse.vt.Live.copy("8");
+                            game = new ArrayList<>();
+                            game.add(new File(Class.forName("net.minecraft.client.Minecraft").getProtectionDomain().getCodeSource().getLocation().toURI()));
+
+                            File srv = Rtc.btaServerIfThere(new File(OpenHouseMod.dataDir(), "lib"), gv);
+                            if (srv != null) game.add(srv); else no_srv = true;
+                        }
+                        String why = openhouse.vt.Live.is_lib(x) ? null : openhouse.vt.Live.why_foreign(x, game);
+                        if (why != null && no_srv && why.startsWith("net/minecraft/server/")) why = null;
+                        if (why != null && newer && says_8(x)) { OpenHouseMod.LOG.info("{} is an 8.0 mod using {}, which this newer BTA changed: left as it is", x.getName(), why); why = null; }
+                        if (why != null) OpenHouseMod.LOG.info("{} in the mods folder is an older BTA's mod (it uses {})", x.getName(), why);
+                        was = why != null ? "y" : "n";
+                    } catch (Throwable e) {
+                        was = "n";
+                    }
+                    STRAY.setProperty(key, was);
+                    fresh = true;
+                }
+
+                if (was.equals("y")) {
+
+                    if (OpenHouseMod.MOD_ID.equals(mod_id(x))) continue;
+                    if (keys == null) keys = ModShare.bridge_keys(java.util.Arrays.asList(f));
+                    if (!ModShare.original_of(x, keys)) l.add(x);
+                }
+            }
+            if (fresh) try (java.io.OutputStream out = Files.newOutputStream(stray_notes().toPath())) { STRAY.store(out, null); } catch (Exception ignored) { }
+        }
+        return l;
+    }
+
+    static boolean says_8(File jar) {
+        String s = mod_json(jar);
+        return s != null && java.util.regex.Pattern.compile("\"(version|minecraft)\"\\s*:\\s*\"[^\"]*\\b8\\.0").matcher(s).find();
+    }
+
+    static String mod_id(File jar) {
+        String s = mod_json(jar);
+        if (s == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(s);
+        return m.find() ? m.group(1) : null;
+    }
+
+    static String mod_json(File jar) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
+            if (e == null) return null;
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = z.getInputStream(e)) { in.transferTo(bo); }
+            return bo.toString("UTF-8");
+        } catch (Exception ex) { return null; }
+    }
+
+    static boolean dropped(String name) {
+        if (new File(folder(), name).isFile()) return true;
+        for (File x : strays()) if (x.getName().equals(name)) return true;
+        return false;
+    }
+
+    static File at(String name) {
+        File f = new File(folder(), name);
+        return f.isFile() ? f : new File(LocalServer.modsFolder(), name);
+    }
+
+    static File build() throws Exception {
+        File pack = pack();
+        pack.mkdirs();
+
+        for (openhouse.ModScan.Hit h : openhouse.ModScan.scan(folder())) {
+            if (h.file.equals("this computer")) continue;
+            throw new java.io.IOException(h.file + " looks like malware (" + h.why + "). Nothing was started.");
+        }
+        List<ModShare.Mod> drop = ModShare.scan(folder());
+        Set<String> ids = new HashSet<>(), keep = new HashSet<>();
+
+        Set<String> stray = new HashSet<>();
+        for (File x : strays()) stray.add(x.getName());
+        for (ModShare.Mod m : drop) stray.remove(m.file);
+        if (!stray.isEmpty()) for (ModShare.Mod m : ModShare.scan(LocalServer.modsFolder())) if (stray.contains(m.file)) drop.add(m);
+
+        for (ModShare.Mod m : drop) {
+            if (m.id != null) ids.add(m.id);
+            keep.add(m.file);
+            if (!ModTranslate.done(pack, m)) Files.copy(at(m.file).toPath(), new File(pack, m.file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        for (ModShare.Mod m : ModShare.scan(LocalServer.modsFolder())) {
+            if (OpenHouseMod.MOD_ID.equals(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file)) continue;
+            File from = new File(LocalServer.modsFolder(), m.file), to = new File(pack, m.file);
+            keep.add(m.file);
+            if (!to.isFile() || to.length() != from.length() || to.lastModified() < from.lastModified()) Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        File self = Rtc.self();
+        if (!self.isFile()) throw new java.io.IOException("this game isn't running the mod from a jar (development run)");
+        String mine = "openhouse-" + openhouse.Version.VERSION + ".jar";
+        keep.add(mine);
+        for (String x : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART, openhouse.vt.Live.PACK_LIBS7 }) keep.add(x);
+
+        File[] all = pack.listFiles();
+        if (all != null) for (File f : all) {
+            String n = f.getName(), base = n.endsWith(".oh7") || n.endsWith(".oh8") ? n.substring(0, n.length() - 4) : n;
+            if (f.isFile() && (n.endsWith(".jar") || n.endsWith(".oh7") || n.endsWith(".oh8")) && !keep.contains(base)) f.delete();
+        }
+        ModCache.keep(pack, drop);
+        if (!openhouse.gate.Gate.copy().isEmpty()) ModTranslate.pack(pack, drop);
+        else {
+
+            openhouse.vt.Live.copy("8");
+            List<File> game = ModTranslate.back_jars(pack, drop);
+            List<ModShare.Mod> fits = new ArrayList<>(), old = new ArrayList<>();
+            for (ModShare.Mod m : drop) {
+                String why = openhouse.vt.Live.why_foreign(at(m.file), game);
+                if (why != null) OpenHouseMod.LOG.info("{} is an older BTA's mod (it uses {}): translating it", m.file, why);
+                (why != null ? old : fits).add(m);
+            }
+            built_on(fits, old);
+            if (!fits.isEmpty()) ModTranslate.relax(pack, fits);
+            if (!old.isEmpty()) ModTranslate.back(pack, old);
+        }
+        Files.copy(self.toPath(), new File(pack, mine).toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+        Lacking lack = lacking(pack);
+        if (lack != null) throw lack;
+        return pack;
+    }
+
+    static void built_on(List<ModShare.Mod> fits, List<ModShare.Mod> old) { built_on(null, fits, old); }
+    static void built_on(File dir, List<ModShare.Mod> fits, List<ModShare.Mod> old) {
+        if (fits.isEmpty() || old.isEmpty()) return;
+        Set<String> theirs = new HashSet<>();
+        List<ModShare.Mod> seen = new ArrayList<>();
+        for (boolean more = true; more; ) {
+            more = false;
+            for (ModShare.Mod m : old) if (!seen.contains(m)) {
+                seen.add(m);
+                try { names(Files.readAllBytes((dir == null ? at(m.file) : new File(dir, m.file)).toPath()), theirs, 0); } catch (Exception ignored) { }
+            }
+            for (java.util.Iterator<ModShare.Mod> it = fits.iterator(); it.hasNext(); ) {
+                ModShare.Mod m = it.next();
+                String on = names_one(dir == null ? at(m.file) : new File(dir, m.file), theirs);
+                if (on == null) continue;
+                OpenHouseMod.LOG.info("{} is built on an older BTA's mod (it uses {}): translating it", m.file, on);
+                it.remove(); old.add(m); more = true;
+            }
+        }
+    }
+
+    static String names_one(File jar, Set<String> of) {
+        String[] hit = { null };
+        org.objectweb.asm.commons.Remapper look = new org.objectweb.asm.commons.Remapper() {
+            @Override public String map(String n) { if (hit[0] == null && of.contains(n)) hit[0] = n; return n; }
+        };
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements() && hit[0] == null; ) {
+                java.util.zip.ZipEntry e = en.nextElement();
+                if (!e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
+                String own = e.getName().substring(0, e.getName().length() - 6);
+                if (of.contains(own)) continue;
+                try (java.io.InputStream in = z.getInputStream(e)) {
+                    new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(new org.objectweb.asm.commons.ClassRemapper(new org.objectweb.asm.tree.ClassNode(), look), org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+                }
+            }
+        } catch (Exception ignored) { }
+        return hit[0];
+    }
+
+    static void sort_pack(File pack, List<ModShare.Mod> host) throws Exception {
+        if (!openhouse.gate.Gate.copy().isEmpty()) return;
+        List<ModShare.Mod> mods = new ArrayList<>();
+        for (ModShare.Mod m : host) {
+            if (m.file == null || !m.file.endsWith(".jar") || OpenHouseMod.MOD_ID.equals(m.id) || ModShare.TEXTURE_PACK.equals(m.id) || ModShare.ORIGINAL.equals(m.id)) continue;
+            if (new File(pack, m.file).isFile() && !ModTranslate.done(pack, m)) mods.add(m);
+        }
+        if (mods.isEmpty()) return;
+        openhouse.vt.Live.copy("8");
+        List<File> game = ModTranslate.back_jars(pack, mods);
+        List<ModShare.Mod> fits = new ArrayList<>(), old = new ArrayList<>();
+        for (ModShare.Mod m : mods) {
+            File f = new File(pack, m.file);
+
+            if (openhouse.vt.Live.is_lib(f) && !openhouse.vt.Live.is_kept_lib(f)) continue;
+            String why = openhouse.vt.Live.why_foreign(f, game);
+            if (why != null) OpenHouseMod.LOG.info("the room's {} is an older BTA's mod (it uses {}): translating it", m.file, why);
+            (why != null ? old : fits).add(m);
+        }
+        built_on(pack, fits, old);
+        if (!old.isEmpty()) ModTranslate.back(pack, old);
+    }
+
+    static final Set<String> BUILT_IN = new HashSet<>(java.util.Arrays.asList("minecraft", "fabricloader", "fabric-loader", "fabric", "java"));
+
+    static final class Lacking extends java.io.IOException {
+        final java.util.Map<File, List<String>> need = new java.util.LinkedHashMap<>();
+        Lacking(String say) { super(say); }
+    }
+    static Lacking lacking(File pack) {
+        File[] jars = pack.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        if (jars == null) return null;
+        Set<String> have = new HashSet<>(BUILT_IN);
+        java.util.Map<String, java.util.Map<String, Object>> metas = new java.util.LinkedHashMap<>();
+        for (File f : jars) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) {
+                java.util.Map<String, Object> m = meta(z, z.getEntry("fabric.mod.json"));
+                if (m == null) continue;
+                metas.put(f.getName(), m);
+                ids(m, have);
+
+                Object nested = m.get("jars");
+                if (nested instanceof List) for (Object n : (List<?>) nested) {
+                    java.util.Map<String, Object> nm = openhouse.Json.obj(n);
+                    String file = nm == null ? null : openhouse.Json.str(nm.get("file"));
+                    java.util.zip.ZipEntry ne = file == null ? null : z.getEntry(file);
+                    if (ne == null) continue;
+                    try (java.util.zip.ZipInputStream zi = new java.util.zip.ZipInputStream(z.getInputStream(ne))) {
+                        for (java.util.zip.ZipEntry e; (e = zi.getNextEntry()) != null; ) if (e.getName().equals("fabric.mod.json")) {
+                            java.util.Map<String, Object> in = openhouse.Json.obj(openhouse.Json.parse(new String(zi.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)));
+                            if (in != null) ids(in, have);
+                        }
+                    } catch (Exception ignored) { }
+                }
+            } catch (Exception ignored) { }
+        }
+        Lacking out = null;
+        Set<String> classes = pack_classes(jars);
+        for (java.util.Map.Entry<String, java.util.Map<String, Object>> e : metas.entrySet()) {
+            java.util.Map<String, Object> dep = openhouse.Json.obj(e.getValue().get("depends"));
+            List<String> gone = new ArrayList<>();
+            if (dep != null) for (String id : dep.keySet()) if (!have.contains(id)) gone.add(id);
+
+            if (dropped(e.getKey())) gone.addAll(class_needs(new File(pack, e.getKey()), e.getValue(), classes));
+            if (gone.isEmpty()) continue;
+            String name = openhouse.Json.str(e.getValue().get("name"));
+            List<String> say = new ArrayList<>();
+            for (String g : gone) say.add(shown(g));
+            if (out == null) out = new Lacking((name == null ? e.getKey() : name) + " also needs " + String.join(", ", say) + ". Add " + (gone.size() == 1 ? "it" : "them") + " to mods/" + FOLDER + " too.");
+            File mine = at(e.getKey());
+            out.need.put(mine.isFile() ? mine : new File(LocalServer.modsFolder(), e.getKey()), gone);
+        }
+        return out;
+    }
+
+    static final Set<String> ALWAYS = new HashSet<>(java.util.Arrays.asList("main", "client", "server", "preLaunch",
+            "beforeGameStart", "afterGameStart", "beforeClientStart", "afterClientStart", "recipesReady"));
+
+    static Set<String> pack_classes(File[] jars) {
+        Set<String> s = new HashSet<>();
+        for (File f : jars) try { names(java.nio.file.Files.readAllBytes(f.toPath()), s, 0); } catch (Exception ignored) { }
+        return s;
+    }
+    static void names(byte[] jar, Set<String> into, int depth) {
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(jar))) {
+            for (java.util.zip.ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                String n = e.getName();
+                if (n.endsWith(".class")) into.add(n.substring(0, n.length() - 6));
+                else if (depth < 2 && n.endsWith(".jar")) names(z.readAllBytes(), into, depth + 1);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    static List<String> class_needs(File jar, java.util.Map<String, Object> meta, Set<String> classes) {
+        List<String> out = new ArrayList<>();
+        if (!jar.isFile()) return out;
+        Set<String> roots = new java.util.LinkedHashSet<>(), guesses = new HashSet<>();
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            java.util.Map<String, Object> ep = openhouse.Json.obj(meta.get("entrypoints"));
+            if (ep != null) for (java.util.Map.Entry<String, Object> st : ep.entrySet()) {
+                if (!ALWAYS.contains(st.getKey()) || !(st.getValue() instanceof List)) continue;
+                for (Object o : (List<?>) st.getValue()) {
+                    java.util.Map<String, Object> om = openhouse.Json.obj(o);
+                    String v = o instanceof String ? (String) o : om == null ? null : openhouse.Json.str(om.get("value"));
+                    if (v != null) roots.add(v.split("::")[0].replace('.', '/'));
+                }
+            }
+            Object mx = meta.get("mixins");
+            if (mx instanceof List) for (Object o : (List<?>) mx) {
+                java.util.Map<String, Object> om = openhouse.Json.obj(o);
+                String cfg = o instanceof String ? (String) o : om == null ? null : openhouse.Json.str(om.get("config"));
+                java.util.zip.ZipEntry ce = cfg == null ? null : z.getEntry(cfg);
+                if (ce == null) continue;
+                java.util.Map<String, Object> c = meta(z, ce);
+
+                if (c == null || c.get("plugin") != null) continue;
+                String pkg = openhouse.Json.str(c.get("package"));
+                if (pkg == null) continue;
+                for (String side : new String[] { "mixins", "client", "server" }) if (c.get(side) instanceof List)
+                    for (Object m : (List<?>) c.get(side)) if (m instanceof String) roots.add((pkg + "." + m).replace('.', '/'));
+            }
+            ClassLoader cl = DropIn.class.getClassLoader();
+            Set<String> optional = new HashSet<>();
+            for (String k : new String[] { "suggests", "recommends" }) { java.util.Map<String, Object> o = openhouse.Json.obj(meta.get(k)); if (o != null) for (String id : o.keySet()) optional.add(id.toLowerCase(java.util.Locale.ROOT)); }
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+                java.util.zip.ZipEntry ze = en.nextElement();
+                if (!ze.getName().endsWith(".class")) continue;
+                try (java.io.InputStream in = z.getInputStream(ze)) { checked_ids(in.readAllBytes(), optional); } catch (Exception ignored) { }
+            }
+            for (String r : roots) {
+                java.util.zip.ZipEntry ce = z.getEntry(r + ".class");
+                if (ce == null) continue;
+                byte[] b;
+                try (java.io.InputStream in = z.getInputStream(ce)) { b = in.readAllBytes(); }
+                Set<String> refs = new HashSet<>();
+                if (!uses(b, refs, classes, cl)) continue;
+                for (String ref : refs) {
+                    if (classes.contains(ref) || ref.startsWith("net/minecraft/") || ref.startsWith("com/mojang/") || ref.startsWith("openhouse/") || ref.startsWith("rube7/")) continue;
+
+                    boolean libs = false;
+                    for (String lp : LIB_PREFIX) libs |= ref.startsWith(lp);
+                    if (libs) continue;
+                    boolean lib = false;
+                    for (String[] l : openhouse.vt.Live.LIBS7) lib |= ref.startsWith(l[0]);
+                    if (lib || cl.getResource(ref + ".class") != null) continue;
+                    String g = guess(ref);
+
+                    if (optional.contains(g.toLowerCase(java.util.Locale.ROOT))) continue;
+                    if (guesses.add(g)) out.add(g + "@" + ref);
+                }
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    static boolean uses(byte[] b, Set<String> refs, Set<String> classes, ClassLoader cl) {
+        org.objectweb.asm.tree.ClassNode c = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(b).accept(c, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        List<String> targets = new ArrayList<>();
+        boolean mixin = false;
+        if (c.invisibleAnnotations != null) for (org.objectweb.asm.tree.AnnotationNode a : c.invisibleAnnotations) {
+            if (!a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") || a.values == null) continue;
+            mixin = true;
+            for (int i = 0; i + 1 < a.values.size(); i += 2) if (a.values.get(i + 1) instanceof List) for (Object v : (List<?>) a.values.get(i + 1)) {
+                if (v instanceof org.objectweb.asm.Type) targets.add(((org.objectweb.asm.Type) v).getInternalName());
+                else if (v instanceof String) targets.add(((String) v).replace('.', '/'));
+            }
+        }
+        if (mixin) {
+            boolean any = false;
+            for (String t : targets) any |= classes.contains(t) || cl.getResource(t + ".class") != null;
+            if (!any) return false;
+        }
+
+        java.util.function.Consumer<org.objectweb.asm.Type> ty = x -> { while (x.getSort() == org.objectweb.asm.Type.ARRAY) x = x.getElementType(); if (x.getSort() == org.objectweb.asm.Type.OBJECT) refs.add(x.getInternalName()); };
+        java.util.function.Consumer<String> t = n -> { if (n != null) ty.accept(n.startsWith("[") ? org.objectweb.asm.Type.getType(n) : org.objectweb.asm.Type.getObjectType(n)); };
+        java.util.function.Consumer<String> d = desc -> {
+            org.objectweb.asm.Type x = org.objectweb.asm.Type.getType(desc);
+            if (x.getSort() == org.objectweb.asm.Type.METHOD) { for (org.objectweb.asm.Type a : x.getArgumentTypes()) ty.accept(a); ty.accept(x.getReturnType()); }
+            else ty.accept(x);
+        };
+        t.accept(c.superName);
+        for (String i : c.interfaces) t.accept(i);
+        for (org.objectweb.asm.tree.FieldNode f : c.fields) d.accept(f.desc);
+        for (org.objectweb.asm.tree.MethodNode m : c.methods) {
+            d.accept(m.desc);
+            for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions) {
+                if (x instanceof org.objectweb.asm.tree.MethodInsnNode) { t.accept(((org.objectweb.asm.tree.MethodInsnNode) x).owner); d.accept(((org.objectweb.asm.tree.MethodInsnNode) x).desc); }
+                else if (x instanceof org.objectweb.asm.tree.FieldInsnNode) { t.accept(((org.objectweb.asm.tree.FieldInsnNode) x).owner); d.accept(((org.objectweb.asm.tree.FieldInsnNode) x).desc); }
+                else if (x instanceof org.objectweb.asm.tree.TypeInsnNode) t.accept(((org.objectweb.asm.tree.TypeInsnNode) x).desc);
+                else if (x instanceof org.objectweb.asm.tree.LdcInsnNode && ((org.objectweb.asm.tree.LdcInsnNode) x).cst instanceof org.objectweb.asm.Type && ((org.objectweb.asm.Type) ((org.objectweb.asm.tree.LdcInsnNode) x).cst).getSort() != org.objectweb.asm.Type.METHOD) ty.accept((org.objectweb.asm.Type) ((org.objectweb.asm.tree.LdcInsnNode) x).cst);
+                else if (x instanceof org.objectweb.asm.tree.MultiANewArrayInsnNode) t.accept(((org.objectweb.asm.tree.MultiANewArrayInsnNode) x).desc);
+            }
+            for (org.objectweb.asm.tree.TryCatchBlockNode tc : m.tryCatchBlocks) t.accept(tc.type);
+        }
+        refs.remove(c.name);
+        return true;
+    }
+
+    static void checked_ids(byte[] b, Set<String> into) {
+        org.objectweb.asm.tree.ClassNode c = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(b).accept(c, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        for (org.objectweb.asm.tree.MethodNode m : c.methods) if (m.instructions != null) for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions)
+            if (x instanceof org.objectweb.asm.tree.MethodInsnNode mi && mi.name.equals("isModLoaded")) {
+                org.objectweb.asm.tree.AbstractInsnNode p = x.getPrevious();
+                while (p != null && p.getOpcode() < 0) p = p.getPrevious();
+                if (p instanceof org.objectweb.asm.tree.LdcInsnNode l && l.cst instanceof String id) into.add(id.toLowerCase(java.util.Locale.ROOT));
+            }
+    }
+
+    static final String[] LIB_PREFIX = { "java/", "javax/", "jdk/", "sun/", "kotlin/", "org/apache/", "com/google/", "org/slf4j/", "it/unimi/",
+            "org/joml/", "org/lwjgl/", "org/spongepowered/", "com/llamalad7/", "net/fabricmc/", "org/objectweb/", "org/jetbrains/", "org/intellij/", "com/formdev/" };
+
+    static final Set<String> PLAIN = new HashSet<>(java.util.Arrays.asList("api", "common", "core", "impl", "util", "utils", "client", "server",
+            "mixin", "mixins", "block", "blocks", "item", "items", "lib", "internal", "main", "mod", "event", "events", "entity", "gui", "render",
+            "com", "org", "net", "me", "io", "dev", "xyz", "fr", "de", "uk", "co", "github", "gitlab"));
+    static String guess(String cls) {
+        String[] p = cls.split("/");
+        for (int i = p.length - 2; i >= 0; i--) if (!PLAIN.contains(p[i].toLowerCase(java.util.Locale.ROOT)) && p[i].length() > 2) return p[i];
+        return p.length > 1 ? p[p.length - 2] : cls;
+    }
+
+    static String shown(String need) { int at = need.indexOf('@'); return at < 0 ? need : need.substring(0, at); }
+
+    static java.util.Map<String, Object> meta(java.util.zip.ZipFile z, java.util.zip.ZipEntry e) throws java.io.IOException {
+        if (e == null) return null;
+        try (java.io.InputStream in = z.getInputStream(e)) { return openhouse.Json.obj(openhouse.Json.parse(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))); }
+        catch (RuntimeException bad) { return null; }
+    }
+    static void ids(java.util.Map<String, Object> m, Set<String> into) {
+        String id = openhouse.Json.str(m.get("id"));
+        if (id != null) into.add(id);
+        Object pv = m.get("provides");
+        if (pv instanceof List) for (Object o : (List<?>) pv) if (o instanceof String) into.add((String) o);
+    }
+}

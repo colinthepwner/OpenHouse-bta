@@ -27,7 +27,8 @@ public final class ModWrap extends Packet {
         }
     }
 
-    public static void mark(NetworkManager nm) { if (on && nm != null) marked.add(nm); }
+    public static volatile boolean bridged_now;
+    public static void mark(NetworkManager nm) { if (on && nm != null) { marked.add(nm); bridged_now = true; } }
 
     public static Packet out(NetworkManager nm, Packet p) {
         if (!on || p == null || p instanceof ModWrap || !mod(p.getClass()) || !marked.contains(nm)) return p;

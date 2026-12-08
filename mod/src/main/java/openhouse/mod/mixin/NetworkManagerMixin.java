@@ -14,11 +14,15 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = NetworkManager.class, remap = false)
-public abstract class NetworkManagerMixin {
+public abstract class NetworkManagerMixin implements openhouse.mod.LastRead {
     @Shadow private PacketHandler packetListener;
+    @org.spongepowered.asm.mixin.Unique private volatile long openhouse$read = System.currentTimeMillis();
+    @Override public long openhouse$lastRead() { return openhouse$read; }
 
     @Redirect(method = "readPacket", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"), require = 0)
     private boolean openhouse$voice(List<Object> list, Object p) {
+        openhouse.mod.PacketTrail.seen(p);
+        openhouse$read = System.currentTimeMillis();
         if (p instanceof PacketCustomPayload && openhouse.bridge.Bridge.BRIDGED.equals(((PacketCustomPayload) p).channel)) {
             ModWrap.mark((NetworkManager) (Object) this);
             return true;
@@ -33,6 +37,27 @@ public abstract class NetworkManagerMixin {
             return true;
         }
         return list.add(p);
+    }
+
+    @org.spongepowered.asm.mixin.injection.Inject(method = "onNetworkError", at = @At("HEAD"), require = 0)
+    private void openhouse$trail(Exception e, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (e instanceof java.io.IOException) System.out.println("[openhouse] connection broke reading (" + e.getMessage() + "); last packets read: " + openhouse.mod.PacketTrail.dump());
+    }
+
+    @Redirect(method = "processReadPackets", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/packet/Packet;handlePacket(Lnet/minecraft/core/net/handler/PacketHandler;)V"), require = 0)
+    private void openhouse$payload_guard(Packet p, PacketHandler h) {
+        if (!(p instanceof PacketCustomPayload)) { p.handlePacket(h); return; }
+        try { p.handlePacket(h); }
+        catch (RuntimeException e) {
+            PacketCustomPayload c = (PacketCustomPayload) p;
+            String ch = String.valueOf(c.channel);
+            if (!openhouse.mod.PacketTrail.FAILED_CH.add(ch)) return;
+            StackTraceElement[] st = e.getStackTrace();
+            String line = "a mod's handler for channel " + ch + " (" + (c.data == null ? "no" : String.valueOf(c.data.length)) + " bytes) failed: " + e + (st.length > 0 ? " at " + st[0] : "");
+            System.out.println("[openhouse] " + line + " - packet dropped, the game goes on");
+            e.printStackTrace();
+            try { openhouse.OhCrash.soft(line); } catch (Throwable ignored) { }
+        }
     }
 
     @ModifyVariable(method = "addToSendQueue", at = @At("HEAD"), argsOnly = true, require = 0)

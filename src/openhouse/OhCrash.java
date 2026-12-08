@@ -40,7 +40,8 @@ public final class OhCrash {
             + "# what OpenHouse did lately, the room and the names, versions and mod lists of the players in it, block and item\n"
             + "# ids, your time zone and language, and basic system info (OS, Java, memory, graphics card).\n"
             + "# Your user name in folder paths, IP addresses and passwords are taken out.\n"
-            + "# A copy of every report is kept in openhouse/crash. Set enabled=false to stop sending them.\n";
+            + "# A copy of every report is kept in openhouse/crash. Set enabled=false to stop sending them.\n"
+            + OhCrashAuto.HEAD;
 
     private static final String H = "DAI4WT6TrZL1DDEHKdmyluEUclA1n6qU61N2FW+Fu8b+/BNuATDYvNj/RW8RP5S137JeaBcg09efuRkWRyCXkNrbuXQ6Vi29ntKFdHRlatGmv4pqF1dCtcjHilR5BCTn4NCOwhoCNAfvmPDMKm0YIrWNxuwLQyVA0g==";
     static String hook() {
@@ -61,12 +62,27 @@ public final class OhCrash {
             try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException e) { return true; }
             return !"false".equalsIgnoreCase(p.getProperty("enabled", "true").trim());
         }
-        try { Files.write(f.toPath(), (HEAD + "enabled=true\n").getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { }
+        try { Files.write(f.toPath(), (HEAD + "enabled=true\nautoUpdate=true\n").getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { }
         return true;
     }
 
+    public static boolean auto_update(File dir) {
+        if (dir == null) return false;
+        File f = new File(dir, FILE);
+        if (!f.isFile()) { enabled(dir); return true; }
+        Properties p = new Properties();
+        try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException e) { return true; }
+        String v = p.getProperty("autoUpdate");
+        if (v == null) {
+            try { Files.write(f.toPath(), (OhCrashAuto.HEAD + "autoUpdate=true\n").getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND); } catch (IOException ignored) { }
+            return true;
+        }
+        return !"false".equalsIgnoreCase(v.trim());
+    }
+
     public static final class Report {
-        final String product, what;
+        final String product;
+        String what;
         String trace, blame, bta;
         final Map<String, String> info = new LinkedHashMap<>();
         final List<String> log = new ArrayList<>();
@@ -104,6 +120,39 @@ public final class OhCrash {
 
         String sigOver;
         public Report sig(String s) { sigOver = s; return this; }
+
+        boolean digest;
+
+        String fixed;
+        public Report fixed(String what) { fixed = what; info("Fixed itself", what); return this; }
+
+        boolean crash() { return !digest && (what.contains("crashed") || what.contains("closed after an error") || what.contains("failed to start")); }
+
+        boolean mine;
+        public Report mine() { mine = true; return this; }
+
+        final List<String[]> extra = new ArrayList<>();
+        public Report extra_section(String title, String body) { if (body != null && !body.isEmpty()) extra.add(new String[] { title, body }); return this; }
+
+        boolean ours() {
+            if (digest || mine) return true;
+            if (!"Game".equals(product)) return true;
+            if (blame != null && blame.toLowerCase(java.util.Locale.ROOT).contains("openhouse")) return true;
+            if (trace == null || trace.isEmpty()) return true;
+            int frames = 0;
+            for (String l : trace.split("\r?\n")) {
+                String t = l.trim();
+                if (t.startsWith("at ")) {
+
+                    if (frames++ < 6 && (t.startsWith("at openhouse.") || t.startsWith("at knot//openhouse.") || t.contains("/openhouse."))) return true;
+                    continue;
+                }
+                frames = 0;
+                String low = t.toLowerCase(java.util.Locale.ROOT);
+                if (low.contains("[openhouse") || low.contains("openhouse.") || low.contains("openhouse/")) return true;
+            }
+            return false;
+        }
 
         String sig() {
             if (sigOver != null) return sigOver;
@@ -157,6 +206,7 @@ public final class OhCrash {
             row(b, "Signature", sig());
             for (Map.Entry<String, String> e : info.entrySet()) row(b, e.getKey(), e.getValue());
             if (trace != null) b.append("\n-- Error\n").append(trace.trim()).append('\n');
+            for (String[] x : extra) b.append("\n-- ").append(x[0]).append('\n').append(x[1].trim()).append('\n');
             List<String> j = journal();
             if (!j.isEmpty()) {
                 b.append("\n-- OpenHouse journal (last ").append(j.size()).append(", oldest first)\n");
@@ -286,9 +336,10 @@ public final class OhCrash {
     }
 
     static final Pattern HOME = Pattern.compile("(?i)([\\\\/](?:Users|home)[\\\\/])[^\\\\/\\s\"':]+");
-    static final Pattern IP = Pattern.compile("\\b(?!127\\.|0\\.0\\.0\\.0\\b|255\\.)(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b");
+
+    static final Pattern IP = Pattern.compile("(?<![Jj]ava )(?<![Vv]ersion )(?<![Vv]ersion[=:])\\b(?!127\\.|0\\.0\\.0\\.0\\b|255\\.)(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b");
     static final Pattern SECRET = Pattern.compile("(?i)(access_?token|session|password|passwd|token|secret|webhook)(\\s*[=:]\\s*|\\s+)(\"?)[^\\s\",}]+");
-    static final Pattern HOOKS = Pattern.compile("https://(?:\\w+\\.)?discord(?:app)?\\.com/api/webhooks/\\S+");
+    static final Pattern HOOKS = Pattern.compile("https://\\S+/api/webhooks/\\S+");
     public static String scrub(String s) {
         if (s == null) return null;
         String home = System.getProperty("user.home"), user = System.getProperty("user.name");
@@ -306,10 +357,14 @@ public final class OhCrash {
             if (dir == null || r == null || !enabled(dir)) return;
             File cd = new File(new File(dir, "openhouse"), "crash");
             cd.mkdirs();
-            note("REPORT " + r.id + ": " + r.what + (r.blame == null ? "" : " (blamed " + r.blame + ")"));
+            note("REPORT " + r.id + ": " + r.what + (r.blame == null ? "" : " (blamed " + r.blame + ")") + (r.fixed == null ? "" : " - fixed itself: " + r.fixed));
+
+            boolean other = !r.ours();
+            if (other && !r.crash()) { keep_other(dir, cd, r, wait); return; }
+            if (other && !r.what.startsWith("[not OpenHouse")) r.what = "[not OpenHouse" + (r.blame == null ? "" : ": " + r.blame) + "] " + r.what;
             String text = r.text(), msg = r.msg(), sig = r.sig();
             File rep = new File(cd, "pending-" + r.id + ".txt"), m = new File(cd, "pending-" + r.id + ".msg");
-            if (!fresh(cd, sig)) {
+            if (!fresh(cd, sig, other ? OTHER_GAP : SAME_GAP)) {
 
                 Files.write(new File(cd, r.id + ".txt").toPath(), text.getBytes(StandardCharsets.UTF_8));
                 trim(cd);
@@ -321,6 +376,40 @@ public final class OhCrash {
             if (wait) go.run();
             else { Thread t = new Thread(go, "OpenHouse crash report"); t.setDaemon(true); t.start(); }
         } catch (Throwable ignored) { }
+    }
+
+    static final long DIGEST_GAP = 7 * 86400_000L;
+    static synchronized void keep_other(File dir, File cd, Report r, boolean wait) throws IOException {
+        Files.write(new File(cd, r.id + ".txt").toPath(), r.text().getBytes(StandardCharsets.UTF_8));
+        trim(cd);
+        File f = new File(cd, "others.properties");
+        Properties p = new Properties();
+        if (f.isFile()) try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException ignored) { }
+        String sig = r.sig(), head = r.what + (r.blame == null ? "" : " - " + r.blame) + (r.fixed == null ? "" : " - fixed itself: " + r.fixed);
+        String first = r.trace == null ? "" : r.trace.split("\r?\n", 2)[0];
+        if (first.length() > 160) first = first.substring(0, 160) + "...";
+        int n = 1;
+        try { n = Integer.parseInt(p.getProperty("n." + sig, "0")) + 1; } catch (NumberFormatException ignored) { }
+        p.setProperty("n." + sig, String.valueOf(n));
+        p.setProperty("t." + sig, head + (first.isEmpty() ? "" : " | " + first));
+        long now = System.currentTimeMillis(), last = 0;
+        try { last = Long.parseLong(p.getProperty("digest.at", "0")); } catch (NumberFormatException ignored) { }
+        if (last == 0) { p.setProperty("digest.at", String.valueOf(now)); last = now; }
+        boolean due = now - last >= DIGEST_GAP;
+        List<String> lines = new ArrayList<>();
+        if (due) {
+            List<String[]> rows = new ArrayList<>();
+            for (String k : p.stringPropertyNames()) if (k.startsWith("n.")) rows.add(new String[] { p.getProperty(k), p.getProperty("t." + k.substring(2), k.substring(2)) });
+            rows.sort((a, b) -> Integer.parseInt(b[0]) - Integer.parseInt(a[0]));
+            for (int i = 0; i < rows.size() && i < 25; i++) lines.add("x" + rows.get(i)[0] + "  " + rows.get(i)[1]);
+            for (String k : new ArrayList<>(p.stringPropertyNames())) if (k.startsWith("n.") || k.startsWith("t.")) p.remove(k);
+            p.setProperty("digest.at", String.valueOf(now));
+        }
+        try (OutputStream o = new FileOutputStream(f)) { p.store(o, "other mods' problems, counted till the weekly digest (OhCrash.keep_other)"); }
+        if (!due || lines.isEmpty()) return;
+        Report d = new Report(r.product, "Other mods' problems this week (" + lines.size() + " kinds)").bta(r.bta).mods(r.mods).trace(lines);
+        d.digest = true;
+        send(dir, d, wait);
     }
 
     public static void sendPending(File dir) {
@@ -391,7 +480,9 @@ public final class OhCrash {
         return code / 100 == 2 || (code / 100 == 4 && code != 429);
     }
 
-    static synchronized boolean fresh(File cd, String sig) {
+    static final long OTHER_GAP = 7 * 86400_000L;
+    static synchronized boolean fresh(File cd, String sig) { return fresh(cd, sig, SAME_GAP); }
+    static synchronized boolean fresh(File cd, String sig, long gap) {
         File f = new File(cd, "sent.properties");
         Properties p = new Properties();
         if (f.isFile()) try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException ignored) { }
@@ -404,7 +495,7 @@ public final class OhCrash {
             else if (now - t < 86400_000L) today++;
         }
         String last = p.getProperty(sig);
-        if (last != null && now - Long.parseLong(last) < SAME_GAP) return false;
+        if (last != null && now - Long.parseLong(last) < gap) return false;
         if (today >= MAX_PER_DAY) return false;
         p.setProperty(sig, String.valueOf(now));
         try (OutputStream o = new FileOutputStream(f)) { p.store(o, null); } catch (IOException ignored) { }
@@ -450,15 +541,16 @@ public final class OhCrash {
     static final Pattern TS = Pattern.compile("^\\[[0-9:. ]+\\] ?");
     static final Pattern NUM = Pattern.compile("\\b\\d+\\b");
     static final String[] TRIGGER = {
-            "[OpenHouse/WARN]", "[OpenHouse/ERROR]", "/ERROR]", "/FATAL]",
+
+            "[OpenHouse/WARN]", "[OpenHouse/ERROR]",
             "not on this BTA:", "Cannot load class", "invalid dist", "environment type SERVER", "environment type CLIENT",
-            "Mixin apply failed", "Critical injection failure", "Unhandled exception",
+            "Mixin apply failed", "Critical injection failure", "Unhandled exception", "doesn't fit this BTA - skipped",
             "Could not execute entrypoint", "NoClassDefFoundError", "NoSuchMethodError", "NoSuchFieldError", "ClassCastException",
             "AbstractMethodError", "IncompatibleClassChangeError", "VerifyError" };
 
-    static final String[] CONTEXT = { "/WARN]", "@Mixin target", "Error loading class", "stand-ins", " missing, ", "look-alikes", "may not work", "left out", "keeping ", "leaving " };
+    static final String[] CONTEXT = { "/ERROR]", "/FATAL]", "/WARN]", "@Mixin target", "Error loading class", "stand-ins", " missing, ", "look-alikes", "may not work", "left out", "keeping ", "leaving " };
 
-    static final String[] NOISE = { "Can't remove Log4J2 JNDI", "Failed to load directory", "Can't keep up!", "moved too quickly", "moved wrongly",
+    static final String[] NOISE = { "Exception when getting image from 'https://api.betterthanadventure.net", "Can't remove Log4J2 JNDI", "Failed to load directory", "Can't keep up!", "moved too quickly", "moved wrongly",
             "Reference map", "Ambiguous mapping", "Unable to find refmap", "Unable to determine username", "Couldn't set the window icon",
 
             "Error loading class: net/minecraft/client/", "@Mixin target net.minecraft.client.",
@@ -466,7 +558,11 @@ public final class OhCrash {
             "Unrecognised gamemode", "Missing translation in default language",
 
             "has crashed", "Please report this to", "==========", "Invalid profiler state", "Could not find applet run directory",
-            "Error loading class: com/verse/e4btavoice" };
+            "Error loading class: com/verse/e4btavoice",
+
+            "does not have an assigned '#", "could not be found!", "Expand VBO Buffer",
+
+            "not on this BTA: ", "not on 7.3 (skipped): ", "failed on 7.3 (skipped from now on): " };
 
     static final Map<String, int[]> soft = new LinkedHashMap<>();
     static final java.util.Set<String> softSent = new java.util.HashSet<>();

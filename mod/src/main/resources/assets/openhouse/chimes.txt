@@ -1,0 +1,25 @@
+# OpenHouse's little sounds (openhouse.mod.Chime). one line each: name = notes, notes split by ;
+# a note: <ms after the first> <semitones from F#> <instrument> <volume 0-100>
+# semitones -12..12 (a note block's range: pitch 2^(s/12), 0.5-2 - nothing past 12). all in F# major pentatonic (0 2 4 7 9, +-12) so any two
+# sounds from here go together, and none of them is a tune. instruments: harp pling celesta bass chip_triangle
+# (BTA's note.* sounds). tools/chime_preview.py renders these to .wav to listen to
+
+# good
+connected = 0 4 harp 82; 55 7 harp 88; 110 9 celesta 79; 180 12 pling 38
+room_online = 0 7 celesta 75; 65 9 celesta 79; 130 12 pling 38
+joined_room = 0 9 pling 35; 70 12 pling 38
+good = 0 9 celesta 79; 60 12 celesta 85
+update_ready = 0 4 celesta 70; 55 9 celesta 79; 110 12 harp 100
+
+# bad
+failed = 0 9 harp 93; 80 4 harp 82; 160 0 harp 75; 160 -12 bass 13
+disconnected = 0 12 harp 100; 90 7 harp 88; 180 2 harp 78
+left_room = 0 9 pling 35; 80 4 pling 32
+
+# alerts
+alert = 0 12 pling 38; 80 7 pling 34
+update = 0 12 chip_triangle 15; 70 9 chip_triangle 14
+ask = 0 7 harp 88; 60 12 harp 100
+
+# settings
+sounds_on = 0 4 celesta 70; 70 7 celesta 75; 140 12 celesta 85

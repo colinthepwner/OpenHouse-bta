@@ -12,6 +12,7 @@ public abstract class VoiceClientMixin {
     @Inject(method = "runTick", at = @At("HEAD"))
     private void openhouse$voiceTick(CallbackInfo ci) {
         try { Voice.frame((Minecraft) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.Chime.frame((Minecraft) (Object) this); } catch (Throwable ignored) { }
     }
 
     @Inject(method = "shutdownMinecraftApplet", at = @At("HEAD"))

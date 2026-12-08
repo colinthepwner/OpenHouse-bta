@@ -3,7 +3,7 @@ package openhouse;
 public final class Version {
     private Version() { }
 
-    public static final String VERSION = "1.1.29";
+    public static final String VERSION = "1.1.30";
 
     public static String base(String v) {
         if (v == null) return null;
@@ -20,6 +20,8 @@ public final class Version {
 
     public static final int PROTOCOL = 2;
 
+    public static final int MIN_PROTOCOL = 1;
+
     static int proto_of(String v) {
         if (base(v) == null) return 0;
         return compare(v, "1.1.8") >= 0 && compare(v, "1.1.15") <= 0 ? 1 : 0;
@@ -34,7 +36,12 @@ public final class Version {
     public static boolean compatible(String v, Object p) {
         if (same(v, VERSION)) return true;
         int q = proto(v, p);
-        return q > 0 && q == PROTOCOL;
+        return q >= MIN_PROTOCOL && q <= PROTOCOL;
+    }
+
+    public static int speak_proto(String v, Object p) {
+        int q = proto(v, p);
+        return q >= MIN_PROTOCOL && q < PROTOCOL ? q : PROTOCOL;
     }
 
     public static String speak_as(String v, Object p) {

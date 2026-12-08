@@ -77,8 +77,9 @@ public final class ScreenPassword extends Screen {
         renderBackground();
         I18n t = I18n.getInstance();
         int cx = width / 2, y = height / 4 - 10;
-        drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.password.title"), cx, y, 0xFFFFFF);
-        drawStringCenteredShadow(fontRenderer, t.translateKey(wrong ? "gui.openhouse.password.wrong" : "gui.openhouse.password.needed"), cx, y + 22, wrong ? 0xFF6060 : 0xA0A0A0);
+        String why = t.translateKey(wrong ? "gui.openhouse.password.wrong" : "gui.openhouse.password.needed");
+        ScreenRoomCode.head(t.translateKey("gui.openhouse.password.title"), cx, y, 0xFFFFFF, 38, why);
+        drawStringCenteredShadow(fontRenderer, why, cx, y + 22, wrong ? 0xFF6060 : 0xA0A0A0);
         drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.password.remember"), cx, height / 4 + 78, 0x808080);
         shown.drawTextBox();
         super.render(mx, my, partialTick);

@@ -16,16 +16,16 @@ public final class OpenHostWorlds {
         String tag = " " + net.minecraft.core.net.command.TextFormatting.ORANGE + "(Hosted using OpenHost)" + net.minecraft.core.net.command.TextFormatting.RESET;
         if (name == null) name = "";
         try {
-            int room = 212 - mc.font.stringWidth(tag);
-            if (mc.font.stringWidth(name) > room) {
-                while (name.length() > 1 && mc.font.stringWidth(name + "...") > room) name = name.substring(0, name.length() - 1);
+            int room = 212 - openhouse.mod.Txt.width(tag);
+            if (openhouse.mod.Txt.width(name) > room) {
+                while (name.length() > 1 && openhouse.mod.Txt.width(name + "...") > room) name = name.substring(0, name.length() - 1);
                 name = name + "...";
             }
         } catch (Throwable ignored) { }
         return name + tag;
     }
 
-    public interface Rows { boolean openhouse$openhost(int row); }
+    public interface Rows { boolean openhouse$openhost(int row); boolean openhouse$picked(int row); }
 
     public static volatile OpenHostList.Server playing;
 
@@ -47,8 +47,9 @@ public final class OpenHostWorlds {
                     if (!sf.getFileName().equals(s.level)) continue;
                     names.put(s.folder.getAbsolutePath(), sf.getDisplayName());
 
-                    rename(sf, "fileName", s.folder.getName());
-                    rename(sf, "displayName", label(mc, sf.getDisplayName()));
+                    String fn = sf.getFileName(), dn = sf.getDisplayName();
+                    rename(sf, fn, s.folder.getName());
+                    rename(sf, dn, label(mc, dn));
                     SaveFile mine = sf;
                     into.put(mine, s);
                     out.add(mine);
@@ -60,10 +61,17 @@ public final class OpenHostWorlds {
         return out;
     }
 
-    static void rename(SaveFile sf, String field, String v) throws ReflectiveOperationException {
-        java.lang.reflect.Field f = SaveFile.class.getDeclaredField(field);
-        f.setAccessible(true);
-        f.set(sf, v);
+    static void rename(SaveFile sf, String was, String v) throws ReflectiveOperationException {
+        java.lang.reflect.Field hit = null;
+        for (int pass = 0; pass < 2 && hit == null; pass++)
+            for (java.lang.reflect.Field f : SaveFile.class.getDeclaredFields()) {
+                if (f.getType() != String.class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                f.setAccessible(true);
+                Object o = f.get(sf);
+                if (pass == 0 ? o == was : was != null && was.equals(o)) { hit = f; break; }
+            }
+        if (hit == null) throw new NoSuchFieldException("no field holds " + was);
+        hit.set(sf, v);
     }
 
     public static void open(File dir) {

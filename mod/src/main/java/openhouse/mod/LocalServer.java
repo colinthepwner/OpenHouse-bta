@@ -184,14 +184,17 @@ public final class LocalServer {
             File serverJar = Rtc.btaServer(new File(base, "lib"), gameVersion(), s -> detail = s);
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
             File world = new File(FabricLoader.getInstance().getGameDir().toFile(), "saves" + File.separator + worldDir);
+
+            for (int i = 0; i < 50 && !new File(world, "level.dat").isFile(); i++) Thread.sleep(100);
             if (!new File(world, "level.dat").isFile()) throw new IOException("can't find the world's save (" + world + ")");
             List<ServerMods.Entry> mods = ServerMods.loaded();
+            List<File> plain = ServerMods.plain();
 
             File gate = new File(dir, "world-closed.flag");
             File share = new File(base, "share-game.json");
             if ((gate.exists() && !gate.delete()) || (share.exists() && !share.delete()))
                 throw new IOException("can't clear the last opening's files in " + base);
-            handOver(mods, base, world, gate);
+            handOver(mods, plain, base, world, gate);
 
             copyConfigs(new File(FabricLoader.getInstance().getGameDir().toFile(), "config"), new File(dir, "config"));
 
@@ -215,7 +218,12 @@ public final class LocalServer {
                 for (ServerMods.Entry e : left) { leftNames.add(e.name); leftIds.add(e.id); }
                 leftOut = leftNames;
                 serverMods = in;
-                List<String> lines = runServer(serverJar, dir, world, ServerMods.sync(in), share, gate);
+                {
+                    StringBuilder nm = new StringBuilder();
+                    for (ServerMods.Entry e : in) nm.append(nm.length() == 0 ? "" : ", ").append(e.id);
+                    OpenHouseMod.LOG.info("the Open to Friends server gets {} mod(s): {} (of {} in the game)", in.size(), nm, mods.size());
+                }
+                List<String> lines = runServer(serverJar, dir, world, ServerMods.sync(in, plain), share, gate);
                 if (lines == null) return;
 
                 try {
@@ -232,6 +240,18 @@ public final class LocalServer {
                 Map<String, String> skip = new LinkedHashMap<>();
                 List<String> names = new ArrayList<>();
                 List<String> clashed = new ArrayList<>();
+                bad.remove("openhouse");
+
+                List<String> relearned = new ArrayList<>();
+                Map<String, Set<String>> lf = ServerCopy.load_failures(lines);
+                for (ServerMods.Entry e : in) if (bad.contains(e.id) && lf.containsKey(e.id) && ServerMods.learn(e, lf.get(e.id))) { bad.remove(e.id); relearned.add(e.name); }
+                if (!relearned.isEmpty()) OpenHouseMod.LOG.info("{}: parts that only players' games can run are left out of the server's copy now, trying again", relearned);
+                if (bad.isEmpty() && !relearned.isEmpty()) { set(State.STARTING, "Readying " + String.join(", ", relearned) + " for the server. Starting again..."); continue; }
+                if (bad.isEmpty()) {
+                    OpenHouseMod.LOG.warn("Open to Friends: the server for {} couldn't start - everything it printed is in {}", worldDir, new File(dir, "console.log"));
+                    set(State.FAILED, "The server couldn't start. See openhouse/server/console.log.");
+                    return;
+                }
                 for (ServerMods.Entry e : in) if (bad.contains(e.id)) {
                     skip.put(e.id, e.version); names.add(e.name);
                     String v = why.get(e.id);
@@ -249,7 +269,7 @@ public final class LocalServer {
         }
     }
 
-    private void handOver(List<ServerMods.Entry> mods, File base, File world, File gate) {
+    private void handOver(List<ServerMods.Entry> mods, List<File> plain, File base, File world, File gate) {
         Thread t = new Thread(() -> {
             try {
                 closed.await();
@@ -259,7 +279,7 @@ public final class LocalServer {
 
             if (state == State.STARTING) detail = "Backing up the world...";
             WorldGuard.handingOver(world);
-            shareManifest(mods, base, world);
+            shareManifest(mods, plain, base, world);
             try {
                 java.nio.file.Files.write(gate.toPath(), new byte[0]);
             } catch (IOException e) {
@@ -293,21 +313,24 @@ public final class LocalServer {
         }
     }
 
-    private static File shareManifest(List<ServerMods.Entry> mods, File base, File world) {
+    private static File shareManifest(List<ServerMods.Entry> mods, List<File> plain, File base, File world) {
         try {
             List<File> jars = new ArrayList<>();
             for (ServerMods.Entry e : mods) jars.add(e.jar);
+
+            jars.addAll(plain);
+            if (!plain.isEmpty()) OpenHouseMod.LOG.info("sharing {} plain jar{} from the mods folder with the mods", plain.size(), plain.size() == 1 ? "" : "s");
             List<openhouse.ModShare.Mod> share = openhouse.ModShare.scanFiles(jars);
             File cfg = zipConfigs(new File(FabricLoader.getInstance().getGameDir().toFile(), "config"), new File(base, "share-config.zip"));
             if (cfg != null) share.add(openhouse.ModShare.extra(cfg, "openhouse:config", "the host's mod settings"));
 
             try {
-                StringBuilder ids = new StringBuilder();
-                for (net.minecraft.core.item.Item it : net.minecraft.core.item.Item.itemsList) if (it != null && it.namespaceID != null) ids.append(it.namespaceID).append(' ').append(it.id).append('\n');
-                for (net.minecraft.core.block.Block<?> bl : net.minecraft.core.block.Blocks.blocksList) if (bl != null) ids.append(bl.namespaceId()).append(' ').append(bl.id()).append('\n');
-                File idf = new File(base, "share-ids.txt");
-                java.nio.file.Files.write(idf.toPath(), ids.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                share.add(openhouse.ModShare.extra(idf, "openhouse:ids", "the host's block and item numbers"));
+                String ids = ShareIds.list();
+                if (ids != null) {
+                    File idf = new File(base, "share-ids.txt");
+                    java.nio.file.Files.write(idf.toPath(), ids.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    share.add(openhouse.ModShare.extra(idf, "openhouse:ids", "the host's block and item numbers"));
+                }
             } catch (Exception e) { OpenHouseMod.LOG.warn("can't list the item numbers to share: {}", e.toString()); }
             File table = new File(world, "uselessNumericalSave.dat");
             if (FabricLoader.getInstance().isModLoaded("uselessnumerical") && table.isFile()) {
@@ -316,19 +339,32 @@ public final class LocalServer {
                 share.add(openhouse.ModShare.extra(copy, "openhouse:uselessnumerical", "the world's id table"));
             }
 
-            List<openhouse.ModShare.Mod> orig = openhouse.ModShare.originals(FabricLoader.getInstance().getGameDir().toFile());
+            File gd = FabricLoader.getInstance().getGameDir().toFile();
+            List<java.util.Set<String>> keys = openhouse.ModShare.bridge_keys(jars);
+            List<File> more = new ArrayList<>(openhouse.ModShare.originals_in(modsFolder(), keys));
+            more.addAll(openhouse.ModShare.originals_in(new File(OpenHouseMod.dataDir(), "originals"), keys));
+            List<openhouse.ModShare.Mod> orig = openhouse.ModShare.originals(gd, more);
             if (!orig.isEmpty()) OpenHouseMod.LOG.info("sharing {} original mod file{} that mods here read their art from", orig.size(), orig.size() == 1 ? "" : "s");
             share.addAll(orig);
 
             try {
                 net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+                List<String> on = new ArrayList<>();
                 if (mc != null && mc.texturePackList != null)
                     for (net.minecraft.client.render.texturepack.TexturePack p : mc.texturePackList.selectedTexturePacks())
                         if (p instanceof net.minecraft.client.render.texturepack.TexturePackCustom) {
                             File f = ((net.minecraft.client.render.texturepack.TexturePackCustom) p).file;
-                            if (f != null && f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) share.add(openhouse.ModShare.texturePack(f));
+                            if (f == null) continue;
+                            on.add(f.getName());
+                            if (f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) share.add(openhouse.ModShare.texturePack(f));
+                            else if (f.isDirectory() && !openhouse.ModShare.built_pack(f)) {
+                                File z = openhouse.ModShare.zip_pack(f, new File(base, "share-packs"));
+                                if (z != null) share.add(openhouse.ModShare.texturePack(z));
+                                else OpenHouseMod.LOG.info("texture pack {} is too big to share", f.getName());
+                            }
                         }
-            } catch (RuntimeException e) {
+                if (!on.isEmpty()) share.add(openhouse.ModShare.packs_on(on, new File(base, "share-packson.txt")));
+            } catch (RuntimeException | java.io.IOException e) {
                 OpenHouseMod.LOG.warn("can't list the host's texture packs to share: {}", e.toString());
             }
             return openhouse.ModShare.writeHostManifest(share, new File(base, "share-game.json"));
@@ -342,7 +378,7 @@ public final class LocalServer {
         LevelFix fix = LevelFix.before(world, username);
         {
             port = freePort();
-            writeSettings(dir);
+            writeSettings(dir, world);
             List<String> cmd = new ArrayList<>();
             cmd.add(new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath());
             cmd.add("-Xmx" + serverHeapMb() + "M");
@@ -356,21 +392,30 @@ public final class LocalServer {
             cmd.add("-Dopenhouse.worldGate=" + gate.getAbsolutePath());
             cmd.add("-Dopenhouse.lan=1");
 
+            File codes = new File(OpenHouseMod.dataDir(), "world-codes");
+            codes.mkdirs();
+            cmd.add("-Dopenhouse.worldCodeFile=" + new File(codes, worldDir.replaceAll("[^A-Za-z0-9._ -]", "_") + ".properties").getAbsolutePath());
+
             cmd.add("-Dopenhouse.gameDir=" + FabricLoader.getInstance().getGameDir().toFile().getAbsolutePath());
             cmd.add("-Dopenhouse.dataDir=" + OpenHouseMod.dataDir().getAbsolutePath());
             cmd.add("-Dopenhouse.parentPid=" + ProcessHandle.current().pid());
             cmd.add("-cp");
             StringBuilder cp = new StringBuilder();
             for (File f : loaderClasspath()) cp.append(f.getAbsolutePath()).append(File.pathSeparator);
+            for (File f : logging_for(serverJar)) cp.append(f.getAbsolutePath()).append(File.pathSeparator);
             cp.append(serverJar.getAbsolutePath());
             cmd.add(cp.toString());
             cmd.add("net.fabricmc.loader.impl.launch.knot.KnotServer");
-            cmd.add("--nogui");
-            cmd.add("--world");
-            cmd.add(dir.toPath().relativize(world.toPath()).toString());
-            cmd.add("--port");
-            cmd.add(String.valueOf(port));
-            if (!online) cmd.add("--offline");
+            openhouse.Bta.V bvv = openhouse.Bta.byName(gameVersion());
+            if (bvv != null && bvv.beta()) cmd.add("nogui");
+            else {
+                cmd.add("--nogui");
+                cmd.add("--world");
+                cmd.add(dir.toPath().relativize(world.toPath()).toString());
+                cmd.add("--port");
+                cmd.add(String.valueOf(port));
+                if (!online) cmd.add("--offline");
+            }
             OpenHouseMod.LOG.info("opening {} to friends: server on 127.0.0.1:{} ({})", worldDir, port, online ? "online mode" : "offline mode");
 
             ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true);
@@ -385,6 +430,9 @@ public final class LocalServer {
             dying = false;
             recent.clear();
             inError = false;
+
+            openhouse.Bta.V bv = openhouse.Bta.byName(gameVersion());
+            if (bv != null && bv.fam == 72) tail_log(new File(dir, "logs/latest.log"), p);
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
                  PrintWriter console = new PrintWriter(new OutputStreamWriter(new FileOutputStream(new File(dir, "console.log")), StandardCharsets.UTF_8), true)) {
                 String line;
@@ -466,7 +514,38 @@ public final class LocalServer {
         OpenHouseMod.LOG.warn("Open to Friends: the server for {} crashed{}: {}", worldDir, mod != null ? " in " + mod : "", what);
     }
 
-    private void onLine(String line) {
+    private void tail_log(File f, Process p) {
+        long start = f.isFile() ? f.length() : 0;
+        Thread t = new Thread(() -> {
+            long at = start;
+            StringBuilder part = new StringBuilder();
+            while (p.isAlive()) {
+                try {
+                    Thread.sleep(250);
+                    if (!f.isFile()) continue;
+                    if (f.length() < at) at = 0;
+                    if (f.length() == at) continue;
+                    try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r")) {
+                        raf.seek(at);
+                        byte[] b = new byte[(int) Math.min(1 << 20, raf.length() - at)];
+                        raf.readFully(b);
+                        at += b.length;
+                        part.append(new String(b, StandardCharsets.UTF_8));
+                    }
+                    int nl;
+                    while ((nl = part.indexOf("\n")) >= 0) {
+                        String line = part.substring(0, nl).replace("\r", "");
+                        part.delete(0, nl + 1);
+                        synchronized (this) { onLine(line); }
+                    }
+                } catch (Exception ignored) { }
+            }
+        }, "openhouse server log");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private synchronized void onLine(String line) {
         int i;
         if ((i = line.indexOf(ServerRoom.CRASH_MARKER)) >= 0) {
             crashed(line.substring(i + ServerRoom.CRASH_MARKER.length()).trim());
@@ -494,7 +573,7 @@ public final class LocalServer {
             detail = "Loading " + line.substring(i + 8, line.length() - 1).trim() + "...";
         } else if (state == State.STARTING && line.contains("Preparing level \"")) {
             detail = "Opening the world...";
-        } else if (line.contains("Done (") && line.contains("For help")) {
+        } else if ((line.contains("Done (") && line.contains("For help")) || line.equals(ServerRoom.UP_MARKER)) {
             if (state == State.STARTING) set(State.READY, "");
         } else if (line.contains("FAILED TO BIND")) {
             set(State.FAILED, "The server couldn't use its port.");
@@ -622,14 +701,49 @@ public final class LocalServer {
 
             }
         }
+
+        try {
+            java.net.URL u = ClassLoader.getSystemResource("mappings/mappings.tiny");
+            if (u != null && "jar".equals(u.getProtocol())) {
+                String p = u.getPath();
+                File f = new File(new java.net.URI(p.substring(0, p.indexOf("!/"))));
+                if (f.isFile()) out.add(f);
+            }
+        } catch (Throwable ignored) { }
         return new ArrayList<>(out);
+    }
+
+    static List<File> logging_for(File serverJar) {
+        List<File> out = new ArrayList<>();
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(serverJar)) {
+            if (z.getEntry("org/slf4j/LoggerFactory.class") != null) return out;
+        } catch (IOException e) {
+            return out;
+        }
+        for (String name : new String[] { "org.slf4j.LoggerFactory", "org.apache.logging.slf4j.SLF4JServiceProvider", "org.apache.logging.slf4j.Log4jLoggerFactory" }) {
+            try {
+                Class<?> c = Class.forName(name, false, ClassLoader.getSystemClassLoader());
+                java.security.CodeSource cs = c.getProtectionDomain().getCodeSource();
+                if (cs == null || cs.getLocation() == null || !"file".equals(cs.getLocation().getProtocol())) continue;
+                File f = new File(cs.getLocation().toURI());
+                if (f.isFile() && !out.contains(f)) out.add(f);
+            } catch (Throwable ignored) { }
+        }
+        return out;
     }
 
     static int freePort() throws IOException {
         try (ServerSocket s = new ServerSocket(0)) { return s.getLocalPort(); }
     }
 
-    private void writeSettings(File dir) throws IOException {
+    static void empty_lists(File dir) {
+        for (String n : new String[] { "banned-players.txt", "banned-ips.txt", "white-list.txt" }) {
+            File f = new File(dir, n);
+            try { if (!f.exists()) f.createNewFile(); } catch (IOException ignored) { }
+        }
+    }
+
+    private void writeSettings(File dir, File world) throws IOException {
         Difficulty d = GameSettings.DIFFICULTY.value;
 
         int render = 12;
@@ -639,6 +753,8 @@ public final class LocalServer {
             w.write("# Written by OpenHouse for \"Open to Friends\", rewritten each time a world is opened.\n");
             w.write("server-ip=\n");
             w.write("server-port=" + port + "\n");
+
+            w.write("level-name=" + dir.toPath().relativize(world.toPath()).toString().replace(File.separatorChar, '/') + "\n");
             w.write("online-mode=" + online + "\n");
 
             w.write("motd=" + worldDir.replace("\n", " ") + OpenHouseMod.LAN_MARK + "\n");
@@ -648,10 +764,15 @@ public final class LocalServer {
             w.write("view-distance=" + render + "\n");
             w.write("pvp=true\n");
             w.write("white-list=false\n");
+
+            w.write("packet-delay=1\n");
         }
+        empty_lists(dir);
 
         boolean real = uuid != null && (uuid.getMostSignificantBits() != 0 || uuid.getLeastSignificantBits() != 0);
-        if (!real) OpenHouseMod.LOG.info("can't make {} an op on their opened world: that name has no Minecraft account (all such names share one id)", username);
+
+        boolean by_name = "173".equals(openhouse.gate.Gate.copy());
+        if (!real && !by_name) OpenHouseMod.LOG.info("can't make {} an op on their opened world: that name has no Minecraft account (all such names share one id)", username);
         String id = real ? uuid.toString() : username;
         File ops = new File(dir, "ops.txt");
         String have = ops.isFile() ? new String(java.nio.file.Files.readAllBytes(ops.toPath()), StandardCharsets.UTF_8) : "";

@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "package": "openhouse.mod.mesh.mixin",
+  "plugin": "openhouse.mod.mesh.MeshPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "injectors": { "defaultRequire": 0 },
+  "client": ["MeshRewriteMixin", "MeshWatchMixin", "MeshRebuildMixin", "MeshChunkMixin", "MeshGlobalMixin", "MeshFrameMixin", "MeshCaptureMixin"]
+}

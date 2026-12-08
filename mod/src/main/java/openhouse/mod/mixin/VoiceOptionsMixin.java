@@ -39,12 +39,29 @@ public abstract class VoiceOptionsMixin {
     }
 
     @Inject(method = "init", at = @At("TAIL"), require = 0)
+    private static void openhouse$nickRow(CallbackInfo ci) {
+        try {
+            if (OptionsPages.PLAYER == null) return;
+            for (OptionsComponent c : OptionsPages.PLAYER.getComponents()) {
+                if (!(c instanceof OptionsCategory)) continue;
+                ((OptionsCategoryAccessor) c).openhouse$components().add(0, new openhouse.mod.NickComponent());
+                return;
+            }
+        } catch (Throwable t) {
+            openhouse.mod.OpenHouseMod.LOG.info("couldn't add Nickname to Options: {}", t.toString());
+        }
+    }
+
+    @Inject(method = "init", at = @At("TAIL"), require = 0)
     private static void openhouse$locatorRow(CallbackInfo ci) {
         try {
             if (OptionsPages.PLAYER == null) return;
             for (OptionsComponent c : OptionsPages.PLAYER.getComponents()) {
                 if (!(c instanceof OptionsCategory)) continue;
                 ((OptionsCategoryAccessor) c).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.LocatorOption.INSTANCE));
+                ((OptionsCategoryAccessor) c).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.MarksOption.INSTANCE));
+
+                ((OptionsCategoryAccessor) c).openhouse$components().add(new ToggleableOptionComponent<>(openhouse.mod.StreamerOption.INSTANCE));
                 return;
             }
         } catch (Throwable t) {
@@ -63,6 +80,7 @@ public abstract class VoiceOptionsMixin {
                 for (int i = 0; i < list.size(); i++) if (list.get(i) instanceof FloatOptionComponent) last = i;
                 if (last < 0) continue;
                 list.add(last + 1, new FloatOptionComponent(VoiceVolumeOption.INSTANCE));
+                list.add(last + 2, new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.ChimeOption.INSTANCE));
                 return;
             }
         } catch (Throwable t) {

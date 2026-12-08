@@ -23,6 +23,14 @@ public abstract class SeamlessMixin {
 
     @Inject(method = "handlePlayerAction", at = @At("HEAD"), require = 0)
     private void openhouse$dig(PacketPlayerAction a, CallbackInfo ci) {
+
+        if (a.action <= 2 && playerEntity != null) {
+            double dx = playerEntity.x - (a.xPosition + 0.5), dy = playerEntity.y - (a.yPosition + 0.5), dz = playerEntity.z - (a.zPosition + 0.5);
+            openhouse.mod.server.DigShare.dbg("action " + a.action + " at " + a.xPosition + " " + a.yPosition + " " + a.zPosition + " from " + playerEntity.username
+                    + " at " + String.format("%.2f %.2f %.2f", playerEntity.x, playerEntity.y, playerEntity.z) + " dist " + String.format("%.2f", Math.sqrt(dx * dx + dy * dy + dz * dz))
+                    + " reach " + playerEntity.getGamemode().getBlockReachDistance() + " canInteract " + playerEntity.canInteract() + " held " + playerEntity.getHeldObject()
+                    + " mode " + playerEntity.getGamemode().getId() + " modeCanInteract " + playerEntity.getGamemode().canInteract() + " alive " + playerEntity.isAlive() + " hp " + playerEntity.getHealth() + " spawnProt " + net.minecraft.server.MinecraftServer.getInstance().spawnProtectionRange);
+        }
         if (a.action == 0 || a.action == 1) {
             openhouse$dx = a.xPosition; openhouse$dy = a.yPosition; openhouse$dz = a.zPosition; openhouse$dside = a.side;
             openhouse$digAt = System.currentTimeMillis();

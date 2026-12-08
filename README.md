@@ -4,7 +4,7 @@
 
 ## Download
 
-Works on any version of BTA! or Babric for Beta 1.7.3. Players on BTA! 8.0.1 and 7.3 can share a world.
+Works on any version of BTA! or Babric for Beta 1.7.3. Players on any of them can share a world, whoever hosts.
 
 Runs on **Windows, macOS and Linux**, including Apple Silicon Macs and ARM boards. Nothing extra to install.
 
@@ -33,7 +33,7 @@ Or pick a world in your world list and click the server button to move it to Ope
 
 - Mods go in its `mods` folder, texture packs in `texturepacks`.
 - Type `oh set MYWORLD` in the console to keep the same code.
-- Already have a BTA! 8.0.1 server? Drop OpenHost.jar into its folder.
+- Already have a BTA! server? Drop OpenHost.jar into its folder.
 - Needs Java 17 or newer. It keeps itself updated.
 
 # Joining
@@ -82,13 +82,24 @@ Everyone needs the same mods, since the helper doesn't share them.
 <summary><b>Good to know</b></summary>
 
 - Add the mod to an existing Babric server and type `/oh` for its code.
-- Everyone needs a matching OpenHouse version. It offers to update itself when needed.
+- Friends on an older OpenHouse can still join. It offers to update itself when needed.
 - Friends can join with or without a Minecraft account.
 - Idle players fade out and mobs leave them alone.
 - Your worlds are backed up in `openhouse/backups`.
 - Some school, work and phone networks block these connections.
 
 </details>
+
+# RUBE (Beta)
+
+![RUBE](art/rube.png)
+
+RUBE is OpenHouse's mod translator. It makes a mod written for one BTA! run on another.
+
+- Join a room on another version and RUBE gets the host's mods ready for the BTA! you play.
+- Have mods made for another BTA!? Put them in `mods/other-versions` and RUBE gets them ready when the game starts.
+- Mods made for BTA! 7.3 can run on 8.0.1 this way.
+- It's a beta. Simple mods work best, big ones may be missing parts.
 
 ## Building
 

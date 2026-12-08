@@ -99,8 +99,8 @@ public class HurtSoundComponent extends ToggleableOptionComponent<String> {
         String name = I18n.getInstance().translateKey("options.player.hurtsound");
         boolean row = rmx >= 0 && rmx <= width && rmy >= 2 && rmy <= getHeight() - 2;
         over_mic = rmx >= width - 122 && rmx < width - 102 && rmy >= 2 && rmy < 22;
-        mc.font.render((CharSequence) name, x, y + getHeight() / 2 - 4).setShadow().setColor(row ? -96 : -1).call();
-        int lw = mc.font.stringWidth(name), line_to = x + width - 100 - 8 - 22;
+        openhouse.mod.Txt.draw(name, x, y + getHeight() / 2 - 4, row ? -96 : -1, true);
+        int lw = openhouse.mod.Txt.width(name), line_to = x + width - 100 - 8 - 22;
         if (x + lw + 8 < line_to) drawRect(x + lw + 8, y + getHeight() / 2, line_to, y + getHeight() / 2 + 1, 1602191231);
         String l = label();
         if (l != null) slider.displayString = l; else if (!slider.dragging) onChanged();

@@ -77,8 +77,16 @@ public final class HostUi {
                 GuiLog.installNow();
                 GuiLog.enabled = true;
                 SwingUtilities.invokeLater(() -> {
-                    net.minecraft.server.gui.ServerGui.initGui(s);
-                    ServerRoom.windowTitle(ServerRoom.get().liveCode != null ? "room code " + ServerRoom.get().liveCode : null);
+
+                    try {
+                        net.minecraft.server.gui.ServerGui.initGui(s);
+                        ServerRoom.windowTitle(ServerRoom.get().liveCode != null ? "room code " + ServerRoom.get().liveCode : null);
+                    } catch (Throwable e) {
+                        GuiLog.enabled = false;
+                        save("modern");
+                        HostWindow.open();
+                        tell(src, "The classic window couldn't open (" + e + "), so this one stays.");
+                    }
                 });
                 tell(src, "Switched to the classic window. Type \"oh ui modern\" in it to come back.");
                 break;

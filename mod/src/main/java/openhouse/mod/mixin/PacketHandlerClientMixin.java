@@ -30,5 +30,13 @@ public abstract class PacketHandlerClientMixin {
     @Inject(method = "handleLogin", at = @At("HEAD"), require = 0)
     private void openhouse$beforeLogin(PacketLogin packet, CallbackInfo ci) {
         ServerRecipes.remember(Registries.RECIPES);
+        openhouse$own = Registries.RECIPES;
+    }
+
+    @org.spongepowered.asm.mixin.Unique private static net.minecraft.core.data.registry.recipe.RecipeRegistry openhouse$own;
+    @Inject(method = "handleLogin", at = @At("RETURN"), require = 0)
+    private void openhouse$afterLogin(PacketLogin packet, CallbackInfo ci) {
+        if (openhouse.mod.ModWrap.bridged_now && openhouse$own != null) Registries.RECIPES = openhouse$own;
+        openhouse$own = null;
     }
 }

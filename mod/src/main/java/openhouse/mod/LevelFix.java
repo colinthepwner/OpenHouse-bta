@@ -22,7 +22,7 @@ final class LevelFix {
             if (f.player instanceof Map && username != null) {
                 File pf = new File(new File(world, "players"), username + ".dat");
                 pf.getParentFile().mkdirs();
-                Files.write(pf.toPath(), Nbt.zip((Map<String, Object>) f.player));
+                Files.write(pf.toPath(), Nbt.zip(raised((Map<String, Object>) f.player, -EYE)));
             }
         } catch (Throwable t) {
             OpenHouseMod.LOG.info("couldn't read {}'s level.dat before opening it: {}", world.getName(), t.toString());
@@ -46,7 +46,7 @@ final class LevelFix {
                     File pf = new File(new File(world, "players"), f);
                     if (!pf.isFile()) continue;
                     Map<String, Object> m = Nbt.unzip(Files.readAllBytes(pf.toPath()));
-                    if (m != null) { p = m; break; }
+                    if (m != null) { p = raised(m, EYE); break; }
                 }
                 data.put("Player", p);
                 changed = true;
@@ -59,6 +59,21 @@ final class LevelFix {
         } catch (Throwable t) {
             OpenHouseMod.LOG.warn("couldn't put {}'s name / player back: {}", world.getName(), t.toString());
         }
+    }
+
+    static final double EYE = 1.62;
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> raised(Map<String, Object> p, double dy) {
+        Map<String, Object> c = new java.util.LinkedHashMap<>(p);
+        Object pos = c.get("Pos");
+        if (pos instanceof java.util.List && ((java.util.List<?>) pos).size() == 3 && ((java.util.List<?>) pos).get(1) instanceof Double) {
+            java.util.List<Object> l = (java.util.List<Object>) pos;
+
+            java.util.List<Object> n = (java.util.List<Object>) ((java.util.ArrayList<Object>) l).clone();
+            n.set(1, (Double) l.get(1) + dy);
+            c.put("Pos", n);
+        }
+        return c;
     }
 
     @SuppressWarnings("unchecked")

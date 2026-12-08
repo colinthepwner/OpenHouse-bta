@@ -19,7 +19,8 @@ public final class ScreenVoice extends Screen {
 
     @Override public void init() {
         buttons.clear();
-        int x = width / 2 - 100, y = height / 6;
+
+        int x = width / 2 - 100, y = Math.max(4, Math.min(height / 6, height - 214));
         on = add(new ButtonElement(ON, x, y, 98, 20, ""));
         mute = add(new ButtonElement(MUTE, x + 102, y, 98, 20, ""));
         mic = add(new ButtonElement(MIC, x, y + 24, 200, 20, ""));
@@ -106,7 +107,7 @@ public final class ScreenVoice extends Screen {
         if (Math.abs(v - VoiceCfg.vol) > 0.001F) { VoiceCfg.vol = v; if (!vol.dragging) VoiceCfg.save(); }
         labels();
         I18n t = I18n.getInstance();
-        int cx = width / 2, y = height / 6;
+        int cx = width / 2, y = Math.max(4, Math.min(height / 6, height - 214));
         drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.voice.title"), cx, y - 18, 0xFFFFFF);
 
         int bx = cx - 100, by = y + 148;

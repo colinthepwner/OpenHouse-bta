@@ -160,10 +160,14 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
 
                 .then(ArgumentBuilderLiteral.<CommandSource>literal("ui").requires(s -> s.hasAdmin() && ServerRoom.OPENHOST)
                         .executes(c -> {
-                            c.getSource().sendMessage("OpenHost's window: " + HostUi.read(HostUi.KEY, "modern") + " (oh ui modern | classic | console)");
+                            c.getSource().sendMessage("OpenHost's window: " + HostUi.read(HostUi.KEY, "modern") + " (oh ui modern | bta | console)");
                             return 1;
                         })
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("modern").executes(c -> { HostUi.switchTo("modern", c.getSource()); return 1; }))
+
+                        .then(ArgumentBuilderLiteral.<CommandSource>literal("ohlook").executes(c -> { HostUi.switchTo("modern", c.getSource()); return 1; }))
+
+                        .then(ArgumentBuilderLiteral.<CommandSource>literal("bta").executes(c -> { HostUi.switchTo("classic", c.getSource()); return 1; }))
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("classic").executes(c -> { HostUi.switchTo("classic", c.getSource()); return 1; }))
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("console").executes(c -> { HostUi.switchTo("console", c.getSource()); return 1; })));
     }
@@ -197,7 +201,9 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
             s.sendMessage("The room is starting (or can't reach the matchmaking server). Try again in a moment.");
             return;
         }
-        s.sendMessage("Room code: " + code + ". Join with Multiplayer > Room Code, or the OpenHouse helper.");
+
+        String how = "173".equals(openhouse.gate.Gate.copy()) ? "type it in Multiplayer's box" : "Multiplayer > Room Code";
+        s.sendMessage("Room code: " + code + ". Join with " + how + ", or the OpenHouse helper.");
         int n = room.players();
         if (n > 0) s.sendMessage(n + (n == 1 ? " player is" : " players are") + " connected through the room.");
         if (owner(s)) s.sendMessage("Password: " + (room.password.isEmpty() ? "none" : "set") + ".  Whitelist: " + (room.whitelist ? "on (" + room.whitelisted().size() + ")" : "off") + ".  (/oh password, /oh whitelist)");

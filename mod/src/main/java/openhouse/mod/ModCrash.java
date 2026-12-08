@@ -23,6 +23,24 @@ final class ModCrash {
     static final Pattern MIXIN_FAILED2 = Pattern.compile("from mod ([A-Za-z0-9_\\-]+)\\][^\\n]*FAILED");
     static final Pattern PROVIDED_BY = Pattern.compile("provided by '([A-Za-z0-9_\\-]+)'");
     static final Pattern REQUIRES = Pattern.compile("Mod '[^']*' \\(([A-Za-z0-9_\\-]+)\\).*requires.*\\(([A-Za-z0-9_\\-]+)\\)");
+
+    static final Pattern REQUIRES_MISSING = Pattern.compile("Mod '[^']*' \\(([A-Za-z0-9_\\-]+)\\).*requires .* of ([A-Za-z0-9_\\-]+), which is missing");
+    static final Pattern WANTS_GAME = Pattern.compile("Mod '[^']*' \\(([A-Za-z0-9_\\-]+)\\).*requires version (\\S+) of '([^']+)' \\((minecraft|fabricloader|java)\\)");
+
+    static String refused(List<String> lines, String id) {
+        for (String l : lines) {
+            Matcher m = WANTS_GAME.matcher(l);
+            if (m.find() && m.group(1).equals(id)) return "made for " + m.group(3) + " " + m.group(2);
+        }
+        for (String l : lines) {
+            Matcher m = REQUIRES_MISSING.matcher(l);
+            if (m.find() && m.group(1).equals(id)) return "needs " + m.group(2);
+            m = REQUIRES.matcher(l);
+            if (m.find() && m.group(1).equals(id)) return "needs " + m.group(2);
+        }
+        return null;
+    }
+
     static final Pattern FRAME = Pattern.compile("^\\s*at ([A-Za-z0-9_$.]+)\\.[A-Za-z0-9_$<>]+\\(");
 
     static Set<String> culprits(List<String> lines, Map<String, List<File>> jars, Set<String> leftOutIds) {
@@ -63,6 +81,8 @@ final class ModCrash {
         }
         for (String l : lines) {
             Matcher m = REQUIRES.matcher(l);
+            if (m.find() && byId.containsKey(m.group(1)) && (leftOutIds.contains(m.group(2)) || !byId.containsKey(m.group(2)))) out.add(m.group(1));
+            m = REQUIRES_MISSING.matcher(l);
             if (m.find() && byId.containsKey(m.group(1)) && (leftOutIds.contains(m.group(2)) || !byId.containsKey(m.group(2)))) out.add(m.group(1));
         }
         if (!out.isEmpty()) return out;
