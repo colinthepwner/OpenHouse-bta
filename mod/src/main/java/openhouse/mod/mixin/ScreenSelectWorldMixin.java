@@ -72,6 +72,7 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
     }
 
     @Override public boolean openhouse$picked(int row) { return row == selectedWorld; }
+    @Override public int openhouse$rows() { return saveList == null ? 0 : saveList.size(); }
 
     @Unique private OpenHostList.Server openhouse$server() {
         return saveList == null || selectedWorld < 0 || selectedWorld >= saveList.size() ? null : openhouse$oh.get(saveList.get(selectedWorld));

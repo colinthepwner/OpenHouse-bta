@@ -35,6 +35,20 @@ public final class Fix {
 		return r;
 	}
 
+	private static java.util.List<String> hist_was;
+	public static void say_in() {
+		Minecraft mc = Minecraft.getMinecraft();
+		hist_was = mc == null || mc.thePlayer == null ? null : new java.util.ArrayList<>(mc.thePlayer.messageHistory);
+	}
+	public static void say_out() {
+		Minecraft mc = Minecraft.getMinecraft();
+		java.util.List<String> was = hist_was;
+		hist_was = null;
+		if (was == null || mc == null || mc.thePlayer == null) return;
+		mc.thePlayer.messageHistory.clear();
+		mc.thePlayer.messageHistory.addAll(was);
+	}
+
 	public static String outgoing(String msg) {
 		if (sending || msg == null || !msg.startsWith("/")) return msg;
 		Resolver.Result r = get(msg.trim());

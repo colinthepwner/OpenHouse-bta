@@ -7,18 +7,13 @@ public final class EmptySeasons {
     private EmptySeasons() { }
 
     static volatile boolean empty;
-    private static boolean said;
     private static int cnt;
     private static Boolean synced_s, synced_d;
 
     public static void tick(MinecraftServer s) {
         boolean e = s.playerList != null && s.playerList.playerEntities.isEmpty();
-        if (e != empty) {
-            empty = e;
 
-            if (said || !e) ServerRoom.LOG.info(e ? "nobody's on: the world clock waits (seasons, day and night)" : "someone joined: the world clock goes again");
-            said = true;
-        }
+        empty = e;
         if (cnt++ % 20 == 0) try { sync(s); } catch (Throwable ignored) { }
     }
 

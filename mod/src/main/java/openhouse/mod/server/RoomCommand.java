@@ -79,6 +79,29 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
                                     c.getSource().sendMessage("Password set. Players type it once when they join; anyone already on stays.");
                                     return 1;
                                 })))
+
+                .then(ArgumentBuilderLiteral.<CommandSource>literal("public").requires(RoomCommand::owner)
+                        .executes(c -> {
+                            c.getSource().sendMessage(room.pub
+                                    ? "This room is on the public rooms list: anybody can see its code there and join. Take it off: /oh public off"
+                                    : "This room isn't on the public rooms list. Put it there: /oh public on");
+                            return 1;
+                        })
+                        .then(ArgumentBuilderLiteral.<CommandSource>literal("on")
+                                .executes(c -> {
+                                    room.setPublic(true);
+                                    c.getSource().sendMessage("On the public rooms list now: anybody can see the code there and join."
+                                            + (room.password.isEmpty() && !room.whitelist ? " There's no password: /oh password <password> sets one." : ""));
+                                    return 1;
+                                })
+                                .then(ArgumentBuilderLiteral.<CommandSource>literal("quiet").executes(c -> { room.setPublic(true); return 1; })))
+                        .then(ArgumentBuilderLiteral.<CommandSource>literal("off")
+                                .executes(c -> {
+                                    room.setPublic(false);
+                                    c.getSource().sendMessage("Off the public rooms list. The code still works for whoever has it (/oh new makes a new one).");
+                                    return 1;
+                                })
+                                .then(ArgumentBuilderLiteral.<CommandSource>literal("quiet").executes(c -> { room.setPublic(false); return 1; }))))
                 .then(ArgumentBuilderLiteral.<CommandSource>literal("whitelist").requires(RoomCommand::owner)
                         .executes(c -> { whitelistStatus(c.getSource(), room); return 1; })
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("on").executes(c -> {

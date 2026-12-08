@@ -18,7 +18,7 @@ public final class ScreenRoomCode extends Screen {
     private ButtonElement go, back;
     private List<LanRooms.Room> shown = java.util.Collections.emptyList();
     private String error = "";
-    private int box_y, top;
+    private int box_y, top, scroll;
 
     public ScreenRoomCode(Screen parent) { this(parent, false); }
     public ScreenRoomCode(Screen parent, boolean direct) { super(parent); this.direct = direct; }
@@ -35,12 +35,13 @@ public final class ScreenRoomCode extends Screen {
         go = add(new ButtonElement(1, width / 2 - 100, height - 28, 98, 20, t.translateKey(direct ? "gui.openhouse.button.connect" : "gui.openhouse.button.join")));
         back = add(new ButtonElement(0, width / 2 + 2, height - 28, 98, 20, t.translateKey("gui.select_server.button.cancel")));
         LanRooms.start();
+        PublicRooms.look(20000);
     }
 
     @Override public void tick() {
         field.updateCursorCounter();
         go.enabled = !field.getText().trim().isEmpty();
-        shown = with_clip(LanRooms.now());
+        shown = with_public(with_clip(LanRooms.now()));
     }
 
     private void go(String typed) {
@@ -88,11 +89,13 @@ public final class ScreenRoomCode extends Screen {
     }
 
     int rows() { return Math.max(1, Math.min(shown.size(), Math.max(1, (height - 40 - top) / ROW))); }
+
+    int first() { return Math.max(0, Math.min(scroll, shown.size() - rows())); }
     int row_at(int mx, int my) {
         int l = width / 2 - 110, r = width / 2 + 110;
         if (mx < l || mx >= r || my < top + 2) return -1;
         int i = (my - top - 2) / ROW;
-        return i < Math.min(shown.size(), rows()) ? i : -1;
+        return i < Math.min(shown.size(), rows()) ? first() + i : -1;
     }
 
     @Override public void mouseClicked(int mx, int my, int button) {
@@ -118,17 +121,35 @@ public final class ScreenRoomCode extends Screen {
         field.drawTextBox();
         if (!error.isEmpty()) drawStringCenteredShadow(fontRenderer, error, cx, box_y + 25, 0xFF6060);
 
-        drawStringShadow(fontRenderer, t.translateKey("gui.openhouse.nearby.title"), cx - 110, top - 11, 0xFFFFFF);
+        boolean pubs = false;
+        for (LanRooms.Room x : shown) if (x.pub != null) pubs = true;
+        drawStringShadow(fontRenderer, t.translateKey(pubs ? "gui.openhouse.nearby.title.public" : "gui.openhouse.nearby.title"), cx - 110, top - 11, 0xFFFFFF);
         int n = rows(), l = cx - 110, r = cx + 110, b = top + 4 + n * ROW;
+        if (shown.size() > n) {
+            try { int w = org.lwjgl.input.Mouse.getDWheel(); if (w != 0) scroll = Math.max(0, Math.min(shown.size() - n, first() + (w < 0 ? 1 : -1))); } catch (Throwable ignored) { }
+            String more = t.translateKeyAndFormat("gui.openhouse.nearby.more", shown.size() - n);
+            drawStringShadow(fontRenderer, more, r - Txt.width(more), top - 11, 0x808080);
+        }
         drawRect(l, top, r, b, 0xC0101010);
         if (shown.isEmpty()) drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.nearby.none"), cx, top + 2 + ROW / 2 - 4, 0x808080);
         int over = row_at(mx, my);
         for (int i = 0; i < Math.min(shown.size(), n); i++) {
-            LanRooms.Room room = shown.get(i);
+            LanRooms.Room room = shown.get(first() + i);
             int y = top + 2 + i * ROW;
-            if (i == over) { drawRect(l + 2, y, r - 2, y + ROW - 2, 0xFF808080); drawRect(l + 3, y + 1, r - 3, y + ROW - 3, 0xFF000000); }
-            drawStringShadow(fontRenderer, fit(room.world == null || room.world.isEmpty() ? room.code : room.world, 200), l + 6, y + 3, 0xFFFFFF);
-            drawStringShadow(fontRenderer, fit(t.translateKeyAndFormat(room.pw ? "gui.openhouse.nearby.room.password" : "gui.openhouse.nearby.room", room.code), 200), l + 6, y + 13, 0x808080);
+            if (first() + i == over) { drawRect(l + 2, y, r - 2, y + ROW - 2, 0xFF808080); drawRect(l + 3, y + 1, r - 3, y + ROW - 3, 0xFF000000); }
+
+            int tw = 200;
+            if (room.pub != null) {
+                String ms = PublicRooms.ping(room.pub);
+                tw = 200 - Math.max(20, Txt.width(ms) + 6);
+                PublicRooms.bars(this, r - 19, y + 2, room.pub.bars());
+                if (!ms.isEmpty()) drawStringShadow(fontRenderer, ms, r - 7 - Txt.width(ms), y + 13, 0x808080);
+            }
+            drawStringShadow(fontRenderer, fit(room.world == null || room.world.isEmpty() ? room.code : room.world, tw), l + 6, y + 3, 0xFFFFFF);
+
+            String sub = room.pub != null ? room.code + (room.pw ? ", " + t.translateKey("gui.openhouse.public.password") : "")
+                    : t.translateKeyAndFormat(room.pw ? "gui.openhouse.nearby.room.password" : "gui.openhouse.nearby.room", room.code);
+            drawStringShadow(fontRenderer, fit(sub, tw), l + 6, y + 13, 0x808080);
         }
         super.render(mx, my, pt);
     }
@@ -140,12 +161,18 @@ public final class ScreenRoomCode extends Screen {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
         if (mc == null || mc.currentScreen == null) return;
         net.minecraft.client.render.TextureManager tm = mc.textureManager;
-        tm.bindTexture(tm.loadTexture(Holiday.roomcode()));
+        String small = small(s);
+        if (small != null) { x += (s - Holiday.SMALL) / 2; y += (s - Holiday.SMALL) / 2; s = Holiday.SMALL; }
+        tm.bindTexture(tm.loadTexture(small != null ? small : Holiday.roomcode()));
         mc.currentScreen.drawTexturedModalRect(x, y, 0, 0, s, s, 1.0 / s, 1.0 / s);
     }
+
+    static String small(int s) { return s <= 24 ? Holiday.small() : null; }
     static void house(int x, int y, int s) {
         if (CORE) { try { house8(x, y, s); } catch (Throwable ignored) { } return; }
-        int id = tex(Holiday.roomcode());
+        String small = small(s);
+        if (small != null) { x += (s - Holiday.SMALL) / 2; y += (s - Holiday.SMALL) / 2; s = Holiday.SMALL; }
+        int id = tex(small != null ? small : Holiday.roomcode());
         if (id <= 0) return;
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
@@ -223,6 +250,22 @@ public final class ScreenRoomCode extends Screen {
         List<LanRooms.Room> l = new java.util.ArrayList<>(near.size() + 1);
         l.add(new LanRooms.Room("clip", clip, I18n.getInstance().translateKey("gui.openhouse.nearby.clip"), false));
         l.addAll(near);
+        return l;
+    }
+
+    static List<LanRooms.Room> with_public(List<LanRooms.Room> near) {
+        List<openhouse.Lobby.Room> pub = PublicRooms.now();
+        if (pub.isEmpty()) return near;
+        List<LanRooms.Room> l = new java.util.ArrayList<>(near);
+        I18n t = I18n.getInstance();
+        for (openhouse.Lobby.Room p : pub) {
+            boolean have = false;
+            for (LanRooms.Room r : near) if (p.code.equals(r.code)) have = true;
+            if (have) continue;
+            LanRooms.Room r = new LanRooms.Room("pub" + p.code, p.code, t.translateKeyAndFormat("gui.openhouse.public.row", PublicRooms.what(p)), p.pw);
+            r.pub = p;
+            l.add(r);
+        }
         return l;
     }
 

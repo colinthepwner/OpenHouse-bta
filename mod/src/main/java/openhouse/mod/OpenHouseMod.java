@@ -289,6 +289,15 @@ public final class OpenHouseMod implements ClientModInitializer {
         }
     }
 
+    public static String folder_of(net.minecraft.core.world.World w) {
+        try {
+            File world = w.getLevelStorage().getDataFile("openhouse").getParentFile().getParentFile();
+            File saves = world.getParentFile();
+            if (saves != null && saves.getName().equals("saves")) return world.getName();
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
     public static String worldFolder(Minecraft mc) {
         try {
             File data = mc.currentWorld.getLevelStorage().getDataFile("openhouse");

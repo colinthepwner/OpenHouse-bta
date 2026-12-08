@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class KeepChunkMixin {
     @Inject(method = "loadChunkIntoWorldFromCompound", at = @At("HEAD"), require = 0)
     private static void openhouse$loading(World world, CompoundTag tag, CallbackInfoReturnable<Chunk> cir) {
-        openhouse.mod.MissingKeep.LOADING.set(tag);
+        openhouse.mod.MissingKeep.loading(tag);
     }
 
     @Inject(method = "storeChunkInCompound", at = @At("RETURN"), require = 0)

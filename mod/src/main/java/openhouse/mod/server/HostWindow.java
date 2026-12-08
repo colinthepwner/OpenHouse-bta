@@ -110,6 +110,8 @@ public final class HostWindow {
     final JLabel pwState = new JLabel(" ");
     final JCheckBox whitelistBox = new JCheckBox("Only players on the whitelist", ServerRoom.get().whitelist);
 
+    final JCheckBox publicBox = new JCheckBox("", ServerRoom.get().pub);
+
     final JCheckBox locatorBox = new JCheckBox("Show friends through walls", true);
 
     long boxes_touched;
@@ -230,6 +232,15 @@ public final class HostWindow {
             g.drawImage(small, 0, 0, w * k, h * k, null);
             g.dispose();
             l.add(b);
+        }
+
+        if (w == 33) {
+            Season s = Season.NOW;
+            if (s == null || s.key.equals("custom")) {
+                try (java.io.InputStream in = HostWindow.class.getResourceAsStream("/assets/openhouse/gui/roomcode16.png")) {
+                    if (in != null) l.add(javax.imageio.ImageIO.read(in));
+                } catch (Exception ignored) { }
+            }
         }
         return l;
     }
@@ -1536,6 +1547,14 @@ public final class HostWindow {
         JButton editWl = new JButton("Edit…");
         editWl.addActionListener(e -> editWhitelist());
         a.add(row("Whitelist only", null, editWl, whitelistBox));
+        publicBox.addActionListener(e -> {
+            boxes_touched = System.currentTimeMillis();
+            ServerRoom room = ServerRoom.get();
+            room.setPublic(publicBox.isSelected());
+            note(publicBox.isSelected() ? "On the public rooms list. Anyone can see the code there and join." + (room.password.isEmpty() && !room.whitelist ? " There's no password." : "")
+                    : "Off the public rooms list. The code still works for whoever has it.");
+        });
+        a.add(row("Public room", null, publicBox));
         locatorBox.setText("");
         locatorBox.addActionListener(e -> { boxes_touched = System.currentTimeMillis(); run("oh locator " + (locatorBox.isSelected() ? "on" : "off")); });
         a.add(row("Friends through walls", null, locatorBox));
@@ -1736,7 +1755,7 @@ public final class HostWindow {
     static boolean is_day(boolean want) {
         try {
             net.minecraft.core.world.World w = LocatorCommand.overworld(MinecraftServer.getInstance());
-            return w != null && w.isDaytime() == want;
+            return w != null && openhouse.mod.cmds.QolCmds.day_now(w) == want;
         } catch (Throwable t) { return false; }
     }
 
@@ -2523,6 +2542,7 @@ public final class HostWindow {
         pwState.setForeground(room.password.isEmpty() ? dim() : ok());
         boolean settled = System.currentTimeMillis() - boxes_touched > 3000;
         if (settled && whitelistBox.isSelected() != room.whitelist) whitelistBox.setSelected(room.whitelist);
+        if (settled && publicBox.isSelected() != room.pub) publicBox.setSelected(room.pub);
         boolean loc = LocatorCommand.rule_on(MinecraftServer.getInstance());
         if (settled && locatorBox.isSelected() != loc) locatorBox.setSelected(loc);
 

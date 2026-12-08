@@ -40,7 +40,7 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 
 	@Override
 	public void register(CommandDispatcher<CommandSource> d) {
-		coords(d); dist(d); marks(d); tpa(d); reply(d); afk(d); seen(d); clock(d); hat(d); trash(d);
+		coords(d); dist(d); marks(d); tp_mark(d); tpa(d); reply(d); afk(d); seen(d); clock(d); hat(d); trash(d);
 	}
 
 	static Player me(CommandContext<CommandSource> c) throws CommandSyntaxException {
@@ -249,6 +249,69 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 
 	static double sq(double v) { return v * v; }
 
+	private void tp_mark(CommandDispatcher<CommandSource> d) {
+		LiteralCommandNode<CommandSource> n = d.register(ArgumentBuilderLiteral.<CommandSource>literal("tpmark").requires(CommandSource::hasAdmin)
+			.then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(MARK_NAMES)
+				.executes(c -> go_mark(c, false))
+				.then(ArgumentBuilderRequired.<CommandSource, EntitySelector>argument("player", ArgumentTypeEntity.username()).executes(c -> go_mark(c, true)))));
+		names(d, n, "tpwaypoint", "tpwp");
+	}
+
+	static Map<String, Spot> reach(Player p) {
+		Map<String, Spot> m = new java.util.TreeMap<>();
+		for (Object[] o : Homes.public_marks(p)) m.putIfAbsent((String) o[1], (Spot) o[2]);
+		m.putAll(Homes.peek(p, MARKS));
+		return m;
+	}
+
+	private static int go_mark(CommandContext<CommandSource> c, boolean other) throws CommandSyntaxException {
+		Player me = c.getSource().getSender(), t = other ? one(c, "player") : me(c);
+		if (t == null) { c.getSource().sendMessage(R + "Not online."); return 0; }
+
+		Map<String, Spot> m = reach(me != null ? me : t);
+		String nm = closest(m.keySet(), c.getArgument("name", String.class));
+		if (nm == null) { c.getSource().sendMessage(R + "No waypoint like that." + (m.isEmpty() ? "" : G + " You have: " + String.join(", ", m.keySet()))); return 0; }
+		BackTracker.leaving(t);
+		m.get(nm).send(c.getSource(), t);
+		c.getSource().sendMessage(Y + (t == me ? "Teleported to waypoint " : "Teleported " + t.username + " to waypoint ") + W + nm);
+		if (t != me) c.getSource().sendMessage(t, Y + "Teleported to waypoint " + W + nm);
+		return 1;
+	}
+
+	public static String tp_to_mark(CommandDispatcher<CommandSource> d, String cmd, CommandSource src) {
+		try {
+			String[] t = cmd.trim().split(" +");
+			if (t.length < 2 || t.length > 3) return null;
+			com.mojang.brigadier.tree.CommandNode<CommandSource> root = d.getRoot().getChild(t[0]);
+			if (root == null) return null;
+			String rn = Aliases.target_of(root.getName());
+			if (rn == null) rn = root.getRedirect() != null && root.getRedirect().getName() != null && !root.getRedirect().getName().isEmpty() ? root.getRedirect().getName() : root.getName();
+			if (!rn.equals("teleport") && !rn.equals("tp")) return null;
+			String w = t[t.length - 1];
+			if (w.startsWith("@") || online(src, w) != null) return null;
+			Player who = src.getSender();
+			if (t.length == 3) {
+				String mover = t[1].equals("@s") && who != null ? who.username : online(src, t[1]);
+				if (mover == null) return null;
+				if (who == null) for (Player p : src.getWorld().players) if (mover.equals(p.username)) who = p;
+			}
+			if (who == null) return null;
+
+			try {
+				for (CommandContextBuilder<CommandSource> cx = d.parse(cmd, src).getContext(); cx != null; cx = cx.getChild()) if (cx.getArguments().containsKey("dimension")) return null;
+			} catch (Throwable ignored) { }
+			for (String k : reach(who).keySet()) if (k.equalsIgnoreCase(w)) return "tpmark " + k + (t.length == 3 ? " " + t[1] : "");
+		} catch (Throwable e) { Sovryn.LOG.error("tp to a waypoint", e); }
+		return null;
+	}
+
+	static String online(CommandSource src, String w) {
+		try { for (String n : src.getPlayerUsernames()) if (n != null && n.equalsIgnoreCase(w)) return n; } catch (Throwable ignored) { }
+
+		try { for (String n : src.getPlayerNicknames()) if (n != null && n.equalsIgnoreCase(w)) return w; } catch (Throwable ignored) { }
+		return null;
+	}
+
 	static final String DEATH = "death";
 	static void died(Player p) {
 		try {
@@ -257,6 +320,20 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 			if (was != null && was.icon != null && !was.icon.equals("skull")) return;
 			s.icon = "skull";
 			Homes.set(p, DEATH, s, MARKS);
+		} catch (Throwable t) { Sovryn.LOG.error("death waypoint", t); }
+	}
+
+	static final double DEATH_NEAR = 4;
+	private static final Map<String, Long> death_look = new ConcurrentHashMap<>();
+	static void at_death(Player p, Spot now) {
+		try {
+			long t = System.currentTimeMillis();
+			Long nx = death_look.get(p.username);
+			if (nx != null && t < nx) return;
+			death_look.put(p.username, t + 400);
+			Spot s = Homes.peek(p, MARKS).get(DEATH);
+			if (s == null || !"skull".equals(s.icon) || s.dist2(now) > DEATH_NEAR * DEATH_NEAR) return;
+			Homes.del(p, DEATH, MARKS);
 		} catch (Throwable t) { Sovryn.LOG.error("death waypoint", t); }
 	}
 
@@ -371,13 +448,21 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 		names(d, n, "reply", "re", "respond");
 	}
 
+	static final long AFK_GRACE = 8000;
+	static final float AFK_TURN = 15;
 	private static final Map<String, Spot> afk = new ConcurrentHashMap<>();
+	private static final Map<String, Long> afk_at = new ConcurrentHashMap<>();
+	private static final java.util.Set<String> afk_woke = ConcurrentHashMap.newKeySet();
+	public static final java.util.concurrent.atomic.AtomicInteger afk_stamp = new java.util.concurrent.atomic.AtomicInteger();
 
 	private void afk(CommandDispatcher<CommandSource> d) {
 		Command<CommandSource> run = c -> {
 			Player p = me(c);
-			if (afk.remove(p.username) != null) { c.getSource().sendMessageToAllPlayers(G + p.username + " is back."); return 1; }
+			if (afk_clear(p.username)) { c.getSource().sendMessageToAllPlayers(G + p.username + " is back."); return 1; }
 			afk.put(p.username, Spot.of(p));
+			afk_at.put(p.username, System.currentTimeMillis());
+			afk_woke.remove(p.username);
+			afk_stamp.incrementAndGet();
 			c.getSource().sendMessageToAllPlayers(G + p.username + " is now AFK.");
 			return 1;
 		};
@@ -390,8 +475,11 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 		Spot was = afk.get(p.username);
 		if (was == null) return;
 		Spot now = Spot.of(p);
-		if (was.dist2(now) > 1.5) {
-			afk.remove(p.username);
+		Long at = afk_at.get(p.username);
+
+		if (at != null && System.currentTimeMillis() - at < AFK_GRACE) { afk.put(p.username, now); afk_woke.remove(p.username); return; }
+		if (afk_woke.remove(p.username) || was.dist2(now) > 1.5 || turned(was, now)) {
+			afk_clear(p.username);
 
 			back_msg(p, G + p.username + " is back.");
 		}
@@ -408,7 +496,23 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 		}
 	}
 
+	static boolean turned(Spot a, Spot b) {
+		float dy = Math.abs(a.yaw - b.yaw) % 360;
+		if (dy > 180) dy = 360 - dy;
+		return dy > AFK_TURN || Math.abs(a.pitch - b.pitch) > AFK_TURN;
+	}
+
 	public static boolean is_afk(String user) { return afk.containsKey(user); }
+
+	public static long afk_since(String user) { Long t = user == null ? null : afk_at.get(user); return t == null || !afk.containsKey(user) ? 0 : t; }
+
+	public static void afk_awake(String user) { if (user != null && afk.containsKey(user)) afk_woke.add(user); }
+	public static boolean afk_clear(String user) {
+		afk_at.remove(user); afk_woke.remove(user);
+		if (afk.remove(user) == null) return false;
+		afk_stamp.incrementAndGet();
+		return true;
+	}
 
 	public static final Store seen = new Store("seen.json");
 
@@ -437,6 +541,14 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 		return s + "s";
 	}
 
+	public static boolean day_now(World w) {
+		int cyc = 0;
+		try { cyc = w.getWorldType().getDayNightCycleTicks(); } catch (Throwable ignored) {}
+		if (cyc <= 0) cyc = 24000;
+		long t = w.getWorldTime() % cyc * 24000 / cyc;
+		return t < 12500 || t >= 23500;
+	}
+
 	private void clock(CommandDispatcher<CommandSource> d) {
 		LiteralCommandNode<CommandSource> n = d.register(ArgumentBuilderLiteral.<CommandSource>literal("clock").executes(c -> {
 			World w = c.getSource().getWorld();
@@ -452,7 +564,7 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 				String sn = w.getSeasonManager().getCurrentSeason().getTranslatedName();
 				if (sn != null) season = G + ", " + W + sn + G + " day " + W + (w.getSeasonManager().getDayInSeason() + 1);
 			} catch (Throwable ignored) {}
-			c.getSource().sendMessage(Y + "Day " + W + day + G + ", " + W + String.format("%02d:%02d", hh, mm) + G + (w.isDaytime() ? " (day)" : " (night)") + season);
+			c.getSource().sendMessage(Y + "Day " + W + day + G + ", " + W + String.format("%02d:%02d", hh, mm) + G + (day_now(w) ? " (day)" : " (night)") + season);
 			return 1;
 		}));
 		names(d, n, "whattime", "date", "calendar", "season");

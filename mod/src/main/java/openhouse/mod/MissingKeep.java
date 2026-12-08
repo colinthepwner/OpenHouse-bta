@@ -21,6 +21,7 @@ public final class MissingKeep {
         final byte[][] metas = new byte[16][];
         final List<CompoundTag> tiles = new ArrayList<>();
         final List<CompoundTag> items = new ArrayList<>();
+        final List<Orph> orph = new ArrayList<>();
         Keep(int cx, int cz) { this.cx = cx; this.cz = cz; }
     }
 
@@ -28,6 +29,73 @@ public final class MissingKeep {
 
     public static final ThreadLocal<CompoundTag> LOADING = new ThreadLocal<>();
     static volatile boolean said;
+
+    static final class Orph {
+        final CompoundTag tag; final int block;
+        Orph(CompoundTag tag, int block) { this.tag = tag; this.block = block; }
+    }
+    static final ThreadLocal<List<CompoundTag>> SKIPPED = new ThreadLocal<>();
+    static final java.util.concurrent.atomic.AtomicInteger orphs = new java.util.concurrent.atomic.AtomicInteger();
+    static final Set<String> orph_said = Collections.synchronizedSet(new HashSet<>());
+
+    public static void loading(CompoundTag tag) {
+        LOADING.set(tag);
+        SKIPPED.remove();
+    }
+
+    public static void skipped(CompoundTag tag) {
+        if (tag == null || LOADING.get() == null) return;
+        List<CompoundTag> l = SKIPPED.get();
+        if (l == null) SKIPPED.set(l = new ArrayList<>());
+        l.add(tag);
+    }
+
+    static int block_at(ListTag secs, CompoundTag te) {
+        int x = te.getInteger("x"), y = te.getInteger("y"), z = te.getInteger("z");
+        if (secs == null || y < 0 || y > 255) return 0;
+        for (Tag<?> t : secs) {
+            if (!(t instanceof CompoundTag) || ((CompoundTag) t).getInteger("yPos") != y >> 4) continue;
+            short[] bl = ((CompoundTag) t).getShortArrayOrDefault("Blocks", null);
+            return bl == null || bl.length < 4096 ? 0 : bl[(y & 15) << 8 | (z & 15) << 4 | (x & 15)] & 0xffff;
+        }
+        return 0;
+    }
+
+    private static int rv_cnt;
+    public static void revive() {
+        if (orphs.get() <= 0 || ++rv_cnt % 40 != 0) return;
+        List<Object[]> all = new ArrayList<>();
+        synchronized (KEEP) {
+            for (Map.Entry<Object, Keep> e : KEEP.entrySet()) {
+                Object c = e.getKey();
+                if (c != null && !e.getValue().orph.isEmpty()) all.add(new Object[] { c, e.getValue() });
+            }
+        }
+        int live = 0;
+        for (Object[] a : all) {
+            if (!(a[0] instanceof net.minecraft.core.world.chunk.Chunk)) continue;
+            net.minecraft.core.world.chunk.Chunk ch = (net.minecraft.core.world.chunk.Chunk) a[0];
+            Keep k = (Keep) a[1];
+            synchronized (k) {
+                if (!ch.isLoaded) continue;
+                for (java.util.Iterator<Orph> it = k.orph.iterator(); it.hasNext(); ) {
+                    Orph o = it.next();
+                    live++;
+                    String id = o.tag.getString("id");
+                    if (net.minecraft.core.block.entity.TileEntityDispatcher.getClassFromID(id) == null) continue;
+                    net.minecraft.core.block.entity.TileEntity te = net.minecraft.core.block.entity.TileEntityDispatcher.createAndLoadEntity(copy(o.tag));
+                    if (te == null) continue;
+                    ch.addTileEntity(te);
+                    it.remove();
+                    live--;
+                    orphs.decrementAndGet();
+                    if (orph_said.add("back " + id)) OpenHouseMod_log("" + id + " got registered after its chunks had loaded: its tile entities are back in the world with what was in them (first at " + o.tag.getInteger("x") + "," + o.tag.getInteger("y") + "," + o.tag.getInteger("z") + ")");
+                }
+            }
+        }
+
+        if (live == 0) orphs.set(0);
+    }
 
     public static short[][] before(short[][] secs) {
         short[][] b = new short[16][];
@@ -78,6 +146,20 @@ public final class MissingKeep {
                     k.items.add(e);
                 }
             }
+        }
+        List<CompoundTag> sk = SKIPPED.get();
+        SKIPPED.remove();
+        if (sk != null && tag != null) for (CompoundTag te : sk) {
+            int x = te.getInteger("x"), y = te.getInteger("y"), z = te.getInteger("z");
+            if (y < 0 || y > 255 || (x >> 4) != cx || (z >> 4) != cz) continue;
+            if (k != null && kept_at(k, x, y, z)) continue;
+            short[] a = was[y >> 4];
+            int id = a == null ? 0 : a[(y & 15) << 8 | (z & 15) << 4 | (x & 15)] & 0xffff;
+            if (id == 0) continue;
+            if (k == null) k = new Keep(cx, cz);
+            k.orph.add(new Orph(copy(te), id));
+            orphs.incrementAndGet();
+            if (orph_said.add(te.getString("id"))) OpenHouseMod_log("tile entity " + te.getString("id") + " can't be made (its mod hasn't registered it yet, or is gone): kept in the save, and put back in the world if it turns up (first at " + x + "," + y + "," + z + ")");
         }
         if (k == null) return;
         KEEP.put(chunk, k);
@@ -132,7 +214,7 @@ public final class MissingKeep {
                 cs.putShortArray("Blocks", bl);
                 cs.putByteArray("Data", dt);
             }
-            if (k.tiles.isEmpty() && k.items.isEmpty()) return;
+            if (k.tiles.isEmpty() && k.items.isEmpty() && k.orph.isEmpty()) return;
             ListTag tes0 = tag.getListOrDefault("TileEntities", null);
             if (tes0 == null) { tes0 = new ListTag(); tag.put("TileEntities", tes0); }
             final ListTag tes = tes0;
@@ -140,6 +222,19 @@ public final class MissingKeep {
             for (Tag<?> t : tes) if (t instanceof CompoundTag) have.add(pos((CompoundTag) t));
             k.tiles.removeIf(te -> !kept_at(k, te.getInteger("x"), te.getInteger("y"), te.getInteger("z")));
             for (CompoundTag te : k.tiles) if (have.add(pos(te))) tes.addTag(copy(te));
+
+            for (java.util.Iterator<Orph> it = k.orph.iterator(); it.hasNext(); ) {
+                Orph o = it.next();
+                if (block_at(secs, o.tag) != o.block) { it.remove(); orphs.decrementAndGet(); continue; }
+                if (have.add(pos(o.tag))) { tes.addTag(copy(o.tag)); continue; }
+
+                int at = -1;
+                List<Tag<?>> l = tes.getValue();
+                for (int i = 0; i < l.size(); i++)
+                    if (l.get(i) instanceof CompoundTag && pos((CompoundTag) l.get(i)) == pos(o.tag)) { at = i; break; }
+                if (at >= 0 && ((CompoundTag) l.get(at)).getString("id").equals(o.tag.getString("id"))) l.set(at, copy(o.tag));
+                else { it.remove(); orphs.decrementAndGet(); }
+            }
 
             k.items.removeIf(e -> {
                 for (Tag<?> t : tes) {

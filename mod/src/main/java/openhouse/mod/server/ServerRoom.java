@@ -191,6 +191,42 @@ public final class ServerRoom {
         return m.matches() ? m.group(1) + "••••" : line;
     }
 
+    volatile boolean pub;
+    private String pub_said;
+    private static int pub_cnt;
+
+    synchronized void setPublic(boolean on) {
+        if (pub == on) return;
+        pub = on;
+        if (!LAN) save();
+        LOG.info(on ? "This room is on the public rooms list now: anybody can see its code there." : "This room is off the public rooms list.");
+        lobby_push();
+    }
+
+    synchronized void lobby_push() {
+        Host h = host;
+        if (h == null) return;
+        String j = null;
+        if (pub && enabled) {
+            int n = 0, max = 0;
+            try {
+                net.minecraft.server.MinecraftServer s = net.minecraft.server.MinecraftServer.getInstance();
+                n = VoiceRelay.players(s).size();
+                max = s.maxPlayers;
+            } catch (Throwable ignored) { }
+            j = openhouse.Json.write(openhouse.Json.map("n", n, "max", max, "pw", !password.isEmpty() || whitelist, "oh", openhouse.Version.VERSION));
+        }
+        if (java.util.Objects.equals(j, pub_said)) return;
+        pub_said = j;
+        h.lobby(j);
+    }
+
+    public static void lobby_tick() {
+        if (++pub_cnt % 60 != 0) return;
+        ServerRoom r = get();
+        if (r != null && (r.pub || r.pub_said != null)) r.lobby_push();
+    }
+
     synchronized void setPassword(String pw) {
         password = pw == null ? "" : pw;
         save();
@@ -404,6 +440,8 @@ public final class ServerRoom {
         };
         self[0] = h;
         host = h;
+        pub_said = null;
+        lobby_push();
         h.pool(FabricLoader.getInstance().getGameDir().toFile(), shareFolders);
         if (bridge) h.bridge_info(bridge_info()); else h.bridge_off();
         h.start();
@@ -778,6 +816,7 @@ public final class ServerRoom {
         pauseDaylight = !"false".equalsIgnoreCase(p.getProperty("pauseDaylightWhenEmpty", "true").trim());
 
         password = p.getProperty("password", "");
+        pub = !LAN && "true".equalsIgnoreCase(p.getProperty("public", "false").trim());
         whitelist = "true".equalsIgnoreCase(p.getProperty("whitelist", "false").trim());
         whitelistNames.clear();
         for (String n : p.getProperty("whitelistPlayers", "").split(",")) {
@@ -951,6 +990,10 @@ public final class ServerRoom {
                     + "whitelist=" + whitelist + "\n"
                     + "# Player names, separated by commas.\n"
                     + "whitelistPlayers=" + String.join(", ", whitelisted()) + "\n"
+                    + "\n"
+                    + "# On the public rooms list: anybody with OpenHouse sees this server's room code there and can\n"
+                    + "# join (a password or the whitelist still decides who gets in). true or false. /oh public on|off\n"
+                    + "public=" + (pub && !LAN) + "\n"
                     + "\n"
                     + "# Keeps your code registered to this server between restarts. Don't share it; empty it to\n"
                     + "# start fresh.\n"

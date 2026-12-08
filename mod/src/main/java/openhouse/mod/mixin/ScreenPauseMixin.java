@@ -101,7 +101,7 @@ public abstract class ScreenPauseMixin {
         }
         if (code != null && code.visible && mx >= code.xPosition && mx < code.xPosition + code.width && my >= code.yPosition && my < code.yPosition + code.height)
             s.drawStringCenteredShadow(s.fontRenderer, I18n.getInstance().translateKey(openhouse.mod.Streamer.on() && !openhouse.mod.Streamer.revealed(CODE, true)
-                    ? "gui.openhouse.lan.button.code.tip.streamer" : "gui.openhouse.lan.button.code.tip"), s.width / 2, s.height - 14, 0xA0A0A0);
+                    ? "gui.openhouse.lan.button.code.tip.streamer" : openhouse.mod.OpenHouseDiscord.shareCode ? "gui.openhouse.lan.button.code.tip.public" : "gui.openhouse.lan.button.code.tip"), s.width / 2, s.height - 14, 0xA0A0A0);
         for (ButtonElement b : s.buttons) {
             if (b.id == VOICE && b.visible) {
                 boolean off = !openhouse.mod.voice.VoiceCfg.on || openhouse.mod.voice.VoiceCfg.muted;
@@ -256,6 +256,7 @@ public abstract class ScreenPauseMixin {
 
             ci.cancel();
             openhouse.mod.OpenHouseDiscord.shareCode = !openhouse.mod.OpenHouseDiscord.shareCode;
+            openhouse.mod.PublicRooms.host_set(mc, openhouse.mod.OpenHouseDiscord.shareCode);
             mc.hudIngame.addChatMessage(I18n.getInstance().translateKey(openhouse.mod.OpenHouseDiscord.shareCode
                     ? "gui.openhouse.discord.public" : "gui.openhouse.discord.friends"));
         } else if (button.id == 1 && LocalServer.hosting() && mc.isMultiplayerWorld()) {

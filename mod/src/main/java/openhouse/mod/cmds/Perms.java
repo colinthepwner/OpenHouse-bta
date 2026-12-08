@@ -32,7 +32,7 @@ public final class Perms {
 	private static final Set<String> SELF_OK = new HashSet<>(Arrays.asList(
 		"gamemode", "teleport", "give", "clear", "heal", "kill", "spawn", "damage", "achievement",
 		"back", "home", "sethome", "delhome", "homes", "top", "help", "seed", "message", "say",
-		"repair", "more", "jump"
+		"repair", "more", "jump", "tpmark"
 	));
 
 	private static final Map<String, Set<String>> OTHERS_OK = Map.of("teleport", Set.of("target"));

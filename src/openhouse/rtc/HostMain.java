@@ -140,6 +140,7 @@ public final class HostMain {
         return p;
     }
 
+    static volatile int share_mods;
     static void loadShare(java.io.File manifest) {
         try {
             String text = new String(java.nio.file.Files.readAllBytes(manifest.toPath()), java.nio.charset.StandardCharsets.UTF_8);
@@ -149,6 +150,15 @@ public final class HostMain {
 
             root.put("openhouse", openhouse.Version.VERSION);
             root.put("ohp", openhouse.Version.PROTOCOL);
+
+            int cnt = 0;
+            Object ml = root.get("mods");
+            if (ml instanceof java.util.List) for (Object o : (java.util.List<?>) ml) {
+                Map<String, Object> e = Json.obj(o);
+                String id = e == null ? null : Json.str(e.get("id"));
+                if (id != null && !id.equals("openhouse") && !id.startsWith("openhouse:")) cnt++;
+            }
+            share_mods = cnt;
             shareJson = Json.write(root);
             log("sharing " + shareFiles.size() + " mod files with joiners");
         } catch (Exception e) {
@@ -182,7 +192,16 @@ public final class HostMain {
         else if (args.length > 5 && !args[5].isEmpty()) bridge_info = read_info(new java.io.File(args[5]));
 
         Thread watch = new Thread(() -> {
-            try { while (System.in.read() >= 0) { } } catch (IOException ignored) { }
+
+            try {
+                java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
+                String l;
+                while ((l = in.readLine()) != null) {
+                    if (!l.startsWith("PUB ")) continue;
+                    String j = l.substring(4).trim();
+                    lobby_json = j.startsWith("{") ? j : null;
+                }
+            } catch (IOException ignored) { }
             for (Peer p : new ArrayList<>(peers.values())) {
                 try { RTCDataChannel ch = p.dc; if (ch != null) ch.close(); } catch (Throwable ignored) { }
             }
@@ -200,6 +219,10 @@ public final class HostMain {
             System.out.flush();
             System.exit(3);
         }
+
+        Thread lb = new Thread(() -> lobby_loop(token), "openhouse public list");
+        lb.setDaemon(true);
+        lb.start();
 
         for (int k = 1; k < openhouse.Rtc.SIGNALS.length; k++) {
             final int kk = k;
@@ -260,6 +283,94 @@ public final class HostMain {
             } else taken = 0;
             try { Thread.sleep(idTaken[0] ? 15000 : down > 20 ? 300000 : down > 3 ? 30000 : down > 0 ? 5000 : mine.equals(code) ? 5000 : 200); }
             catch (InterruptedException e) { return; }
+        }
+    }
+
+    static volatile String lobby_json;
+
+    static final java.util.concurrent.ConcurrentLinkedDeque<Long> DROPS = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    static int drops() {
+        long cut = System.currentTimeMillis() - 1800000L;
+        Long f;
+        while ((f = DROPS.peekFirst()) != null && f < cut) DROPS.pollFirst();
+        return DROPS.size();
+    }
+
+    static long knock_sec;
+    static int knocks;
+
+    static void lobby_answer(WsClient s, Map<String, Object> m) {
+        String j = lobby_json, src = Json.str(m.get("src"));
+        Map<String, Object> p = Json.obj(m.get("payload"));
+        if (s == null || j == null || src == null || p == null || !openhouse.Lobby.TAG.equals(Json.str(p.get("oh")))) return;
+        String t = Json.str(p.get("t"));
+        if (t == null || t.length() > 40) return;
+        long sec = System.currentTimeMillis() / 1000;
+        if (sec != knock_sec) { knock_sec = sec; knocks = 0; }
+        if (++knocks > 40) return;
+        Map<String, Object> room;
+        try { room = Json.obj(Json.parse(j)); } catch (RuntimeException e) { return; }
+        if (room == null) return;
+        room.put("code", code);
+        room.put("drops", drops());
+        room.put("mods", share_mods);
+        if (!(room.get("game") instanceof String) && server_proto != 0) room.put("game", openhouse.bridge.Bridge.name(server_proto));
+        try { s.send(Json.write(Json.map("type", "ANSWER", "dst", src, "payload", Json.map("oh", openhouse.Lobby.TAG, "t", t, "room", room)))); }
+        catch (IOException ignored) { }
+    }
+
+    static void lobby_loop(String token) {
+        int slot = rnd.nextInt(openhouse.Lobby.SLOTS), tried = 0, down = 0;
+        boolean full_said = false;
+        while (true) {
+            try {
+                if (lobby_json == null) { Thread.sleep(500); continue; }
+
+                if (server_proto == 0 && !bridge_off) { try { server_proto(); } catch (Throwable ignored) { } }
+                final Object done = new Object();
+                final boolean[] end = { false }, taken = { false }, open = { false };
+                final WsClient[] me = { null };
+                final String id = openhouse.Lobby.slot(slot);
+                WsClient s = WsClient.connect(openhouse.Lobby.url() + "&id=" + id + "&token=" + token + "&version=1.5.4", new WsClient.Listener() {
+                    public void onText(String text) {
+                        Map<String, Object> m;
+                        try { m = Json.obj(Json.parse(text)); } catch (RuntimeException e) { return; }
+                        if (m == null) return;
+                        String type = Json.str(m.get("type"));
+                        if ("ID-TAKEN".equals(type)) taken[0] = true;
+                        else if ("OPEN".equals(type)) { open[0] = true; debug("public rooms list: on it as " + id); }
+                        else if ("OFFER".equals(type)) lobby_answer(me[0], m);
+                    }
+                    public void onClosed(String w) { synchronized (done) { end[0] = true; done.notifyAll(); } }
+                });
+                me[0] = s;
+                down = 0;
+                long[] beats = { System.currentTimeMillis(), System.currentTimeMillis() };
+                synchronized (done) {
+                    while (!end[0] && lobby_json != null) {
+                        done.wait(1000);
+                        if (!end[0]) { try { openhouse.Rtc.beat(1, s, beats); } catch (IOException e) { break; } }
+                    }
+                }
+                s.close();
+                if (open[0]) { tried = 0; full_said = false; }
+
+                if (taken[0]) {
+                    slot = (slot + 1) % openhouse.Lobby.SLOTS;
+                    if (++tried >= openhouse.Lobby.SLOTS) {
+                        tried = 0;
+                        if (!full_said) { full_said = true; log("the public rooms list is full right now, this room joins it as soon as there's a place"); }
+                        Thread.sleep(60000);
+                    }
+                    continue;
+                }
+                if (lobby_json != null) Thread.sleep(3000);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Exception e) {
+
+                try { Thread.sleep(++down > 10 ? 120000 : 10000); } catch (InterruptedException e2) { return; }
+            }
         }
     }
 
@@ -450,6 +561,7 @@ public final class HostMain {
             if (s == RTCPeerConnectionState.CLOSED || (s == RTCPeerConnectionState.FAILED && !(piped && !mods))) { close(); return; }
             if ((s == RTCPeerConnectionState.FAILED || s == RTCPeerConnectionState.DISCONNECTED) && down_at == 0) {
                 final long at = down_at = System.currentTimeMillis();
+                if (piped && !mods) DROPS.add(at);
                 Pacer.CLOCK.schedule(() -> {
                     if (!closed && down_at == at) { log("a player's connection didn't come back, closing it"); close(); }
                 }, GRACE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);

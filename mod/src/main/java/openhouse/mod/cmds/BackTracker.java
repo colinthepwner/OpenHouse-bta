@@ -22,6 +22,7 @@ public final class BackTracker {
 		Spot prev = last.put(p.username, now);
 		QolCmds.afk_tick(p, null);
 		if (prev == null || !p.isAlive()) return;
+		QolCmds.at_death(p, now);
 		if (prev.dist2(now) > JUMP * JUMP) {
 			Spot forced = pending.remove(p.username);
 			back.put(p.username, forced != null ? forced : prev);
@@ -41,6 +42,7 @@ public final class BackTracker {
 	}
 
 	public static void forget(String user) {
+		QolCmds.afk_clear(user);
 		last.remove(user);
 		pending.remove(user);
 	}

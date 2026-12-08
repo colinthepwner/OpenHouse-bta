@@ -35,6 +35,8 @@ public abstract class MinecraftServerMixin {
         try { openhouse.mod.server.OwnerLeave.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.Seamless.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.NetTags.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { openhouse.mod.MissingKeep.revive(); } catch (Throwable ignored) { }
+        try { ServerRoom.lobby_tick(); } catch (Throwable ignored) { }
         try { openhouse.mod.server.EmptySeasons.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.Nicks.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.DigShare.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }

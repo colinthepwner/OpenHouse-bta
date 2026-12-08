@@ -25,7 +25,7 @@ public final class OpenHostWorlds {
         return name + tag;
     }
 
-    public interface Rows { boolean openhouse$openhost(int row); boolean openhouse$picked(int row); }
+    public interface Rows { boolean openhouse$openhost(int row); boolean openhouse$picked(int row); int openhouse$rows(); }
 
     public static volatile OpenHostList.Server playing;
 

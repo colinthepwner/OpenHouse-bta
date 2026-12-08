@@ -21,6 +21,9 @@ public final class Host {
     private final File shareManifest;
     private volatile String code;
     private volatile Process child;
+
+    private volatile OutputStream to_child;
+    private volatile String pub;
     private volatile boolean stopping;
 
     public volatile int players;
@@ -70,6 +73,19 @@ public final class Host {
         return this;
     }
 
+    public void lobby(String json) {
+        pub = json;
+        lobby_say();
+    }
+    private void lobby_say() {
+        OutputStream o = to_child;
+        String j = pub;
+        if (o == null) return;
+        try {
+            synchronized (o) { o.write(("PUB " + (j == null ? "-" : j.replace('\n', ' ')) + "\n").getBytes(StandardCharsets.UTF_8)); o.flush(); }
+        } catch (IOException ignored) { }
+    }
+
     public void start() {
         Thread t = new Thread(this::run, "openhouse host");
         t.setDaemon(true);
@@ -93,6 +109,8 @@ public final class Host {
                         Arrays.asList(code, target, token, shareManifest == null ? "" : shareManifest.getAbsolutePath(), pool, bridge_info));
                 child = p;
                 OutputStream keep = p.getOutputStream();
+                to_child = keep;
+                if (pub != null) lobby_say();
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
                 String line;
                 String noLib = null;
@@ -139,6 +157,7 @@ public final class Host {
                         log.accept(line);
                     }
                 }
+                to_child = null;
                 try { keep.close(); } catch (IOException ignored) { }
                 int exit = p.waitFor();
                 child = null;

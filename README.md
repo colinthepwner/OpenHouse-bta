@@ -25,6 +25,8 @@ Host from any singleplayer world.
 
 Close the world to end the room. Add mods to your `mods` folder and friends get them when they join. Rooms hold up to 9 players.
 
+Want anyone to be able to join? Click the room code button in the pause menu and your room goes on the public rooms list. Click it again and it's friends only.
+
 # Always Online Server
 
 Put **OpenHost.jar** in a folder and double click it. That's it.
@@ -33,6 +35,7 @@ Or pick a world in your world list and click the server button to move it to Ope
 
 - Mods go in its `mods` folder, texture packs in `texturepacks`.
 - Type `oh set MYWORLD` in the console to keep the same code.
+- Type `oh public on` to put it on the public rooms list.
 - Already have a BTA! server? Drop OpenHost.jar into its folder.
 - Needs Java 17 or newer. It keeps itself updated.
 
@@ -41,7 +44,9 @@ Or pick a world in your world list and click the server button to move it to Ope
 1. Open **Multiplayer** and pick **Room Code**.
 2. Type the code and click **Join**.
 
-If the host has mods you don't, OpenHouse offers to grab them for you. Only join people you trust.
+No code? **Public Rooms** in Multiplayer lists rooms anyone can join, best connection first. On BTA! 7.x they're on the Room Code screen.
+
+If the host has mods you don't, OpenHouse offers to grab them for you. Only join people you trust. A public room asks before it shows you its mods.
 
 <details>
 <summary><b>Voice chat</b></summary>

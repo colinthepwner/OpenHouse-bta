@@ -36,6 +36,8 @@ public final class Hooks {
 			if (src.getSender() != null) src.sendMessage(TextFormatting.LIGHT_GRAY + "» /" + r.cmd);
 			cmd = r.cmd;
 		}
+		String wp = QolCmds.tp_to_mark(d, cmd, src);
+		if (wp != null) cmd = wp;
 		Perms.check(d, cmd, src);
 		QolCmds.saw(d, cmd, src);
 		return cmd;

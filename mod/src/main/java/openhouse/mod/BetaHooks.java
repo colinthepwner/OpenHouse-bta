@@ -74,7 +74,7 @@ public final class BetaHooks {
         Minecraft.getMinecraft().displayScreen(new ScreenRoomJoin((Screen) parent, code));
     }
 
-    public static void nearby(boolean on) { if (on) LanRooms.start(); else LanRooms.stop(); }
+    public static void nearby(boolean on) { if (on) { LanRooms.start(); PublicRooms.look(20000); } else LanRooms.stop(); }
 
     public static List<String[]> nearby_list() {
         List<String[]> out = new ArrayList<>();
@@ -89,6 +89,14 @@ public final class BetaHooks {
         for (LanRooms.Room r : LanRooms.now()) {
             if (r.code == null) continue;
             out.add(new String[] { t.translateKeyAndFormat(r.pw ? "gui.openhouse.nearby.entry.password" : "gui.openhouse.nearby.entry", r.world, r.code), r.code, r.world == null ? r.code : r.world, r.pw ? "1" : "0" });
+        }
+
+        for (openhouse.Lobby.Room p : PublicRooms.now()) {
+            boolean have = false;
+            for (String[] o : out) if (p.code.equals(o[1])) have = true;
+            if (have) continue;
+            String ms = PublicRooms.ping(p), w = t.translateKeyAndFormat("gui.openhouse.public.row", PublicRooms.what(p)) + (ms.isEmpty() ? "" : ", " + ms);
+            out.add(new String[] { t.translateKeyAndFormat(p.pw ? "gui.openhouse.nearby.entry.password" : "gui.openhouse.nearby.entry", w, p.code), p.code, w, p.pw ? "1" : "0" });
         }
         return out;
     }
@@ -124,6 +132,8 @@ public final class BetaHooks {
     }
 
     public static String icon() { return Holiday.roomcode(); }
+
+    public static String icon_small() { return Holiday.small(); }
 
     public static boolean hold_hurt(int id, Runnable vanilla) { return openhouse.mod.voice.HurtClip.hold_vanilla(id, vanilla); }
 

@@ -87,14 +87,15 @@ public final class FunCmds implements net.minecraft.core.net.command.CommandMana
 	};
 
 	private void ball(CommandDispatcher<CommandSource> d) {
-		LiteralCommandNode<CommandSource> n = d.register(ArgumentBuilderLiteral.<CommandSource>literal("8ball")
+		LiteralCommandNode<CommandSource> n = d.register(ArgumentBuilderLiteral.<CommandSource>literal("eightball")
 			.then(ArgumentBuilderRequired.<CommandSource, String>argument("question", ArgumentTypeString.greedyString()).executes(c -> {
 				String q = c.getArgument("question", String.class);
 				c.getSource().sendMessageToAllPlayers(Y + who(c) + " asks: " + W + q);
 				c.getSource().sendMessageToAllPlayers(G + "  8-ball: " + Y + BALL[RNG.nextInt(BALL.length)]);
 				return 1;
 			})));
-		names(d, n, "eightball", "magic8", "ask", "oracle");
+		openhouse.mod.cmds.fuzz.Aliases.quiet(d, "8ball", n);
+		names(d, n, "magic8", "ask", "oracle");
 	}
 
 	private void calc(CommandDispatcher<CommandSource> d) {

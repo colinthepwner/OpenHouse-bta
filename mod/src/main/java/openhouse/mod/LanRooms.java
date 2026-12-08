@@ -20,6 +20,7 @@ public final class LanRooms {
     public static final class Room {
         public final String key, code, world;
         public final boolean pw;
+        public openhouse.Lobby.Room pub;
         long seen;
         Room(String key, String code, String world, boolean pw) { this.key = key; this.code = code; this.world = world; this.pw = pw; }
     }

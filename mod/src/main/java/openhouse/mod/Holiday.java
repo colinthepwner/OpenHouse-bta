@@ -47,6 +47,9 @@ public final class Holiday {
         return k == null ? "/assets/openhouse/gui/roomcode.png" : "/assets/openhouse/gui/roomcode_" + k + ".png";
     }
 
+    public static final int SMALL = 16;
+    public static String small() { return today() == null ? "/assets/openhouse/gui/roomcode16.png" : null; }
+
     public static String icon512() {
         String k = today();
         return k == null ? null : "/assets/openhouse/icon_" + k + ".png";

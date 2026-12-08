@@ -2,7 +2,11 @@ package openhouse.mod.cmds.fuzz;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.ArgumentBuilderLiteral;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.core.net.command.CommandSource;
 
 import java.util.LinkedHashMap;
@@ -38,6 +42,22 @@ public final class Aliases {
 			CommandNode<CommandSource> tgt = d.getRoot().getChild(e.getKey());
 			if (tgt == null) continue;
 			for (String a : e.getValue()) alias(d, a, tgt);
+		}
+	}
+
+	public static void quiet(CommandDispatcher<CommandSource> d, String name, CommandNode<CommandSource> tgt) {
+		if (d.getRoot().getChild(name) != null) return;
+		d.getRoot().addChild(new Quiet(name, tgt));
+		of.put(name, tgt.getName());
+		Tiers.set(name, Tiers.get(tgt.getName()));
+	}
+
+	static final class Quiet extends LiteralCommandNode<CommandSource> {
+		Quiet(String name, CommandNode<CommandSource> tgt) {
+			super(name, tgt.getCommand(), tgt.getRequirement(), tgt.getChildren().isEmpty() ? null : tgt, null, false);
+		}
+		@Override public java.util.concurrent.CompletableFuture<Suggestions> listSuggestions(CommandContext<CommandSource> c, SuggestionsBuilder b) {
+			return b.getRemaining().isEmpty() ? Suggestions.empty() : super.listSuggestions(c, b);
 		}
 	}
 

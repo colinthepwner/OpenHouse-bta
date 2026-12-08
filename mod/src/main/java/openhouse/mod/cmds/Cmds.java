@@ -41,8 +41,17 @@ public final class Cmds implements CommandManager.CommandRegistry {
 		return p;
 	}
 
+	static boolean cheat_ok(CommandSource s) {
+		if (BackTracker.server_driven) return true;
+		try {
+			Player p = s.getSender();
+			if (p == null || p.world == null || p.world.isClientSide) return true;
+			return s.hasAdmin();
+		} catch (Throwable t) { return true; }
+	}
+
 	private void back(CommandDispatcher<CommandSource> d) {
-		LiteralCommandNode<CommandSource> n = d.register(ArgumentBuilderLiteral.<CommandSource>literal("back").executes(c -> {
+		LiteralCommandNode<CommandSource> n = d.register(ArgumentBuilderLiteral.<CommandSource>literal("back").requires(Cmds::cheat_ok).executes(c -> {
 			Player p = me(c);
 			Spot s = BackTracker.get(p);
 			if (s == null) {
@@ -68,13 +77,13 @@ public final class Cmds implements CommandManager.CommandRegistry {
 	};
 
 	private void homes(CommandDispatcher<CommandSource> d) {
-		LiteralCommandNode<CommandSource> home = d.register(ArgumentBuilderLiteral.<CommandSource>literal("home")
+		LiteralCommandNode<CommandSource> home = d.register(ArgumentBuilderLiteral.<CommandSource>literal("home").requires(Cmds::cheat_ok)
 			.executes(c -> go_home(c, "home"))
 			.then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(HOME_NAMES)
 				.executes(c -> go_home(c, c.getArgument("name", String.class)))));
 		for (String a : new String[]{"gohome", "tphome", "hm"}) Aliases.alias(d, a, home);
 
-		LiteralCommandNode<CommandSource> set = d.register(ArgumentBuilderLiteral.<CommandSource>literal("sethome")
+		LiteralCommandNode<CommandSource> set = d.register(ArgumentBuilderLiteral.<CommandSource>literal("sethome").requires(Cmds::cheat_ok)
 			.executes(c -> set_home(c, "home"))
 			.then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(HOME_NAMES)
 				.executes(c -> set_home(c, c.getArgument("name", String.class)))));

@@ -42,7 +42,10 @@ public final class AfkServer {
         if (changed) {
             MinecraftServer s = MinecraftServer.getInstance();
             for (PlayerServer p : s == null ? java.util.Collections.<PlayerServer>emptyList() : VoiceRelay.players(s))
-                if (p.playerNetServerHandler == from) ServerRoom.LOG.info("{} is {}", p.username, on ? "AFK" : "back");
+                if (p.playerNetServerHandler == from) {
+                    ServerRoom.LOG.info("{} is {}", p.username, on ? "AFK" : "back");
+                    if (!on) openhouse.mod.cmds.QolCmds.afk_awake(p.username);
+                }
         }
     }
 
@@ -51,7 +54,24 @@ public final class AfkServer {
     public static boolean is_afk(Object p) {
         if (!(p instanceof PlayerServer)) return false;
         Long t = afk.get(((PlayerServer) p).playerNetServerHandler);
-        return t != null && t != 0;
+        return t != null && t != 0 || said((PlayerServer) p) > 0;
+    }
+
+    private static int said_stamp;
+    static long said(PlayerServer p) {
+        try { return openhouse.mod.cmds.QolCmds.afk_since(p.username); } catch (Throwable t) { return 0; }
+    }
+
+    static boolean at_home(PlayerServer p) {
+        if (!ServerRoom.OPENHOST) return false;
+        try {
+            java.net.SocketAddress a = p.playerNetServerHandler.netManager.getRemoteAddress();
+            if (!(a instanceof java.net.InetSocketAddress)) return false;
+            java.net.InetSocketAddress ia = (java.net.InetSocketAddress) a;
+            return ia.getAddress() != null && ia.getAddress().isLoopbackAddress() && !openhouse.Host.NET.containsKey(ia.getPort());
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static boolean ignored(Object p) {
@@ -62,6 +82,8 @@ public final class AfkServer {
 
     public static void tick(MinecraftServer srv) {
         long now = System.currentTimeMillis();
+        int st = openhouse.mod.cmds.QolCmds.afk_stamp.get();
+        if (st != said_stamp) { said_stamp = st; dirty = true; }
         if (!dirty && now - beat_at < 5000) { if (now - beat_at >= 1000) kicks(srv, now); return; }
         dirty = false;
         beat_at = now;
@@ -70,10 +92,15 @@ public final class AfkServer {
         java.util.List<int[]> rows = new java.util.ArrayList<>();
 
         String host = ServerRoom.LAN ? ServerRoom.lanHostName : null;
+
+        long head = (kick_s > 0 ? kick_s : 120) * 500L;
         for (PlayerServer p : all) {
-            if (host != null && host.equalsIgnoreCase(p.username)) continue;
+            boolean home = host != null && host.equalsIgnoreCase(p.username) || at_home(p);
             Long t = afk.get(p.playerNetServerHandler);
-            if (t != null && t != 0) rows.add(new int[] { p.id, (int) Math.min(Integer.MAX_VALUE, now - t) });
+            long idle = t != null && t != 0 && !home ? now - t : -1, said = said(p);
+            if (said > 0) idle = Math.max(idle, head);
+            if (idle >= 0) rows.add(new int[] { p.id, (int) Math.min(Integer.MAX_VALUE, idle) });
+            else if (home) continue;
             else if (paused.contains(p.playerNetServerHandler)) rows.add(new int[] { p.id, -1 });
         }
         World w = srv.getDimensionWorld(0);
@@ -102,11 +129,11 @@ public final class AfkServer {
         }
         String host = ServerRoom.LAN ? ServerRoom.lanHostName : null;
         for (PlayerServer p : VoiceRelay.players(srv)) {
+            if (ignored(p)) drop_targets(p);
             Long t = afk.get(p.playerNetServerHandler);
             if (t == null || t == 0) continue;
-            if (ignored(p)) drop_targets(p);
             if (kick_s <= 0 || now - t < kick_s * 1000L || p.playerNetServerHandler == null) continue;
-            if (host != null && host.equalsIgnoreCase(p.username)) continue;
+            if (host != null && host.equalsIgnoreCase(p.username) || at_home(p)) continue;
             ServerRoom.LOG.info("{} was AFK for {} s: disconnected", p.username, kick_s);
             afk.remove(p.playerNetServerHandler);
             dirty = true;

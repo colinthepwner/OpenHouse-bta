@@ -103,7 +103,7 @@ public final class ScreenRewind extends Screen {
         Thread l = new Thread(() -> {
             for (int i = snaps.size() - 1; i >= 0; i--) {
                 File f = new File(snaps.get(i), WorldGuard.THUMB);
-                try { if (f.isFile()) { BufferedImage img = ImageIO.read(f); if (img != null) loaded.put(snaps.get(i), img); } } catch (Exception ignored) { }
+                try { if (f.isFile()) { BufferedImage img = ImageIO.read(f); if (img != null) loaded.put(snaps.get(i), img); } } catch (Throwable e) { no_pic(e); }
             }
         }, "OpenHouse rewind pictures");
         l.setDaemon(true);
@@ -125,7 +125,7 @@ public final class ScreenRewind extends Screen {
         Thread l = new Thread(() -> {
             for (int i = snaps.size() - 1; i >= 0; i--) {
                 File f = new File(snaps.get(i), WorldGuard.THUMB);
-                try { if (f.isFile()) { BufferedImage img = ImageIO.read(f); if (img != null) loaded.put(snaps.get(i), img); } } catch (Exception ignored) { }
+                try { if (f.isFile()) { BufferedImage img = ImageIO.read(f); if (img != null) loaded.put(snaps.get(i), img); } } catch (Throwable e) { no_pic(e); }
             }
         }, "OpenHouse rewind pictures");
         l.setDaemon(true);
@@ -350,7 +350,14 @@ public final class ScreenRewind extends Screen {
         if (x != null) return x;
         BufferedImage img = loaded.remove(b);
         if (img == null) return null;
-        try { x = new TextureBuffered(img, true, true, false); tex.put(b, x); return x; } catch (Throwable e) { return null; }
+        try { x = new TextureBuffered(img, true, true, false); tex.put(b, x); return x; } catch (Throwable e) { no_pic(e); return null; }
+    }
+
+    private boolean pic_said;
+    private void no_pic(Throwable e) {
+        if (pic_said) return;
+        pic_said = true;
+        OpenHouseMod.LOG.warn("a rewind picture didn't load", e);
     }
 
     static String why(File b) {

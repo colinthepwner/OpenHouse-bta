@@ -41,7 +41,8 @@ public final class Streamer {
         boolean on = on();
         if (on && !was_on && OpenHouseDiscord.shareCode) {
             OpenHouseDiscord.shareCode = false;
-            OpenHouseMod.LOG.info("streamer mode on{}: Discord shows friends only now", found != null ? " (" + found + " is running)" : "");
+            try { if (LocalServer.hosting()) PublicRooms.host_set(net.minecraft.client.Minecraft.getMinecraft(), false); } catch (Throwable ignored) { }
+            OpenHouseMod.LOG.info("streamer mode on{}: the room's friends only now (off the public rooms list, no code on Discord)", found != null ? " (" + found + " is running)" : "");
         }
         was_on = on;
     }

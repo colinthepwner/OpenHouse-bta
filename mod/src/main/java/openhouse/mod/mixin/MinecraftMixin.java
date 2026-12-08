@@ -43,6 +43,11 @@ public abstract class MinecraftMixin {
         Minecraft mc = (Minecraft) (Object) this;
         openhouse$leaving = w == null && mc.currentWorld != null && !mc.currentWorld.isClientSide && !openhouse.mod.LocalServer.hosting()
                 ? OpenHouseMod.singlePlayerWorld : null;
+
+        if (w != null && !w.isClientSide) {
+            String f = OpenHouseMod.folder_of(w);
+            if (f != null) OpenHouseMod.singlePlayerWorld = f;
+        }
     }
 
     @Inject(method = "changeWorld(Lnet/minecraft/client/world/WorldClient;Ljava/lang/String;Lnet/minecraft/core/entity/player/Player;)V", at = @At("RETURN"), require = 0)

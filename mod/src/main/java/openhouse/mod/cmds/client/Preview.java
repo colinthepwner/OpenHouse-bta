@@ -13,6 +13,14 @@ public final class Preview {
 	public static boolean active;
 	public static int sugg_rows;
 
+	public static String unred(String text, String colored) {
+		if (text == null || colored == null) return null;
+		String red = TextFormatting.RED.toString();
+		if (!colored.contains(red)) return null;
+		Resolver.Result r = Fix.get(text.trim());
+		return r == null || !r.changed ? null : colored.replace(red, TextFormatting.YELLOW.toString());
+	}
+
 	public static void draw(Screen scr, String text) {
 		active = false;
 		Resolver.Result r = Fix.get(text == null ? null : text.trim());

@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
 import org.lwjgl.input.Keyboard;
 
 public final class ScreenRoomJoin extends Screen {
-    private enum Phase { LOOKUP, CHECK, OWN, PACKS, PACKS_GOT, VERSION, ASK, DOWNLOAD, TRANSLATE, RESTART, FAILED, CONNECT }
+    private enum Phase { LOOKUP, CHECK, OWN, PACKS, PACKS_GOT, VERSION, WARN, ASK, DOWNLOAD, TRANSLATE, RESTART, FAILED, CONNECT }
     private boolean translate;
     private volatile Throwable translate_err;
     private volatile boolean translate_done;
@@ -37,7 +37,8 @@ public final class ScreenRoomJoin extends Screen {
     private final List<String> packsGot = new ArrayList<>(), origGot = new ArrayList<>();
     private long packsGotAt;
     private String problem = "";
-    private ButtonElement back, retry, download, anyway, update;
+    private ButtonElement back, retry, download, anyway, update, see;
+    private int dl_w = 98;
     private boolean hostOlder;
     private long checkStarted;
 
@@ -46,20 +47,27 @@ public final class ScreenRoomJoin extends Screen {
     private long ownStarted;
     private boolean keep_mine = OpenHouseMod.keepMyMods();
 
+    private final boolean pub;
+
     public ScreenRoomJoin(Screen parent, String code) {
         super(parent);
         this.code = code;
         this.joiner = OpenHouseMod.joinerFor(code);
+        this.pub = PublicRooms.listed(code);
     }
 
     @Override public void init() {
         I18n t = I18n.getInstance();
         buttons.clear();
         retry = add(new ButtonElement(1, width / 2 - 100, height / 4 + 108, t.translateKey("gui.openhouse.button.retry")));
-        download = add(new ButtonElement(2, width / 2 - 100, height / 4 + 84, 98, 20, t.translateKey("gui.openhouse.mods.button.download")));
-        anyway = add(new ButtonElement(3, width / 2 + 2, height / 4 + 84, 98, 20, t.translateKey("gui.openhouse.mods.button.anyway")));
+
+        String dl = t.translateKey("gui.openhouse.mods.button.download"), any = t.translateKey("gui.openhouse.mods.button.anyway");
+        dl_w = Math.max(98, Math.max(Txt.width(dl), Txt.width(any)) + 12);
+        download = add(new ButtonElement(2, width / 2 - 2 - dl_w, height / 4 + 84, dl_w, 20, dl));
+        anyway = add(new ButtonElement(3, width / 2 + 2, height / 4 + 84, dl_w, 20, any));
         back = add(new ButtonElement(0, width / 2 - 100, height / 4 + 132, t.translateKey("gui.openhouse.button.back")));
         update = add(new ButtonElement(4, width / 2 - 100, height / 4 + 84, t.translateKey("gui.openhouse.version.button.update")));
+        see = add(new ButtonElement(5, width / 2 - 100, height / 4 + 84, t.translateKey("gui.openhouse.mods.button.see")));
         layout();
     }
 
@@ -72,8 +80,9 @@ public final class ScreenRoomJoin extends Screen {
         boolean spare = !missing.isEmpty();
         for (ModShare.Mod m : missing) spare &= "client".equals(m.environment);
         anyway.visible = anyway.enabled = phase == Phase.ASK && spare;
-        download.xPosition = spare ? width / 2 - 100 : width / 2 - 49;
+        download.xPosition = spare ? width / 2 - 2 - dl_w : width / 2 - dl_w / 2;
         update.visible = update.enabled = phase == Phase.VERSION && !hostOlder;
+        see.visible = see.enabled = phase == Phase.WARN;
         back.visible = back.enabled = phase != Phase.RESTART;
     }
 
@@ -313,6 +322,9 @@ public final class ScreenRoomJoin extends Screen {
                 }
             }
             connect();
+        } else if (pub) {
+            OpenHouseMod.LOG.info("room {} is off the public rooms list and has {} mod(s) this game lacks: asking first", code, missing.size());
+            phase = Phase.WARN;
         } else phase = Phase.ASK;
     }
 
@@ -689,6 +701,9 @@ public final class ScreenRoomJoin extends Screen {
             startDownload();
         } else if (button == anyway) {
             connect();
+        } else if (button == see) {
+            phase = Phase.ASK;
+            layout();
         } else if (button == update) {
             mc.displayScreen(new ScreenUpdate(getParentScreen(), null, code));
         }
@@ -795,10 +810,17 @@ public final class ScreenRoomJoin extends Screen {
                 color = 0xFFFFFF;
                 break;
             }
+            case WARN:
+                lines.add("§c" + t.translateKey("gui.openhouse.mods.public.1"));
+                lines.add(missing.size() == 1 ? t.translateKey("gui.openhouse.mods.public.2.one") : t.translateKeyAndFormat("gui.openhouse.mods.public.2", missing.size()));
+                lines.add(t.translateKey("gui.openhouse.mods.public.3"));
+                lines.add(t.translateKey("gui.openhouse.mods.public.4"));
+                color = 0xFFFFFF;
+                break;
             case ASK: {
                 long bytes = 0;
                 for (ModShare.Mod m : missing) bytes += Math.max(0, m.size);
-                lines.add(t.translateKeyAndFormat("gui.openhouse.mods.missing", missing.size(), mb(bytes)));
+                lines.add(missing.size() == 1 ? t.translateKeyAndFormat("gui.openhouse.mods.missing.one", mb(bytes)) : t.translateKeyAndFormat("gui.openhouse.mods.missing", missing.size(), mb(bytes)));
                 color = 0xFFFFFF;
                 break;
             }
@@ -847,7 +869,7 @@ public final class ScreenRoomJoin extends Screen {
         if (phase != Phase.ASK) {
 
             int ph = 36 + lines.size() * 11 + (bar != -1 ? 12 : 0), floor = height;
-            for (ButtonElement b : new ButtonElement[] { retry, update, back }) if (b.visible) floor = Math.min(floor, b.yPosition - 6);
+            for (ButtonElement b : new ButtonElement[] { retry, update, see, back }) if (b.visible) floor = Math.min(floor, b.yPosition - 6);
             y = Math.max(height / 4 - 10, Math.min((height - ph) / 2, floor - ph) + 10);
             int pw = Txt.width(title) + 26;
             if (beta != null) pw = Math.max(pw, Txt.width(beta));
@@ -883,7 +905,7 @@ public final class ScreenRoomJoin extends Screen {
         }
         if (phase == Phase.ASK) {
             modList(mx, my);
-            drawStringCenteredShadow(fontRenderer, "§6" + t.translateKey("gui.openhouse.mods.trust"), cx, LIST_TOP() + LIST_ROWS * 11 + 4, 0xFFFFFF);
+            drawStringCenteredShadow(fontRenderer, pub ? "§c" + t.translateKey("gui.openhouse.mods.trust.public") : "§6" + t.translateKey("gui.openhouse.mods.trust"), cx, LIST_TOP() + LIST_ROWS * 11 + 4, 0xFFFFFF);
         }
         super.render(mx, my, partialTick);
         if (phase == Phase.ASK) {
