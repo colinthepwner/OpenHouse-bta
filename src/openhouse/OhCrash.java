@@ -682,6 +682,8 @@ public final class OhCrash {
         for (int i = 0; i < lines.size() && from < 0; i++) {
             String l = lines.get(i);
             if (l.contains("/ERROR]") || l.contains("/FATAL]") || l.startsWith("Exception in thread") || l.contains("Mixin apply") || l.contains("Critical injection")) from = i;
+
+            else if (l.startsWith("Error occurred during initialization of VM") || l.startsWith("Error: ") || l.startsWith("# A fatal error")) from = i;
         }
         for (int i = 0; i < lines.size() && from < 0; i++) {
             String l = lines.get(i);

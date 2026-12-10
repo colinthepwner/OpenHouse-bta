@@ -39,8 +39,19 @@ public final class Hooks {
 		String wp = QolCmds.tp_to_mark(d, cmd, src);
 		if (wp != null) cmd = wp;
 		Perms.check(d, cmd, src);
+		locked(d, cmd, src);
 		QolCmds.saw(d, cmd, src);
 		return cmd;
+	}
+
+	static void locked(CommandDispatcher<CommandSource> d, String cmd, CommandSource src) throws CommandSyntaxException {
+		int sp = cmd.indexOf(' ');
+		String root = (sp < 0 ? cmd : cmd.substring(0, sp)).toLowerCase(java.util.Locale.ROOT);
+		com.mojang.brigadier.tree.CommandNode<CommandSource> r = d.getRoot().getChild(root);
+		if (r == null || r.canUse(src)) return;
+		boolean own = src.getClass().getName().endsWith("ClientCommandSource");
+		String why = own ? "Cheats are off in this world, so /" + root + " won't work here." : "Only ops can use /" + root + ".";
+		throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(() -> why).create();
 	}
 
 	public static boolean admin(boolean real, CommandSource src) {

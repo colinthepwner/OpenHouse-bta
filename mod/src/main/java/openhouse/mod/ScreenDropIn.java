@@ -99,7 +99,10 @@ public final class ScreenDropIn extends Screen {
         if (quit_at == Long.MAX_VALUE) return;
         Process k = kid;
         File log = new File(OpenHouseMod.dataDir(), "restart.log");
-        if (k != null && !k.isAlive()) { gave_up("The game didn't start again with them (it stopped, exit " + k.exitValue() + ")", "exited"); return; }
+        if (k != null && !k.isAlive()) {
+            Process again = Relaunch.plain_again(k, pack, null, DropIn.NAME);
+            if (again != null) { kid = again; quit_at = System.currentTimeMillis() + 4000; log_len = -1; return; }
+            gave_up("The game didn't start again with them (it stopped, exit " + k.exitValue() + ")", "exited"); return; }
         if (k != null && Relaunch.handoff != null && Handoff.crashed(log)) {
 
             k.destroyForcibly();

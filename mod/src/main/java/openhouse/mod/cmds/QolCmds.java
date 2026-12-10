@@ -218,7 +218,7 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 		s.icon = icon != null ? icon : was != null ? was.icon : auto_icon(p, s);
 		if (!Homes.set(p, nm, s, MARKS)) { c.getSource().sendMessage(R + "Too many waypoints (max " + Homes.MAX + ")."); return 0; }
 		String ic = Spot.ICONS[Spot.icon_id(s.icon)];
-		c.getSource().sendMessage(Y + "Marked " + W + nm + G + " (" + ic + ")" + Y + " at " + W + s.pretty() + G + (s.pub ? " (public: everyone sees it. /hidemark " + nm + " makes it yours only)" : " (only you see it. /sharemark " + nm + " shows everyone)"));
+		c.getSource().sendMessage(Y + "Marked " + W + nm + G + " (" + ic + ")" + Y + " at " + W + s.pretty() + G + (p.world.isClientSide ? " (only you see it)" : s.pub ? " (public: everyone sees it. /hidemark " + nm + " makes it yours only)" : " (only you see it. /sharemark " + nm + " shows everyone)"));
 		return 1;
 	}
 

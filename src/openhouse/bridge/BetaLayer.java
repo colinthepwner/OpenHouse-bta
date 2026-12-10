@@ -80,6 +80,7 @@ public final class BetaLayer {
         final DataOutputStream o = new DataOutputStream(buf);
 
         final boolean slots, unslot;
+        final java.util.Set<String> sent = new java.util.HashSet<>();
         Run(DataInputStream in, OutputStream raw, boolean fb, boolean c2s) { this.in = in; this.raw = raw; this.fb = fb; this.c2s = c2s; slots = !fb && !c2s; unslot = fb && c2s; }
 
         void run() throws IOException {
@@ -440,14 +441,25 @@ public final class BetaLayer {
                 for (int k = 0; k < now.length; k++) now[k] = fresh.get(k);
                 fresh.clear();
             }
-            ByteArrayOutputStream b = new ByteArrayOutputStream(now.length * 48);
+            ByteArrayOutputStream b = new ByteArrayOutputStream(4096);
             DataOutputStream d = new DataOutputStream(b);
-            d.writeShort(now.length);
-            for (int s : now) { int id = unslot(s); d.writeByte(s); d.writeUTF(is_code(id) ? mod_line(id) : SLOT_KEY[id]); }
-            ByteArrayOutputStream p = new ByteArrayOutputStream(b.size() + 32);
-            DataOutputStream w = new DataOutputStream(p);
-            w.writeByte(250); wr16(w, BS); w.writeShort(b.size()); b.writeTo(w);
-            p.writeTo(raw);
+            int n = 0;
+            for (int k = 0; k <= now.length; k++) {
+                if (n > 0 && (k == now.length || b.size() > 24000)) {
+                    byte[] body = b.toByteArray();
+                    body[0] = (byte) (n >> 8); body[1] = (byte) n;
+                    ByteArrayOutputStream p = new ByteArrayOutputStream(body.length + 32);
+                    DataOutputStream w = new DataOutputStream(p);
+                    w.writeByte(250); wr16(w, BS); w.writeShort(body.length); w.write(body);
+                    p.writeTo(raw);
+                    b.reset(); n = 0;
+                }
+                if (k == now.length) break;
+                if (n == 0) d.writeShort(0);
+                int s = now[k], id = unslot(s);
+                d.writeByte(s); d.writeUTF(is_code(id) ? mod_line(id) : SLOT_KEY[id]);
+                n++;
+            }
             for (int s : now) { int id = unslot(s); if (is_code(id)) art(id); }
         }
 
@@ -464,6 +476,18 @@ public final class BetaLayer {
                 d.writeUTF("mod:" + key + "#" + FACES[f]);
                 d.writeShort(t[f].length);
                 d.write(t[f]);
+                ByteArrayOutputStream p = new ByteArrayOutputStream(b.size() + 32);
+                DataOutputStream w = new DataOutputStream(p);
+                w.writeByte(250); wr16(w, BT); w.writeShort(b.size()); b.writeTo(w);
+                p.writeTo(raw);
+            }
+            for (java.util.Map.Entry<String, byte[]> e : look(key, kind, h != null && h.bface.containsKey(host_of(code))).png.entrySet()) {
+                if (!sent.add(e.getKey())) continue;
+                ByteArrayOutputStream b = new ByteArrayOutputStream(e.getValue().length + 64);
+                DataOutputStream d = new DataOutputStream(b);
+                d.writeUTF("mod:" + e.getKey());
+                d.writeShort(e.getValue().length);
+                d.write(e.getValue());
                 ByteArrayOutputStream p = new ByteArrayOutputStream(b.size() + 32);
                 DataOutputStream w = new DataOutputStream(p);
                 w.writeByte(250); wr16(w, BT); w.writeShort(b.size()); b.writeTo(w);
@@ -802,7 +826,8 @@ public final class BetaLayer {
 
         if (id >= 16384) return "mod\t" + key + "\titem\t808080\t0\t1\t" + nm.replace('\t', ' ');
         return "mod\t" + key + "\t" + h.bkind.getOrDefault(id, "cube") + "\t" + Integer.toHexString(h.brgb.getOrDefault(id, 0x808080))
-            + "\t" + h.blight.getOrDefault(id, 0) + "\t" + h.bheight.getOrDefault(id, 1f) + "\t" + nm.replace('\t', ' ');
+            + "\t" + h.blight.getOrDefault(id, 0) + "\t" + h.bheight.getOrDefault(id, 1f) + "\t" + nm.replace('\t', ' ')
+            + "\t" + look(key, h.bkind.get(id), h.bface.containsKey(id)).line() + "\t" + h.bface.getOrDefault(id, "");
     }
 
     static final java.util.Map<String, byte[][]> TEX = new java.util.concurrent.ConcurrentHashMap<>();
@@ -847,6 +872,290 @@ public final class BetaLayer {
                 out[1] = out[2] = out[0];
                 if (out[0] != null) return out;
             } catch (Exception ignored) { }
+        }
+        return out;
+    }
+
+    static final class Look {
+        final String[] face = { "", "", "", "" };
+        final java.util.Map<String, byte[]> png = new java.util.LinkedHashMap<>();
+        boolean any() { for (String f : face) if (!f.isEmpty()) return true; return false; }
+        String line() { return any() ? String.join("|", face) : ""; }
+    }
+    static final java.util.Map<String, Look> LOOK = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static Look look(String key, String kind, boolean turns) { return LOOK.computeIfAbsent(key, k -> find_look(k, kind, turns)); }
+    static Look find_look(String key, String kind, boolean turns) {
+        Look l = new Look();
+        int c = key.indexOf(':');
+        if (c < 0 || kind != null && !SOLID_KINDS.contains(kind)) return l;
+        String ns = key.substring(0, c), path = key.substring(c + 1);
+        if (path.startsWith("item/")) return l;
+        String name = path.startsWith("block/") ? path.substring(6) : path;
+        String base = "assets/" + ns + "/";
+        for (java.io.File j : JARS.get()) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) {
+                if (z.stream().noneMatch(e -> e.getName().startsWith(base + "textures/"))) continue;
+                if (look_model(z, ns, base + "models/block/" + name + ".json", null, l)) return l;
+                String over = see_through_pick(z, base, name);
+                if (over == null) { if (turns && look_front(z, ns, base, name, l)) return l; continue; }
+
+                String om = model_using(z, base, over);
+                if (om != null && look_model(z, ns, sibling(z, om), om, l)) return l;
+                if (look_code(z, over, l)) return l;
+                l.face[3] = tok(z, ns, id_of(over), l);
+                return l;
+            } catch (Exception ignored) { }
+        }
+        return l;
+    }
+
+    static boolean look_model(java.util.zip.ZipFile z, String ns, String entry, String over, Look l) {
+        java.util.Map<String, Object> m = model(z, entry);
+        if (m == null) return false;
+        java.util.Map<String, String> tx = textures(m);
+        String[] dir = new String[6];
+        java.util.List<Object> els = model_elements(z, m);
+        if (els != null) {
+            for (Object e : els) {
+                java.util.Map<String, Object> el = openhouse.Json.obj(e);
+                if (el != null && cube(el)) faces(el, tx, dir);
+            }
+        } else {
+            dir[1] = pick(tx, "up", "top", "end", "all", "side", "texture");
+            dir[0] = pick(tx, "down", "bottom", "end", "all", "side", "texture");
+            dir[2] = pick(tx, "north", "front", "side", "all", "texture", "particle");
+            dir[3] = pick(tx, "south", "side", "all", "texture", "particle");
+            dir[4] = pick(tx, "west", "side", "all", "texture", "particle");
+            dir[5] = pick(tx, "east", "side", "all", "texture", "particle");
+        }
+        String side = dir[3] != null ? dir[3] : dir[5] != null ? dir[5] : dir[4] != null ? dir[4] : dir[2];
+        if (side == null) return false;
+        String front = dir[2] != null && !dir[2].equals(side) ? dir[2] : null;
+        String[] lay = { "", "", "", "" };
+        java.util.Map<String, Object> om = over == null ? null : model(z, over);
+        if (om != null) {
+            java.util.Map<String, String> otx = textures(om);
+            java.util.List<Object> oels = model_elements(z, om);
+            if (oels != null) for (Object e : oels) {
+                java.util.Map<String, Object> el = openhouse.Json.obj(e);
+                if (el == null || cube(el)) continue;
+                String[] od = new String[6];
+                faces(el, otx, od);
+                for (int d = 0; d < 6; d++) if (od[d] != null) { int f = d == 0 ? 1 : d == 1 ? 0 : 3; lay[f] = od[d]; }
+            }
+        }
+        String[] base = { dir[1] != null ? dir[1] : side, dir[0] != null ? dir[0] : dir[1] != null ? dir[1] : side, side, front != null ? front : !lay[3].isEmpty() ? side : null };
+        for (int f = 0; f < 4; f++) {
+            if (base[f] == null) continue;
+            String b = tok(z, ns, base[f], l);
+            if (b.isEmpty()) continue;
+            String o = lay[f].isEmpty() ? "" : tok(z, ns, lay[f], l);
+            l.face[f] = o.isEmpty() ? b : b + "+" + o;
+        }
+        return !l.face[2].isEmpty();
+    }
+    static java.util.Map<String, Object> model(java.util.zip.ZipFile z, String entry) {
+        if (entry == null) return null;
+        try {
+            java.util.zip.ZipEntry e = z.getEntry(entry);
+            if (e == null) return null;
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = z.getInputStream(e)) { byte[] buf = new byte[8192]; for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n); }
+            return openhouse.Json.obj(openhouse.Json.parse(new String(bo.toByteArray(), StandardCharsets.UTF_8)));
+        } catch (Exception ex) { return null; }
+    }
+
+    static java.util.Map<String, String> textures(java.util.Map<String, Object> m) {
+        java.util.Map<String, String> t = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Object> o = openhouse.Json.obj(m.get("textures"));
+        if (o != null) for (java.util.Map.Entry<String, Object> e : o.entrySet()) if (openhouse.Json.str(e.getValue()) != null) t.put(e.getKey(), (String) e.getValue());
+        for (java.util.Map.Entry<String, String> e : t.entrySet()) {
+            String v = e.getValue();
+            for (int hop = 0; v != null && v.startsWith("#") && hop < 4; hop++) v = t.get(v.substring(1));
+            e.setValue(v == null || v.startsWith("#") ? null : v);
+        }
+        return t;
+    }
+    static String pick(java.util.Map<String, String> t, String... ks) { for (String k : ks) if (t.get(k) != null) return t.get(k); return null; }
+
+    @SuppressWarnings("unchecked")
+    static java.util.List<Object> model_elements(java.util.zip.ZipFile z, java.util.Map<String, Object> m) {
+        for (int hop = 0; m != null && hop < 4; hop++) {
+            if (m.get("elements") instanceof java.util.List) return (java.util.List<Object>) m.get("elements");
+            String p = openhouse.Json.str(m.get("parent"));
+            if (p == null || p.startsWith("minecraft:")) return null;
+            int c = p.indexOf(':');
+            m = model(z, "assets/" + (c < 0 ? "minecraft" : p.substring(0, c)) + "/models/" + p.substring(c + 1) + ".json");
+        }
+        return null;
+    }
+    static boolean cube(java.util.Map<String, Object> el) {
+        double[] f = vec(el.get("from")), t = vec(el.get("to"));
+        return f != null && t != null && f[0] <= 0 && f[1] <= 0 && f[2] <= 0 && t[0] >= 16 && t[1] >= 16 && t[2] >= 16;
+    }
+    static double[] vec(Object o) {
+        if (!(o instanceof java.util.List) || ((java.util.List<?>) o).size() < 3) return null;
+        double[] v = new double[3];
+        for (int i = 0; i < 3; i++) { Object x = ((java.util.List<?>) o).get(i); if (!(x instanceof Number)) return null; v[i] = ((Number) x).doubleValue(); }
+        return v;
+    }
+    static final java.util.List<String> DIRS = java.util.Arrays.asList("down", "up", "north", "south", "west", "east");
+    static void faces(java.util.Map<String, Object> el, java.util.Map<String, String> tx, String[] dir) {
+        java.util.Map<String, Object> fs = openhouse.Json.obj(el.get("faces"));
+        if (fs == null) return;
+        for (java.util.Map.Entry<String, Object> e : fs.entrySet()) {
+            int d = DIRS.indexOf(e.getKey());
+            java.util.Map<String, Object> f = openhouse.Json.obj(e.getValue());
+            String t = f == null ? null : openhouse.Json.str(f.get("texture"));
+            if (d < 0 || t == null) continue;
+            if (t.startsWith("#")) t = tx.get(t.substring(1));
+            if (t != null) dir[d] = t;
+        }
+    }
+
+    static String tok(java.util.zip.ZipFile z, String ns, String v, Look l) {
+        if (v == null) return "";
+        String e = tex_entry(v, ns);
+        if (z.getEntry(e) != null) {
+            String id = id_of(e);
+            if (!l.png.containsKey(id)) { byte[] p = tile16(z, e); if (p == null) return ""; l.png.put(id, p); }
+            return "mod:" + id;
+        }
+        int c = v.indexOf(':');
+        if (c >= 0 && v.substring(0, c).equals("minecraft")) return v.contains("/") ? v : "minecraft:block/" + v.substring(c + 1);
+        return "";
+    }
+
+    static String id_of(String entry) {
+        String r = entry.substring("assets/".length(), entry.length() - 4);
+        int s = r.indexOf('/');
+        return r.substring(0, s) + ":" + r.substring(s + 1).replaceFirst("^textures/", "");
+    }
+
+    static boolean look_front(java.util.zip.ZipFile z, String ns, String base, String name, Look l) {
+        String dir = base + "textures/block/";
+        String front = first(z, dir, name + "_front", name + "_face", name.replace("_idle", "_front"), name.replace("_active", "_front_active"));
+        if (front == null) {
+            java.util.List<String> all = new java.util.ArrayList<>();
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+                String n = en.nextElement().getName();
+                if (n.startsWith(dir) && n.endsWith(".png")) all.add(n);
+            }
+            front = best(all, dir, name, "front");
+        }
+        String[] p = by_name(z, base, name);
+        if (front == null || p[0] == null || front.equals(p[0])) return false;
+        String[] f = { p[1], p[2], p[0], front };
+        for (int i = 0; i < 4; i++) l.face[i] = tok(z, ns, id_of(f[i]), l);
+        return !l.face[2].isEmpty() && !l.face[3].isEmpty();
+    }
+
+    static boolean see_through(byte[] png) {
+        try {
+            java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            if (im == null) return false;
+            int clear = 0, n = im.getWidth() * im.getHeight();
+            for (int y = 0; y < im.getHeight(); y++) for (int x = 0; x < im.getWidth(); x++) if ((im.getRGB(x, y) >>> 24) < 128) clear++;
+            return clear * 100 > n * 85;
+        } catch (Exception e) { return false; }
+    }
+
+    static final java.util.Set<String> HALF = new java.util.HashSet<>(java.util.Arrays.asList("top", "bottom", "up", "down", "upper", "lower"));
+    static String see_through_pick(java.util.zip.ZipFile z, String base, String name) {
+        String[] p = by_name(z, base, name);
+        if (p[0] == null) return null;
+        byte[] png = tile16(z, p[0]);
+        if (png == null || !see_through(png)) return null;
+        String dir = base + "textures/block/", pick = p[0];
+        int ps = 99;
+        java.util.List<String> words = new java.util.ArrayList<>();
+        for (String w : name.toLowerCase(java.util.Locale.ROOT).split("[_/]")) if (w.length() >= 3 && !PLAIN.contains(w)) words.add(w);
+        for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+            String n = en.nextElement().getName();
+            if (!n.startsWith(dir) || !n.endsWith(".png")) continue;
+            String stem = n.substring(dir.length(), n.length() - 4).toLowerCase(java.util.Locale.ROOT);
+            if (words.stream().noneMatch(stem::contains)) continue;
+            byte[] q = tile16(z, n);
+            if (q == null || !see_through(q)) continue;
+            int sc = 0;
+            for (String w : stem.split("[_/]")) if (HALF.contains(w)) sc += 10;
+            sc += stem.length() / 8;
+            if (sc < ps) { ps = sc; pick = n; }
+        }
+        return pick;
+    }
+
+    static String model_using(java.util.zip.ZipFile z, String base, String entry) {
+        String dir = base + "models/block/", best = null;
+        for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+            String n = en.nextElement().getName();
+            if (!n.startsWith(dir) || !n.endsWith(".json") || best != null && n.length() >= best.length()) continue;
+            java.util.Map<String, Object> m = model(z, n);
+            if (m == null) continue;
+            String ns = base.substring(7, base.length() - 1);
+            for (String v : textures(m).values()) if (v != null && tex_entry(v, ns).equals(entry)) { best = n; break; }
+        }
+        return best;
+    }
+
+    static String sibling(java.util.zip.ZipFile z, String m) {
+        String stem = m.substring(0, m.length() - 5);
+        for (int u; (u = stem.lastIndexOf('_')) > stem.lastIndexOf('/'); ) {
+            stem = stem.substring(0, u);
+            if (z.getEntry(stem + ".json") != null) return stem + ".json";
+        }
+        return null;
+    }
+
+    static boolean look_code(java.util.zip.ZipFile z, String over, Look l) {
+        String id = id_of(over);
+        java.util.Map<String, java.util.List<String>> cls = new java.util.LinkedHashMap<>();
+        for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+            java.util.zip.ZipEntry e = en.nextElement();
+            if (!e.getName().endsWith(".class")) continue;
+            try (java.io.InputStream in = z.getInputStream(e)) { java.util.List<String> s = class_strings(in); if (s != null) cls.put(e.getName(), s); } catch (Exception ignored) { }
+        }
+        for (java.util.Map.Entry<String, java.util.List<String>> c : cls.entrySet()) {
+            java.util.List<String> s = c.getValue();
+            if (!s.contains(id) || !s.contains("side")) continue;
+            String me = c.getKey().substring(0, c.getKey().length() - 6), dir = folder(s);
+            for (java.util.List<String> o : cls.values()) if (dir == null && o.contains(me)) dir = folder(o);
+            if (dir == null) continue;
+            String ns = id.substring(0, id.indexOf(':'));
+            String side = tok(z, ns, dir + "side", l);
+            if (side.isEmpty()) continue;
+            String top = s.contains("top") ? tok(z, ns, dir + "top", l) : "", bottom = s.contains("bottom") ? tok(z, ns, dir + "bottom", l) : "";
+            String front = s.contains("front") ? tok(z, ns, dir + "front", l) : "";
+            l.face[0] = top.isEmpty() ? side : top;
+            l.face[1] = !bottom.isEmpty() ? bottom : l.face[0];
+            l.face[2] = side;
+            l.face[3] = (front.isEmpty() ? side : front) + "+" + tok(z, ns, id, l);
+            return true;
+        }
+        return false;
+    }
+    static String folder(java.util.List<String> s) {
+        for (String x : s) if (x.endsWith("/") && x.matches("[a-z0-9_.-]+:block/[a-z0-9_/.-]+")) return x;
+        return null;
+    }
+
+    static java.util.List<String> class_strings(java.io.InputStream in0) throws IOException {
+        java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(in0));
+        if (in.readInt() != 0xCAFEBABE) return null;
+        in.readInt();
+        int n = in.readUnsignedShort();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int k = 1; k < n; k++) {
+            int t = in.readUnsignedByte();
+            switch (t) {
+                case 1: out.add(in.readUTF()); break;
+                case 7: case 8: case 16: case 19: case 20: in.skipBytes(2); break;
+                case 15: in.skipBytes(3); break;
+                case 3: case 4: case 9: case 10: case 11: case 12: case 17: case 18: in.skipBytes(4); break;
+                case 5: case 6: in.skipBytes(8); k++; break;
+                default: return out;
+            }
         }
         return out;
     }

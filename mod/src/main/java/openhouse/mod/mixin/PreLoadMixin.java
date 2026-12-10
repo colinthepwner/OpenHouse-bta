@@ -23,6 +23,7 @@ public abstract class PreLoadMixin {
 
     @ModifyVariable(method = "displayScreen", at = @At("HEAD"), argsOnly = true, require = 0)
     private Screen openhouse$hold(Screen s) {
+        try { s = openhouse.mod.IdSync.screen((Minecraft) (Object) this, s); } catch (Throwable ignored) { }
         try { return openhouse.mod.PreLoad.screen((Minecraft) (Object) this, s); } catch (Throwable t) { return s; }
     }
 

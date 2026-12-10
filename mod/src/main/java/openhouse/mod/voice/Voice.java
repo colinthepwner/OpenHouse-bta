@@ -50,13 +50,8 @@ public final class Voice {
         HurtClip.load();
         VoiceWire.local_hurt = (p, pitch, death) -> {
             Minecraft mc = Minecraft.getMinecraft();
-            if (mc == null || p != mc.thePlayer || mc.isMultiplayerWorld() || !VoiceCfg.hurt_custom) return false;
-            short[] pcm = death ? HurtClip.mine_death_pcm() : HurtClip.mine_pcm();
-            if (pcm == null) return false;
-            float vol = 1;
-            try { vol = net.minecraft.client.option.GameSettings.MASTER_VOLUME.value * net.minecraft.client.option.GameSettings.ENTITY_SOUNDS_VOLUME.value; } catch (Throwable ignored) { }
-            if (vol > 0.001F) { out.hurt(pcm, pitch, 0, 0, 0, vol, true); out.start(); }
-            return true;
+            if (mc == null || p != mc.thePlayer || mc.isMultiplayerWorld()) return false;
+            return play_mine(pitch, death);
         };
         VoiceWire.client = Voice::got;
     }
@@ -65,6 +60,16 @@ public final class Voice {
 
     public static boolean ref_wanted() { VoiceMic m = mic; return m != null && VoiceCfg.echo; }
     public static boolean server_has_voice() { return server_ok; }
+
+    public static boolean play_mine(float pitch, boolean death) {
+        if (!VoiceCfg.hurt_custom) return false;
+        short[] pcm = death ? HurtClip.mine_death_pcm() : HurtClip.mine_pcm();
+        if (pcm == null) return false;
+        float vol = 1;
+        try { vol = net.minecraft.client.option.GameSettings.MASTER_VOLUME.value * net.minecraft.client.option.GameSettings.ENTITY_SOUNDS_VOLUME.value; } catch (Throwable ignored) { }
+        if (vol > 0.001F) { out.hurt(pcm, pitch, 0, 0, 0, vol, true); out.start(); }
+        return true;
+    }
     public static boolean in_server() { return link != null; }
     public static boolean talking() { VoiceMic m = mic; return m != null && (active && !m.test || testing) && m.talking(); }
     public static float level() { VoiceMic m = mic; return m == null ? 0 : m.level(); }

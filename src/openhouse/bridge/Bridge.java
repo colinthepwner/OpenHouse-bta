@@ -69,6 +69,7 @@ public final class Bridge {
         public final Map<Integer, String> bkind = new HashMap<>(), ikind = new HashMap<>();
         public final Map<Integer, Integer> brgb = new HashMap<>(), blight = new HashMap<>();
         public final Map<Integer, Float> bheight = new HashMap<>();
+        public final Map<Integer, String> bface = new HashMap<>();
         public final Map<Integer, String> names = new HashMap<>();
         public final Map<Integer, String> keys = new HashMap<>();
         public final Map<String, Integer> by_key = new HashMap<>();
@@ -93,6 +94,7 @@ public final class Bridge {
                         h.blight.put(id, Integer.parseInt(f[5]));
                         h.bheight.put(id, Float.parseFloat(f[6]));
                         if (f.length > 7) h.names.put(id, f[7]);
+                        if (f.length > 8 && f[8].length() == 16) h.bface.put(id, f[8]);
                     } else if (f[0].equals("I") && f.length >= 4) {
                         h.ikind.put(Integer.parseInt(f[1]), f[3]);
                         h.key(Integer.parseInt(f[1]), f[2]);

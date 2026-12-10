@@ -140,7 +140,7 @@ public final class Dig {
                 t.setTranslation(-cx, -cy, -cz);
                 t.lockColor();
                 t.setLightmapCoord2i(15, 0);
-                BlockModelDispatcher.getInstance().getDispatch(b).renderWithOverrideTexture(t, w, at, RenderGlobal.breakingAnimation[stage]);
+                CrackGuard.render(BlockModelDispatcher.getInstance().getDispatch(b), t, w, at, RenderGlobal.breakingAnimation[stage]);
                 t.draw();
                 t.setTranslation(0.0, 0.0, 0.0);
             }

@@ -58,7 +58,11 @@ public final class Homes {
 		}
 	}
 
+	public static volatile String client_key;
+
 	private static String world_key(Player p) {
+		String ck = client_key;
+		if (ck != null && p.world != null && p.world.isClientSide) return ck;
 		try { return p.world.getLevelData().getWorldName() + "|" + p.world.getRandomSeed(); }
 		catch (Throwable t) { return "default"; }
 	}

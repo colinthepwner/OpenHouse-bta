@@ -281,15 +281,18 @@ public class Vt {
 
     static final Map<String, ClassNode> PACK = new HashMap<>();
 
-    static void scan(byte[] jar) throws IOException {
+    static final Set<String> PACK_FLAT = new HashSet<>();
+
+    static void scan(byte[] jar) throws IOException { scan(jar, false); }
+    static void scan(byte[] jar, boolean nested) throws IOException {
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String n = e.getName();
-                if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) { scan(z.readAllBytes()); continue; }
+                if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) { scan(z.readAllBytes(), true); continue; }
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
                 ClassNode c = new ClassNode();
                 new ClassReader(z.readAllBytes()).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
-                if (!game(c.name)) PACK.put(c.name, c);
+                if (!game(c.name)) { PACK.put(c.name, c); if (!nested) PACK_FLAT.add(c.name); }
             }
         }
     }

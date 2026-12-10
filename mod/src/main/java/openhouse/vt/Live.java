@@ -64,7 +64,7 @@ public final class Live {
     private static boolean in_pack;
 
     public static synchronized void begin(List<File> jars) throws IOException {
-        Vt.STUBS.clear(); Vt.LIB_REFS.clear(); Vt.PACK.clear();
+        Vt.STUBS.clear(); Vt.LIB_REFS.clear(); Vt.PACK.clear(); Vt.PACK_FLAT.clear();
         for (File f : jars) Vt.scan(own_copy(Files.readAllBytes(f.toPath())));
         in_pack = true;
     }
@@ -151,15 +151,23 @@ public final class Live {
         for (String[] b : LIBS7) {
             boolean named = false;
             for (String r : Vt.LIB_REFS) named |= (r + "/").startsWith(b[0]);
-            if (named && !Vt.PACK.containsKey(b[3]) && cl.getResource(b[3] + ".class") == null) l.add(b);
+            if (!named || Vt.PACK_FLAT.contains(b[3])) continue;
+            java.net.URL u = cl.getResource(b[3] + ".class");
+            if (u == null || nested_lib(u)) l.add(b);
         }
         return l;
+    }
+
+    static boolean nested_lib(java.net.URL u) {
+        String s = u.toString().replace('\\', '/');
+        return s.contains("/.fabric/processedMods/") || s.contains("!/META-INF/jars/");
     }
 
     public static void libs7(List<String[]> plan, File cache, File out, Consumer<String> now) throws IOException {
         if (plan.isEmpty()) { out.delete(); return; }
         Map<String, byte[]> files = new LinkedHashMap<>();
-        files.put("fabric.mod.json", ("{\"schemaVersion\":1,\"id\":\"openhouse_v8_libs7\",\"version\":\"1\",\"name\":\"BTA 7.3's libraries\",\"environment\":\"*\"}").getBytes(StandardCharsets.UTF_8));
+
+        StringBuilder nest = new StringBuilder();
         cache.mkdirs();
         for (String[] b : plan) {
             File f = new File(cache, b[1].substring(b[1].lastIndexOf('/') + 1));
@@ -170,15 +178,30 @@ public final class Live {
                 if (!b[2].equals(sha1(jar))) throw new IOException(f.getName() + " from Maven Central isn't the file it should be");
                 Files.write(f.toPath(), jar);
             }
-            try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
-                for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
-                    String n = e.getName();
-                    if (e.isDirectory() || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
-                    files.putIfAbsent(n, z.readAllBytes());
-                }
-            }
+            files.put("META-INF/jars/" + f.getName(), loom_lib(jar, b[1]));
+            nest.append(nest.length() > 0 ? "," : "").append("{\"file\":\"META-INF/jars/").append(f.getName()).append("\"}");
         }
+        files.put("fabric.mod.json", ("{\"schemaVersion\":1,\"id\":\"openhouse_v8_libs7\",\"version\":\"2\",\"name\":\"BTA 7.3's libraries\",\"environment\":\"*\",\"jars\":[" + nest + "]}").getBytes(StandardCharsets.UTF_8));
         write(out, files);
+    }
+
+    static byte[] loom_lib(byte[] jar, String path) throws IOException {
+        String[] p = path.split("/");
+        String ver = p[p.length - 2], art = p[p.length - 3], grp = String.join("_", java.util.Arrays.copyOf(p, p.length - 3));
+        String id = (grp + "_" + art).replace('.', '_');
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar)); java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(o)) {
+            for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+                if (e.getName().equals("fabric.mod.json")) continue;
+                z.putNextEntry(new ZipEntry(e.getName()));
+                z.write(in.readAllBytes());
+                z.closeEntry();
+            }
+            z.putNextEntry(new ZipEntry("fabric.mod.json"));
+            z.write(("{\"schemaVersion\":1,\"id\":\"" + id + "\",\"version\":\"" + ver + "\",\"name\":\"" + art + "\",\"custom\":{\"fabric-loom:generated\":true}}").getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+        }
+        return o.toByteArray();
     }
     static byte[] maven(String url) throws IOException {
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
@@ -280,7 +303,7 @@ public final class Live {
             }
             write(out, files);
             Vt.STUBS.clear();
-            Vt.PACK.clear();
+            Vt.PACK.clear(); Vt.PACK_FLAT.clear();
         } finally {
             stubs.delete();
         }

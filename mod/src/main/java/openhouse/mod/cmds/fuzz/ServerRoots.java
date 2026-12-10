@@ -12,6 +12,7 @@ public final class ServerRoots {
 	public static void set(Set<String> s) { names = Collections.unmodifiableSet(new HashSet<>(s)); }
 	public static void clear() { names = Collections.emptySet(); }
 	public static boolean has(String s) { return names.contains(s) || all.contains(s); }
+	public static boolean heard() { return !names.isEmpty(); }
 
 	private static volatile Set<String> all = Collections.emptySet();
 	public static void clear_all() { all = Collections.emptySet(); level = -1; }

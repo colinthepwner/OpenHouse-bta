@@ -196,6 +196,8 @@ public final class ScreenRoomJoin extends Screen {
 
                 Process p = restarted;
                 if (p != null && !p.isAlive()) {
+                    Process again = Relaunch.plain_again(p, retry_pack, code, null);
+                    if (again != null) { restarted = again; restartAt = System.currentTimeMillis() + 4000; log_len = -1; break; }
                     restartAt = Long.MAX_VALUE;
                     if (skip_retry()) break;
                     fail(I18n.getInstance().translateKeyAndFormat("gui.openhouse.mods.restartfailed", p.exitValue()));

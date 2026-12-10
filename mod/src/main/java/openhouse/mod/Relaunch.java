@@ -13,6 +13,22 @@ public final class Relaunch {
 
     public static volatile File handoff;
 
+    static volatile boolean extras, plain;
+
+    public static Process plain_again(Process dead, File packDir, String code, String name) {
+        if (dead == null || dead.isAlive() || !extras || plain) return null;
+        String said;
+        try { said = new String(java.nio.file.Files.readAllBytes(new File(OpenHouseMod.dataDir(), "restart.log").toPath()), java.nio.charset.StandardCharsets.ISO_8859_1); }
+        catch (IOException e) { said = ""; }
+        if (said.contains("Loading Minecraft") || said.contains("[FabricLoader")) return null;
+        plain = true;
+        String first = said.trim().replaceAll("\\s+", " ");
+        OpenHouseMod.LOG.warn("the restarted game stopped before it got going (exit {}: {}), trying it without OpenHouse's java options", dead.exitValue(), first.length() > 300 ? first.substring(0, 300) : first);
+        openhouse.OhCrash.note("restart died at once (exit " + dead.exitValue() + "), again without our java options");
+        try { return start(packDir, code, name); }
+        catch (IOException e) { OpenHouseMod.LOG.warn("couldn't restart again: {}", e.toString()); return null; }
+    }
+
     public static Process start(File packDir, String code) throws IOException { return start(packDir, code, null); }
 
     public static Process start(File packDir, String code, String name) throws IOException {
@@ -91,9 +107,11 @@ public final class Relaunch {
         String extra = System.getProperty("openhouse.relaunchMods", "");
         if (!extra.isEmpty()) { cmd.removeIf(c -> c.startsWith("-Dfabric.addMods=")); cmd.add("-Dfabric.addMods=" + extra); }
         OpenHost.no_b64(cmd);
-        steady_gc(cmd);
+        List<String> before = new ArrayList<>(cmd);
+        if (!plain) steady_gc(cmd);
         String cp = stableClasspath(System.getProperty("java.class.path"));
-        class_archive(cmd, cp);
+        class_archive(cmd, cp, !plain);
+        extras = cmd.stream().anyMatch(a -> !before.contains(a));
         cmd.add("-cp");
         cmd.add(cp);
         cmd.add("net.fabricmc.loader.impl.launch.knot.KnotClient");
@@ -109,12 +127,15 @@ public final class Relaunch {
     }
 
     static final String ARCHIVE = "client-classes";
-    static void class_archive(List<String> cmd, String cp) {
+    static void class_archive(List<String> cmd, String cp, boolean add_ours) {
         if (!openhouse.gate.Speed.on("classarchive")) return;
 
         cmd.removeIf(a -> (a.startsWith("-XX:SharedArchiveFile=") || a.startsWith("-XX:ArchiveClassesAtExit=")) && a.contains(ARCHIVE)
                 || a.equals("-XX:+AutoCreateSharedArchive") || a.equals("-Xlog:cds*=off"));
+        if (!add_ours) return;
         for (String a : cmd) if (a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit") || a.startsWith("-Xshare")) return;
+
+        if (!System.getProperty("java.vm.info", "").contains("sharing")) return;
 
         for (String a : cmd) if (a.startsWith("-javaagent") || a.startsWith("-agentpath") || a.startsWith("-agentlib")) return;
 

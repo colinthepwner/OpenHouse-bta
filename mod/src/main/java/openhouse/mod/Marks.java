@@ -52,7 +52,7 @@ public final class Marks {
     private static Object sp_world;
 
     static List<Mark> list(Minecraft mc) {
-        if (mc.isMultiplayerWorld()) return got;
+        if (mc.isMultiplayerWorld() && (heard || !PlainServer.is(mc))) return got;
         int st = Homes.stamp, dim = mc.thePlayer.dimension;
         if (st != sp_stamp || dim != sp_dim || sp_world != mc.currentWorld) {
             sp_stamp = st; sp_dim = dim; sp_world = mc.currentWorld;

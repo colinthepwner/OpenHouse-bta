@@ -501,7 +501,8 @@ public final class ServerRoom {
                 } catch (Throwable t) { kind = "cube"; }
                 b.append("B\t").append(bl.id()).append('\t').append(bl.namespaceId()).append('\t').append(kind).append('\t')
                         .append(Integer.toHexString(rgb & 0xffffff)).append('\t').append(lit != null && bl.id() < lit.length ? lit[bl.id()] : 0)
-                        .append('\t').append(String.format(java.util.Locale.ROOT, "%.3f", h)).append('\t').append(name_of(i18n, bl.getLanguageKey(0))).append('\n');
+                        .append('\t').append(String.format(java.util.Locale.ROOT, "%.3f", h)).append('\t').append(name_of(i18n, bl.getLanguageKey(0)))
+                        .append('\t').append(facing(bl)).append('\n');
             }
             for (net.minecraft.core.item.Item it : net.minecraft.core.item.Item.itemsList) {
                 if (it == null || it.id < 16384) continue;
@@ -566,6 +567,30 @@ public final class ServerRoom {
         return null;
     }
     static String clean(String n) { return n == null ? "" : n.replace('\t', ' ').replace('\n', ' ').trim(); }
+
+    static final String SIDES = "DOWN UP NORTH SOUTH WEST EAST";
+    static String facing(net.minecraft.core.block.Block<?> bl) {
+        try {
+            java.lang.reflect.Method m = null;
+            for (Class<?> c = bl.getLogic().getClass(); c != null && m == null; c = c.getSuperclass())
+                try { m = c.getDeclaredMethod("getDirectionFromMeta", int.class); } catch (NoSuchMethodException ignored) { }
+            if (m == null || !java.lang.reflect.Modifier.isStatic(m.getModifiers()) || !m.getReturnType().isEnum()) return "";
+            m.setAccessible(true);
+            StringBuilder b = new StringBuilder(16);
+            boolean turns = false;
+            for (int meta = 0; meta < 16; meta++) {
+                char ch = '-';
+                try {
+                    Object d = m.invoke(null, meta);
+                    int i = d == null ? -1 : java.util.Arrays.asList(SIDES.split(" ")).indexOf(((Enum<?>) d).name());
+                    if (i >= 0) ch = (char) ('0' + i);
+                } catch (Throwable ignored) { }
+                if (meta > 0 && ch != b.charAt(0)) turns = true;
+                b.append(ch);
+            }
+            return turns ? b.toString() : "";
+        } catch (Throwable t) { return ""; }
+    }
 
     static String block_kind(net.minecraft.core.block.Block<?> bl) {
         Object l = bl.getLogic();

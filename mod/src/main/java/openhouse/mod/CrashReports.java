@@ -66,7 +66,12 @@ public final class CrashReports {
             OhCrash.note("PROBLEM: " + what + (detail == null ? "" : ": " + detail));
             OhCrash.Report r = new OhCrash.Report("Game", what).bta(bta()).mods(mods()).info("Shown", detail)
                     .logFile(new File(game(), "logs/latest.log"), 300);
-            if (lines != null && !lines.isEmpty()) r.trace(OhCrash.story(lines, 150)).blame(blame(lines));
+            if (lines != null && !lines.isEmpty()) {
+                List<String> st = OhCrash.story(lines, 150);
+
+                if (st.isEmpty()) st = new java.util.ArrayList<>(lines.subList(Math.max(0, lines.size() - 40), lines.size()));
+                r.trace(st).blame(blame(lines));
+            }
             OhCrash.send(game(), r, false);
         } catch (Throwable ignored) { }
     }

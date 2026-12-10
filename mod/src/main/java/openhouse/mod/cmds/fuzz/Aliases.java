@@ -62,6 +62,9 @@ public final class Aliases {
 	}
 
 	@SuppressWarnings("unchecked")
+
+	public static String target(String name) { return of.get(name); }
+
 	public static void alias(CommandDispatcher<CommandSource> d, String name, CommandNode<CommandSource> tgt) {
 		if (d.getRoot().getChild(name) != null) return;
 		ArgumentBuilderLiteral<CommandSource> b = ArgumentBuilderLiteral.literal(name);
