@@ -17,25 +17,46 @@ import java.util.zip.ZipFile;
 final class PackSkip {
     private PackSkip() { }
 
+    static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
+
     static final class Jar {
         final File f; String id; final Set<String> deps = new HashSet<>(), provides = new HashSet<>(); Map<String, Object> want;
         String ver;
-        Jar(File f) { this.f = f; }
+
+        File src; boolean sealed;
+        Jar(File f) { this.f = f; this.src = f; }
     }
+
+    static String name(Jar j) { String n = j.f.getName(); return j.sealed ? n.substring(0, n.length() - PackSeal.EXT.length()) : n; }
 
     static File skipped(File pack) { return new File(pack.getParentFile(), pack.getName() + "-skipped"); }
 
     static File note(File pack) { return new File(skipped(pack), "skipped.txt"); }
 
-    static List<Jar> read(File pack) {
+    static List<Jar> read(File pack, File look, File data) {
         List<Jar> out = new ArrayList<>();
-        File[] fs = pack.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        File[] fs = pack.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar") || n.endsWith(PackSeal.EXT));
         if (fs == null) return out;
         java.util.Arrays.sort(fs);
         for (File f : fs) {
             Jar j = new Jar(f);
-            out.add(j);
-            try (ZipFile z = new ZipFile(f)) {
+            if (f.getName().endsWith(PackSeal.EXT)) {
+                j.sealed = true;
+                String base = name(j);
+
+                if (!PackRun.is_lib(base) && !ModTranslate.mark(pack, base).isFile()) continue;
+                out.add(j);
+
+                if (look == null) { j.src = null; continue; }
+                j.src = new File(look, base);
+                try { PackSeal.unseal(data, f, j.src); }
+                catch (java.io.IOException bad) { j.src = null; j.id = "\u0000broken"; continue; }
+            } else {
+
+                if (PackRun.sealed(pack, f.getName()).isFile()) continue;
+                out.add(j);
+            }
+            try (ZipFile z = new ZipFile(j.src)) {
                 ZipEntry e = z.getEntry("fabric.mod.json");
                 if (e == null) continue;
                 String txt;
@@ -92,18 +113,32 @@ final class PackSkip {
 
     static boolean mine(Jar j) { return OpenHouseMod.MOD_ID.equals(j.id); }
 
-    static List<String> up_front(File pack) {
+    static List<String> up_front(File pack) { return up_front(pack, PackRun.data()); }
+    static List<String> up_front(File pack, File data) {
+        File look = null;
+        try {
+            look = PackRun.any_sealed(pack) ? PackRun.look_dir(data) : null;
+            return up_front(pack, look, data);
+        } catch (java.io.IOException e) {
+            LOG.warn("couldn't look at the room's translated mods: {}", e.toString());
+            return up_front(pack, null, data);
+        } finally {
+            if (look != null) OpenHousePreLaunch.deleteTree(look);
+        }
+    }
+
+    static List<String> up_front(File pack, File look, File data) {
         Map<String, String> before = notes(pack);
         note(pack).delete();
-        List<Jar> all = read(pack);
+        List<Jar> all = read(pack, look, data);
         Map<Jar, String> go = new java.util.LinkedHashMap<>();
         Map<String, Jar> newest = new HashMap<>();
         Set<Jar> sure = new HashSet<>();
         for (Jar j : all) {
             if (mine(j)) continue;
 
-            File last = new File(skipped(pack), j.f.getName());
-            if (before.containsKey(j.f.getName()) && last.isFile() && last.length() == j.f.length()) { go.put(j, before.get(j.f.getName())); continue; }
+            File last = new File(skipped(pack), ident(pack, j)), now = new File(pack, ident(pack, j));
+            if (before.containsKey(name(j)) && last.isFile() && last.length() == now.length()) { go.put(j, before.get(name(j))); continue; }
             if ("\u0000broken".equals(j.id)) { go.put(j, "not a readable jar"); sure.add(j); continue; }
             String why = wrong_game(j);
             if (why != null) { go.put(j, "made for " + why); sure.add(j); continue; }
@@ -121,16 +156,46 @@ final class PackSkip {
         return move(pack, all, go, sure);
     }
 
-    static List<String> after_crash(File pack, File log) {
+    static List<String> after_crash(File pack, File log) { return after_crash(pack, log, PackRun.data()); }
+    static List<String> after_crash(File pack, File log, File data) {
         List<String> lines;
         try { lines = Files.readAllLines(log.toPath(), StandardCharsets.ISO_8859_1); } catch (Exception e) { return new ArrayList<>(); }
-        List<Jar> all = read(pack);
-        List<File> jars = new ArrayList<>();
-        for (Jar j : all) if (!mine(j)) jars.add(j.f);
-        Set<String> blamed = ModCrash.culprits(lines, ModCrash.idsOf(jars), new HashSet<>());
-        Map<Jar, String> go = new java.util.LinkedHashMap<>();
-        for (Jar j : all) if (j.id != null && !mine(j) && blamed.contains(j.id)) go.put(j, "it stopped the game starting");
-        return move(pack, all, go, new HashSet<>());
+        File look = null;
+        try {
+            look = PackRun.any_sealed(pack) ? PackRun.look_dir(data) : null;
+            List<Jar> all = read(pack, look, data);
+
+            List<File> jars = new ArrayList<>();
+            for (Jar j : all) if (!mine(j) && j.src != null) jars.add(j.src);
+            Set<String> blamed = ModCrash.culprits(lines, ModCrash.idsOf(jars), new HashSet<>());
+            Map<Jar, String> go = new java.util.LinkedHashMap<>();
+            for (Jar j : all) if (j.id != null && !mine(j) && blamed.contains(j.id)) go.put(j, "it stopped the game starting");
+            for (Jar j : all) if (!mine(j) && !go.containsKey(j) && unreadable(lines, name(j))) go.put(j, "the game couldn't read it");
+            return move(pack, all, go, new HashSet<>());
+        } catch (java.io.IOException e) {
+            LOG.warn("couldn't look at the room's translated mods: {}", e.toString());
+            return new ArrayList<>();
+        } finally {
+            if (look != null) OpenHousePreLaunch.deleteTree(look);
+        }
+    }
+
+    static boolean unreadable(List<String> lines, String jar) {
+        for (String l : lines) {
+            int at = l.indexOf("Error analyzing ");
+            if (at < 0) continue;
+            for (int i = l.indexOf(jar, at); i >= 0; i = l.indexOf(jar, i + 1)) {
+                char b = l.charAt(i - 1);
+                int e = i + jar.length();
+                boolean whole = (b == '/' || b == '\\' || b == '[' || b == ' ') && (e == l.length() || ":] ".indexOf(l.charAt(e)) >= 0);
+                if (whole) return true;
+            }
+        }
+        return false;
+    }
+
+    static String ident(File pack, Jar j) {
+        return j.sealed && ModTranslate.orig(pack, name(j)).isFile() ? ModTranslate.orig(pack, name(j)).getName() : j.f.getName();
     }
 
     static final Map<String, String> kept = new java.util.LinkedHashMap<>();
@@ -161,13 +226,17 @@ final class PackSkip {
         to.mkdirs();
         StringBuilder nb = new StringBuilder();
         for (Map.Entry<Jar, String> e : go.entrySet()) {
+            Jar j = e.getKey();
             try {
-                mv(e.getKey().f, new File(to, e.getKey().f.getName()));
-                out.add(e.getKey().f.getName() + ": " + e.getValue());
-                nb.append(e.getKey().f.getName()).append('\t').append(e.getKey().id == null || e.getKey().id.startsWith("\u0000") ? "" : e.getKey().id).append('\t').append(e.getValue()).append('\n');
-                OpenHouseMod.LOG.warn("left {} out of the room's mods: {}", e.getKey().f.getName(), e.getValue());
+                mv(j.f, new File(to, j.f.getName()));
+
+                if (j.sealed) for (File c : new File[] { ModTranslate.mark(pack, name(j)), ModTranslate.orig(pack, name(j)) })
+                    if (c.isFile()) mv(c, new File(to, c.getName()));
+                out.add(name(j) + ": " + e.getValue());
+                nb.append(name(j)).append('\t').append(j.id == null || j.id.startsWith("\u0000") ? "" : j.id).append('\t').append(e.getValue()).append('\n');
+                LOG.warn("left {} out of the room's mods: {}", name(j), e.getValue());
             } catch (Exception x) {
-                OpenHouseMod.LOG.warn("couldn't set {} aside: {}", e.getKey().f.getName(), x.toString());
+                LOG.warn("couldn't set {} aside: {}", name(j), x.toString());
             }
         }
         try { Files.write(note(pack).toPath(), nb.toString().getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Exception ignored) { }
@@ -198,9 +267,11 @@ final class PackSkip {
 
         String pk = System.getProperty("fabric.modsFolder");
         if (System.getProperty("openhouse.pack") == null || pk == null) return null;
+
+        File pd = PackRun.this_run() != null ? new File(new File(PackRun.data(), "packs"), System.getProperty("openhouse.pack")) : new File(pk);
         List<String> names = new ArrayList<>();
         try {
-            for (String l : Files.readAllLines(note(new File(pk)).toPath(), StandardCharsets.UTF_8)) {
+            for (String l : Files.readAllLines(note(pd).toPath(), StandardCharsets.UTF_8)) {
                 String[] p = l.split("\t", 3);
                 if (p.length == 3) names.add(p[1].isEmpty() ? p[0] : p[1]);
             }

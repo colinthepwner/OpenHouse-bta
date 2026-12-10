@@ -327,6 +327,30 @@ public final class Live {
                 in = moved;
             }
 
+            if (COPY.equals("8") || COPY.equals("7")) {
+                byte[] raw = Files.readAllBytes(in.toPath());
+                String sv = Up.source(raw, g7::containsKey);
+                if (sv != null) {
+                    File re = File.createTempFile("ohvt", ".jar");
+                    byte[] up = Up.run(raw, sv, id, log);
+                    if (!COPY.equals("8")) {
+
+                        Map<String, byte[]> fs = remap_jar(up, new Remapper() {
+                            @Override public String map(String n) { return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring(13) : n; }
+                        });
+                        re.delete();
+                        Files.write(out.toPath(), Up.fit73(Up.write(fs), g7, log));
+                        Result res = new Result();
+                        res.id = id;
+                        return res;
+                    }
+                    Files.write(re.toPath(), up);
+                    if (moved != null) moved.delete();
+                    moved = re;
+                    in = re;
+                }
+            }
+
             if (COPY.equals("8")) {
                 byte[] raw = Files.readAllBytes(in.toPath()), oc = own_copy(raw);
                 if (oc != raw) {

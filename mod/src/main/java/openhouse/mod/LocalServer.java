@@ -558,6 +558,8 @@ public final class LocalServer {
             String c = Rtc.normalizeCode(line.substring(i + ServerRoom.ROOM_MARKER.length()).trim());
             if (c != null) code = c;
             else OpenHouseMod.LOG.warn("not a room code in the server's output: {}", line);
+        } else if (line.contains(ServerRoom.PUB_OFF_MARKER)) {
+            OpenHouseDiscord.shareCode = false;
         } else if ((i = line.indexOf("Steam tunnel ready: ")) >= 0) {
             int is = line.indexOf(" is ", i), sp = is < 0 ? -1 : line.indexOf(' ', is + 4);
             String a = is < 0 ? null : (sp < 0 ? line.substring(is + 4) : line.substring(is + 4, sp)).trim();

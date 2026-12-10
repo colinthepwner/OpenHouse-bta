@@ -13,6 +13,7 @@ import dev.onvoid.webrtc.RTCStats;
 import dev.onvoid.webrtc.RTCDataChannelObserver;
 import dev.onvoid.webrtc.RTCDataChannelState;
 import dev.onvoid.webrtc.RTCIceCandidate;
+import dev.onvoid.webrtc.RTCIceGatheringState;
 import dev.onvoid.webrtc.RTCIceServer;
 import dev.onvoid.webrtc.RTCPeerConnection;
 import dev.onvoid.webrtc.RTCPeerConnectionState;
@@ -412,7 +413,7 @@ public final class HostMain {
         WsClient s = sigs[k];
         if (s == null) return;
         String text = Json.write(m);
-        debug(k + " out " + (text.length() > 200 ? text.substring(0, 200) + "..." : text));
+        debug(k + " out " + (text.length() > 200 && !text.contains("\"CANDIDATE\"") ? text.substring(0, 200) + "..." : text));
         try { s.send(text); } catch (IOException e) { log("signaling send failed: " + e.getMessage()); }
     }
 
@@ -525,7 +526,7 @@ public final class HostMain {
                             pc.setLocalDescription(answer, new SetSessionDescriptionObserver() {
                                 public void onSuccess() {
                                     sendSignal(via, Json.map("type", "ANSWER", "dst", remote, "payload",
-                                            Json.map("sdp", Json.map("type", "answer", "sdp", answer.sdp), "type", "data", "connectionId", cid)));
+                                            Json.map("sdp", Json.map("type", "answer", "sdp", Hide.sdp(answer.sdp)), "type", "data", "connectionId", cid)));
                                 }
                                 public void onFailure(String e) { log("setLocalDescription: " + e); close(); }
                             });
@@ -539,6 +540,7 @@ public final class HostMain {
 
         void candidate(String mid, int index, String sdp) {
             if (sdp == null || sdp.isEmpty()) return;
+            hide.theirs(sdp);
             RTCIceCandidate c = new RTCIceCandidate(mid, index, sdp);
             synchronized (this) {
                 if (closed) return;
@@ -547,11 +549,11 @@ public final class HostMain {
             try { pc.addIceCandidate(c); } catch (RuntimeException e) { debug(cid + " candidate not added: " + e); }
         }
 
-        @Override public void onIceCandidate(RTCIceCandidate c) {
-            sendSignal(via, Json.map("type", "CANDIDATE", "dst", remote, "payload",
-                    Json.map("candidate", Json.map("candidate", c.sdp, "sdpMid", c.sdpMid, "sdpMLineIndex", c.sdpMLineIndex),
-                             "type", "data", "connectionId", cid)));
-        }
+        final Hide hide = new Hide(true, c -> sendSignal(via, Json.map("type", "CANDIDATE", "dst", remote, "payload",
+                Json.map("candidate", Json.map("candidate", c.sdp, "sdpMid", c.sdpMid, "sdpMLineIndex", c.sdpMLineIndex),
+                         "type", "data", "connectionId", Peer.this.cid))));
+        @Override public void onIceCandidate(RTCIceCandidate c) { if (!closed) hide.mine(c); }
+        @Override public void onIceGatheringChange(RTCIceGatheringState s) { if (s == RTCIceGatheringState.COMPLETE) hide.gathered(); }
 
         volatile long down_at;
         static final long GRACE_MS = 35000;
@@ -714,6 +716,8 @@ public final class HostMain {
                     if (cmd.equals("LIST")) {
 
                         if (!openhouse.Version.compatible(theirVersion, their_proto)) mismatch(remote, theirVersion);
+                        if (theirVersion != null && openhouse.Version.compare(theirVersion, openhouse.Version.VERSION) > 0)
+                            synchronized (System.out) { System.out.println("NEWER " + openhouse.Version.base(theirVersion)); System.out.flush(); }
 
                         String as = openhouse.Version.speak_as(theirVersion, their_proto);
                         String none = "{\"mods\":[],\"openhouse\":\"" + as + "\",\"ohp\":" + openhouse.Version.PROTOCOL + "}";

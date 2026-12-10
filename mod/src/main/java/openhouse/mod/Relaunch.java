@@ -16,17 +16,31 @@ public final class Relaunch {
     public static Process start(File packDir, String code) throws IOException { return start(packDir, code, null); }
 
     public static Process start(File packDir, String code, String name) throws IOException {
-        List<String> cmd = command(packDir, code, name);
+
+        PackRun.Run run = null;
+        if (packDir != null) {
+            try { PackRun.tidy_all(packDir); } catch (RuntimeException e) { OpenHouseMod.LOG.warn("couldn't tidy the old mod packs: {}", e.toString()); }
+            run = PackRun.open(packDir);
+        }
+        List<String> cmd = command(run != null ? run.dir : packDir, code, name);
+        if (run != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.run=" + run.token);
 
         handoff = openhouse.gate.Speed.on("handoff") ? Handoff.make() : null;
         if (handoff != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.handoff=" + handoff.getAbsolutePath());
         File log = new File(OpenHouseMod.dataDir(), "restart.log");
         log.getParentFile().mkdirs();
-        Process p = new ProcessBuilder(cmd)
-                .directory(new File(System.getProperty("user.dir")))
-                .redirectErrorStream(true)
-                .redirectOutput(log)
-                .start();
+        Process p;
+        try {
+            p = new ProcessBuilder(cmd)
+                    .directory(new File(System.getProperty("user.dir")))
+                    .redirectErrorStream(true)
+                    .redirectOutput(log)
+                    .start();
+        } catch (IOException e) {
+            if (run != null) OpenHousePreLaunch.deleteTree(run.dir);
+            throw e;
+        }
+        if (run != null) run.started(p.pid());
         openhouse.OhCrash.note("restarting the game " + (name != null ? "into its " + name + " mods" : packDir == null ? "with its own mods for room " + code : "into room " + code + "'s mods"));
         if (name != null) OpenHouseMod.LOG.info("restarting with the {} mods from {}", name, packDir);
         else if (packDir == null) OpenHouseMod.LOG.info("restarting into room {} with this game's own mods", code);
@@ -42,7 +56,7 @@ public final class Relaunch {
                 new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath()));
         String home = System.getProperty("openhouse.home");
         for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=")
+            if (a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=") || a.startsWith("-Dopenhouse.run=")
                     || a.startsWith("-Dopenhouse.window=") || a.startsWith("-Dopenhouse.modupdate=") || a.startsWith("-agentlib:jdwp") || a.startsWith("-Xrunjdwp")) continue;
             if (a.startsWith("-Dfabric.modsFolder=") && (packDir != null || inPack)) continue;
             if (a.startsWith("-Djava.library.path=")) a = "-Djava.library.path=" + stableNatives(a.substring("-Djava.library.path=".length()));
@@ -101,6 +115,8 @@ public final class Relaunch {
         cmd.removeIf(a -> (a.startsWith("-XX:SharedArchiveFile=") || a.startsWith("-XX:ArchiveClassesAtExit=")) && a.contains(ARCHIVE)
                 || a.equals("-XX:+AutoCreateSharedArchive") || a.equals("-Xlog:cds*=off"));
         for (String a : cmd) if (a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit") || a.startsWith("-Xshare")) return;
+
+        for (String a : cmd) if (a.startsWith("-javaagent") || a.startsWith("-agentpath") || a.startsWith("-agentlib")) return;
 
         if (cp != null) for (String e : cp.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
             File f = new File(e);

@@ -1,0 +1,289 @@
+package openhouse.mod;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.metadata.ModOrigin;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+final class SortPre {
+    private SortPre() { }
+
+    static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
+    static final String GUARD = "openhouse.sorted", OWN = "openhouse";
+
+    static File notes_file(File data) { return new File(data, "sort.properties"); }
+
+    static void run() throws Exception {
+        if (!System.getProperty("openhouse.pack", "").isEmpty() || Boolean.getBoolean("openhouse.nodropin")) return;
+        String copy = openhouse.gate.Gate.copy();
+
+        if (!(copy.isEmpty() || copy.equals("7") || copy.equals("731") || copy.equals("730"))) return;
+        File gd = FabricLoader.getInstance().getGameDir().toFile(), data = new File(gd, OWN), nf = notes_file(data);
+        String prop = System.getProperty("fabric.modsFolder", "");
+        File mods = prop.isEmpty() ? new File(gd, "mods") : new File(prop), ov = new File(mods, DropIn.FOLDER);
+        Properties notes = load(nf), was = (Properties) notes.clone();
+        List<File> aside = new ArrayList<>();
+        try { sort(mods, ov, data, copy, notes, aside); }
+        finally { if (!notes.equals(was)) save(nf, notes); }
+        if (!aside.isEmpty()) restart(aside, data);
+    }
+
+    static void sort(File mods, File ov, File data, String copy, Properties notes, List<File> aside) {
+        finish(mods, ov, notes);
+        File[] f = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (f == null) return;
+        java.util.Arrays.sort(f);
+        File self = null;
+        try { self = openhouse.Rtc.self().getAbsoluteFile(); } catch (Exception ignored) { }
+        List<File> jars = new ArrayList<>();
+        for (File x : f) if (x.isFile() && !x.getAbsoluteFile().equals(self)) jars.add(x);
+        String gv = FabricLoader.getInstance().getModContainer("minecraft").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
+        Set<String> used = new HashSet<>();
+        Map<File, String> go = pick(jars, ov, copy, openhouse.Version.VERSION + "|" + gv + "|", notes, used, () -> {
+            try { return game(copy, data, gv); }
+            catch (Throwable t) { LOG.info("couldn't read this game's jars to sort mods/: {}", t.toString()); return null; }
+        });
+        notes.keySet().removeIf(k -> ((String) k).startsWith("v|") && !used.contains(k));
+        if (go.isEmpty()) return;
+        Set<File> running = running();
+        List<File> held = new ArrayList<>();
+        for (Map.Entry<File, String> e : go.entrySet()) {
+            File x = e.getKey();
+            String sz = String.valueOf(x.length());
+
+            if (running != null && !running.contains(x.toPath().toAbsolutePath().normalize().toFile())) {
+                try { ov.mkdirs(); Files.move(x.toPath(), new File(ov, x.getName()).toPath()); moved(notes, x.getName(), sz, e.getValue()); continue; }
+                catch (Exception busy) { }
+            }
+            held.add(x);
+        }
+        if (held.isEmpty()) return;
+        boolean can = false;
+        try { can = openhouse.Rtc.self().isFile(); } catch (Exception ignored) { }
+        if ("tried".equals(System.getProperty(GUARD)) || !can) {
+            for (File x : held) LOG.warn("{} is a mod for BTA {} and couldn't be moved to mods/{} this start: move it there yourself", x.getName(), go.get(x), DropIn.FOLDER);
+            return;
+        }
+        for (File x : held) {
+            String pv = notes.getProperty("pending|" + x.getName());
+            notes.setProperty("pending|" + x.getName(), x.length() + "|" + (pv == null ? "0" : pv.split("\\|")[1]) + "|" + go.get(x));
+            LOG.info("{} is a mod for BTA {}: moving it to mods/{}, where it runs translated. the game starts again for it", x.getName(), go.get(x), DropIn.FOLDER);
+        }
+        aside.addAll(held);
+    }
+
+    static Map<File, String> pick(List<File> jars, File ov, String copy, String pre, Properties notes, Set<String> used, java.util.function.Supplier<G> game) {
+        Map<File, String> out = new LinkedHashMap<>();
+        G g = null;
+        boolean asked = false;
+        for (File x : jars) {
+            String n = x.getName(), sz = String.valueOf(x.length()), kept = notes.getProperty("keep|" + n);
+            if (kept != null) { if (kept.equals(sz)) continue; notes.remove("keep|" + n); }
+
+            if (sz.equals(notes.getProperty("moved|" + n))) {
+                notes.remove("moved|" + n);
+                notes.setProperty("keep|" + n, sz);
+                LOG.info("{} is back in mods/ after it was moved to mods/{}: left where you put it from now on", n, DropIn.FOLDER);
+                continue;
+            }
+
+            if (new File(ov, n).exists() || new File(x.getPath() + ".disabled").exists()) continue;
+            String k = "v|" + pre + n + "|" + sz + "|" + x.lastModified(), v = notes.getProperty(k);
+            if (v == null) {
+                if (!asked) { asked = true; g = game.get(); }
+                if (g == null) continue;
+                v = verdict(x, copy, g);
+                if (v == null) continue;
+                notes.setProperty(k, v.isEmpty() ? "-" : v);
+            } else if (v.equals("-")) v = "";
+            used.add(k);
+            if (!v.isEmpty()) out.put(x, v);
+        }
+        if (out.isEmpty()) return out;
+
+        if (copy.isEmpty()) {
+            Map<String, Integer> cnt = new HashMap<>();
+            Map<File, String> ids = new HashMap<>();
+            for (File x : jars) { String id = DropIn.mod_id(x); if (id != null) { ids.put(x, id); cnt.merge(id, 1, Integer::sum); } }
+            out.keySet().removeIf(x -> ids.get(x) != null && cnt.get(ids.get(x)) > 1);
+        }
+
+        if (!out.isEmpty()) {
+            List<Set<String>> keys = openhouse.ModShare.bridge_keys(jars);
+            out.keySet().removeIf(x -> openhouse.ModShare.original_of(x, keys));
+        }
+        return out;
+    }
+
+    static String verdict(File x, String copy, G g) {
+        try {
+            String id = DropIn.mod_id(x);
+
+            if (id == null || OWN.equals(id) || openhouse.vt.Live.is_lib(x)) return "";
+            String up = openhouse.vt.Up.source(Files.readAllBytes(x.toPath()), g::has);
+            if (up != null) return up.equals("71") ? "7.1" : "7.2";
+            if (copy.isEmpty()) return DropIn.why_old(x, g.jars, g.no_srv, g.newer) != null ? "7.3" : "";
+            String why = openhouse.vt.Live.why_foreign(x, g.jars);
+            if (why != null && g.no_srv && why.startsWith("net/minecraft/server/")) why = null;
+            return why != null ? "8.0" : "";
+        } catch (Throwable t) {
+            LOG.info("couldn't tell which BTA {} is for: {}", x.getName(), t.toString());
+            return null;
+        }
+    }
+
+    static final class G {
+        final List<File> jars = new ArrayList<>();
+        boolean no_srv, newer;
+        private Set<String> names;
+
+        boolean has(String cls) {
+            if (names == null) {
+                names = new HashSet<>();
+                for (File j : jars) try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) {
+                    for (java.util.Enumeration<? extends java.util.zip.ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                        String n = e.nextElement().getName();
+                        if (n.endsWith(".class")) names.add(n.substring(0, n.length() - 6));
+                    }
+                } catch (Exception ignored) { }
+            }
+            return names.contains(cls);
+        }
+    }
+
+    static G prep(String copy, List<File> jars, boolean no_srv, boolean newer) throws java.io.IOException {
+
+        openhouse.vt.Live.copy(copy.isEmpty() ? "8" : copy);
+        G g = new G();
+        g.jars.addAll(jars);
+        g.no_srv = no_srv;
+        g.newer = newer;
+        return g;
+    }
+
+    static G game(String copy, File data, String gv) throws Exception {
+        List<File> l = new ArrayList<>();
+        try {
+            ModContainer mc = FabricLoader.getInstance().getModContainer("minecraft").orElse(null);
+            if (mc != null) for (java.nio.file.Path p : mc.getOrigin().getPaths()) {
+                try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(p.toFile())) { if (z.getEntry("net/minecraft/client/Minecraft.class") != null) { l.add(p.toFile()); break; } }
+                catch (Exception notajar) { }
+            }
+        } catch (Throwable old_loader) { }
+        if (l.isEmpty()) {
+            java.net.URL u = SortPre.class.getClassLoader().getResource("net/minecraft/client/Minecraft.class");
+            String s = u == null ? "" : u.toString();
+            if (s.startsWith("jar:file:") && s.contains("!/")) l.add(new File(new java.net.URI(s.substring(4, s.indexOf("!/")))));
+        }
+        if (l.isEmpty()) return null;
+        File srv = openhouse.Rtc.btaServerIfThere(new File(data, "lib"), gv);
+        if (srv != null) l.add(srv);
+        openhouse.Bta.V v = openhouse.Bta.byName(gv);
+        return prep(copy, l, srv == null, v != null && v.is8() && v.server_sha == null);
+    }
+
+    static Set<File> running() {
+        try {
+            Set<File> s = new HashSet<>();
+            for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
+                ModOrigin o = c.getOrigin();
+                if (o.getKind() == ModOrigin.Kind.PATH) for (java.nio.file.Path p : o.getPaths()) s.add(p.toAbsolutePath().normalize().toFile());
+            }
+            return s;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static void finish(File mods, File ov, Properties notes) {
+        for (String k : notes.stringPropertyNames()) {
+            if (!k.startsWith("pending|")) continue;
+            String n = k.substring(8);
+            String[] p = notes.getProperty(k).split("\\|");
+            if (p.length < 3) { notes.remove(k); continue; }
+            File off = new File(mods, n + ".disabled"), x = new File(mods, n), to = new File(ov, n);
+            if (off.isFile() && String.valueOf(off.length()).equals(p[0])) {
+                notes.remove(k);
+                if (to.exists()) { LOG.info("{} is in mods/{} already: the copy from mods/ stays set aside as {}", n, DropIn.FOLDER, off.getName()); continue; }
+                try { ov.mkdirs(); Files.move(off.toPath(), to.toPath()); moved(notes, n, p[0], p[2]); }
+                catch (Exception e) { LOG.warn("couldn't move {} on to mods/{}: {}. it's set aside as {}", n, DropIn.FOLDER, e.toString(), off.getName()); }
+                continue;
+            }
+            if (x.isFile() && String.valueOf(x.length()).equals(p[0])) {
+
+                int t = 1;
+                try { t = Integer.parseInt(p[1]) + 1; } catch (NumberFormatException ignored) { }
+                if (t < 2) { notes.setProperty(k, p[0] + "|" + t + "|" + p[2]); continue; }
+                notes.remove(k);
+                notes.setProperty("keep|" + n, p[0]);
+                LOG.warn("{} is a mod for BTA {} and couldn't be moved out of mods/ twice now: left there. move it to mods/{} yourself", n, p[2], DropIn.FOLDER);
+                continue;
+            }
+            notes.remove(k);
+        }
+    }
+
+    static void moved(Properties notes, String n, String sz, String bta) {
+        notes.setProperty("moved|" + n, sz);
+        notes.setProperty("tell|" + n, bta);
+        LOG.info("{} is a mod for BTA {}: moved it to mods/{}, it runs translated", n, bta, DropIn.FOLDER);
+    }
+
+    static void restart(List<File> aside, File data) throws Exception {
+        File work = new File(data, "openhouse-modswap.jar");
+        work.getParentFile().mkdirs();
+        Files.copy(openhouse.Rtc.self().toPath(), work.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        List<String> again = Relaunch.command(null, null);
+        int at = again.indexOf("-cp");
+        again.add(at < 0 ? 1 : at, "-D" + GUARD + "=tried");
+        List<String> cmd = new ArrayList<>(java.util.Arrays.asList(
+                new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath(), "-Xmx64m", "-Djava.awt.headless=true",
+                "-cp", work.getAbsolutePath(), "openhouse.ModSwap",
+                new File(data, "update.log").getAbsolutePath(), new File(data, "restart.log").getAbsolutePath(),
+                new File(System.getProperty("user.dir")).getAbsolutePath(), new File(data, "backups/mods").getAbsolutePath()));
+        for (File x : aside) { cmd.add(x.getAbsolutePath()); cmd.add("-"); }
+        cmd.add("--");
+        cmd.addAll(again);
+        new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(data, "modswap.out")).start();
+        System.exit(0);
+    }
+
+    static void say() {
+        try {
+            if (OpenHouseMod.PACK.isEmpty()) return;
+            File nf = notes_file(OpenHouseMod.dataDir());
+            Properties p = load(nf);
+            List<String> n = new ArrayList<>(), bta = new ArrayList<>();
+            for (String k : p.stringPropertyNames()) if (k.startsWith("tell|")) { n.add(k.substring(5)); bta.add(p.getProperty(k)); }
+            if (n.isEmpty() || BackupSpace.notice != null) return;
+            BackupSpace.notice = n.size() == 1 ? "Moved " + n.get(0) + " (a mod for BTA " + bta.get(0) + ") to mods/" + DropIn.FOLDER + ": it runs translated"
+                    : "Moved " + n.size() + " mods made for other BTA versions to mods/" + DropIn.FOLDER + ": they run translated";
+            p.keySet().removeIf(k -> ((String) k).startsWith("tell|"));
+            save(nf, p);
+        } catch (Throwable ignored) { }
+    }
+
+    static Properties load(File f) {
+        Properties p = new Properties();
+        try (java.io.InputStream in = Files.newInputStream(f.toPath())) { p.load(in); } catch (Exception ignored) { }
+        return p;
+    }
+
+    static void save(File f, Properties p) {
+        try {
+            f.getParentFile().mkdirs();
+            try (java.io.OutputStream o = Files.newOutputStream(f.toPath())) { p.store(o, null); }
+        } catch (Exception e) { LOG.info("couldn't keep {}: {}", f.getName(), e.toString()); }
+    }
+}

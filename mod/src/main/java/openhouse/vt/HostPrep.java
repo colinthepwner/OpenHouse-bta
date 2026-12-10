@@ -22,7 +22,25 @@ import java.util.zip.ZipFile;
 public final class HostPrep {
     private HostPrep() { }
 
-    public static void main(String[] a) {
+    public interface Sealer {
+        String ext();
+        String install(File data) throws IOException;
+        void seal(File out, File plain, String name, File orig, File data) throws IOException;
+    }
+
+    static final Sealer NONE = new Sealer() {
+        public String ext() { return ""; }
+        public String install(File data) { return ""; }
+        public void seal(File out, File plain, String name, File orig, File data) throws IOException {
+            Files.move(plain.toPath(), new File(out, name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+    };
+    static Sealer seal = NONE;
+
+    public static void main(String[] a) { main(a, NONE); }
+
+    public static void main(String[] a, Sealer s) {
+        seal = s;
         int rc = 0;
         try { run(a); }
         catch (Throwable t) { System.out.println("@fail " + t); t.printStackTrace(System.out); rc = 1; }
@@ -37,7 +55,12 @@ public final class HostPrep {
         for (int i = 4; i < a.length; i++) mods.add(new File(a[i]));
         out.mkdirs();
 
-        StringBuilder k = new StringBuilder(a[2]);
+        String dd = System.getProperty("openhouse.dataDir", "");
+        File data = dd.isEmpty() ? out.getAbsoluteFile().getParentFile() : new File(dd);
+        File[] plain = seal == NONE ? null : out.listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part"));
+        if (plain != null) for (File f : plain) f.delete();
+
+        StringBuilder k = new StringBuilder(a[2]).append('|').append(seal.install(data));
         for (File f : game) k.append('|').append(f.getName()).append(':').append(f.length());
         for (File f : mods) k.append('|').append(f.getName()).append(':').append(f.length()).append(':').append(f.lastModified());
         String key = k.toString();
@@ -75,17 +98,18 @@ public final class HostPrep {
             said.add("@say mods/" + m.getName() + " and mods/" + by.getName() + " are the same mod. " + by.getName() + " is the " + (was_old.contains(m) && !was_old.contains(by) ? "one made for this BTA" : "newer one") + ", so the other is left out of this run.");
         }
         built_on(fits, old);
-        File[] stale = out.listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part"));
+        File[] stale = out.listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part") || (!seal.ext().isEmpty() && n.endsWith(seal.ext())));
         if (stale != null) for (File f : stale) f.delete();
         if (!old.isEmpty()) {
             Live.begin(old);
             File stubs = new File(out, Live.PACK_STUBS), libs7 = new File(out, Live.PACK_LIBS7);
             try {
                 for (File m : old) {
-                    File to = new File(out, m.getName()), tmp = new File(out, m.getName() + ".part");
+                    File to = new File(out, m.getName() + seal.ext()), tmp = new File(out, m.getName() + ".part");
                     try {
                         Live.Result r = Live.mod(m, tmp, g, System.out::println);
-                        Files.move(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        seal.seal(out, tmp, m.getName(), m, data);
+                        tmp.delete();
                         said.add("@from " + m.getAbsolutePath());
                         said.add("@use " + to.getAbsolutePath());
                         said.add("@say mods/" + m.getName() + " is for an older BTA: the server runs a copy made for this one. Players get the file as it is.");
@@ -102,8 +126,15 @@ public final class HostPrep {
             } finally {
                 Live.end(stubs);
             }
-            if (stubs.isFile()) said.add("@use " + stubs.getAbsolutePath());
-            if (libs7.isFile()) said.add("@use " + libs7.getAbsolutePath());
+
+            for (File x : new File[] { stubs, libs7 }) {
+                if (!x.isFile()) continue;
+                File tmp = new File(out, x.getName() + ".part");
+                Files.move(x.toPath(), tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                try { seal.seal(out, tmp, x.getName(), null, data); }
+                finally { tmp.delete(); }
+                said.add("@use " + new File(out, x.getName() + seal.ext()).getAbsolutePath());
+            }
         }
         for (String l : said) System.out.println(l);
         List<String> keep = new ArrayList<>();

@@ -81,6 +81,95 @@ public final class Update {
     }
 
     static final String LIST_API = "https://api.github.com/repos/colinthepwner/OpenHouse-bta/releases?per_page=30";
+
+    static final String FEED = System.getProperty("openhouse.update.feed");
+    static String list_api() { return FEED != null ? FEED + "releases.json" : LIST_API; }
+    static String downloads() { return FEED != null ? FEED : DOWNLOADS; }
+
+    static final String LATEST_WEB = "https://github.com/colinthepwner/OpenHouse-bta/releases/latest";
+    public static final long PROBE_MS = Long.getLong("openhouse.update.every", 300) * 1000L;
+    static final int FULL = 6;
+
+    public static String latest_tag() throws IOException {
+        if (FEED != null) {
+            HttpURLConnection c = open(list_api(), null);
+            String body;
+            try (InputStream in = c.getInputStream()) { body = new String(readAll(in, 4 << 20), StandardCharsets.UTF_8); }
+            String best = null;
+            Object all = Json.parse(body);
+            if (all instanceof List) for (Object o : (List<?>) all) {
+                Map<String, Object> r = Json.obj(o);
+                if (r == null || Boolean.TRUE.equals(r.get("prerelease")) || Boolean.TRUE.equals(r.get("draft"))) continue;
+                String v = Version.base(Json.str(r.get("tag_name")));
+                if (v != null && (best == null || Version.compare(v, best) > 0)) best = v;
+            }
+            return best;
+        }
+        HttpURLConnection c = (HttpURLConnection) new URL(LATEST_WEB).openConnection();
+        c.setConnectTimeout(6000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("User-Agent", "OpenHouse/" + Version.VERSION);
+        c.setInstanceFollowRedirects(false);
+        try {
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            int i = loc == null ? -1 : loc.lastIndexOf("/tag/");
+            if (code / 100 != 3 || i < 0) throw new IOException("HTTP " + code + " from github.com");
+            return Version.base(java.net.URLDecoder.decode(loc.substring(i + 5), "UTF-8"));
+        } finally { c.disconnect(); }
+    }
+
+    static volatile Runnable on_heard;
+    static volatile long heard_at;
+    public static void heard(String v) {
+        if (v == null || Version.compare(v, Version.VERSION) <= 0) return;
+        long now = System.currentTimeMillis();
+        if (now - heard_at < 120_000L) return;
+        heard_at = now;
+        Runnable r = on_heard;
+        if (r != null) r.run();
+    }
+
+    public interface Look { void run() throws Exception; }
+    static final Object WAKE = new Object();
+
+    public static void watch(String name, java.util.function.Supplier<String> have, Look look, java.util.function.Consumer<String> fail) {
+        Thread t = new Thread(() -> {
+            on_heard = () -> { synchronized (WAKE) { WAKE.notifyAll(); } };
+            int n = 1;
+            try {
+                synchronized (WAKE) { WAKE.wait(Math.min(PROBE_MS, 120_000L)); }
+                while (true) {
+                    try {
+                        boolean go = n++ % FULL == 0;
+                        if (!go) { String tag = latest_tag(); go = tag != null && Version.compare(tag, have.get()) > 0; }
+                        if (go) look.run();
+                    } catch (Exception e) { fail.accept(e.toString()); }
+                    synchronized (WAKE) { WAKE.wait(PROBE_MS); }
+                }
+            } catch (InterruptedException ignored) { }
+        }, name);
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    public static Release openhost_newest() throws IOException {
+        HttpURLConnection c = open(list_api(), "application/vnd.github+json");
+        String body;
+        try (InputStream in = c.getInputStream()) { body = new String(readAll(in, 4 << 20), StandardCharsets.UTF_8); }
+        Object all = Json.parse(body);
+        if (!(all instanceof List)) throw new IOException("GitHub's answer didn't make sense");
+        Release best = null;
+        for (Object o : (List<?>) all) {
+            Map<String, Object> r = Json.obj(o);
+            if (r == null || Boolean.TRUE.equals(r.get("prerelease")) || Boolean.TRUE.equals(r.get("draft"))) continue;
+            String v = Version.base(Json.str(r.get("tag_name")));
+            if (v == null || Version.compare(v, Version.VERSION) <= 0 || (best != null && Version.compare(v, best.version) <= 0)) continue;
+            for (Map<String, Object> a : assets(r)) if (OPENHOST_ASSET.equals(Json.str(a.get("name")))) best = release(v, a);
+        }
+        return best;
+    }
     static final java.util.regex.Pattern IMPORTANT = java.util.regex.Pattern.compile("<!--\\s*important\\s*(?::\\s*(.*?))?\\s*-->", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
 
     static volatile String why_important;
@@ -102,7 +191,7 @@ public final class Update {
     }
 
     public static List<Release> mod_all(String gameVersion) throws IOException {
-        HttpURLConnection c = open(LIST_API, "application/vnd.github+json");
+        HttpURLConnection c = open(list_api(), "application/vnd.github+json");
         String body;
         try (InputStream in = c.getInputStream()) { body = new String(readAll(in, 4 << 20), StandardCharsets.UTF_8); }
         Object all = Json.parse(body);
@@ -133,7 +222,7 @@ public final class Update {
     }
 
     static Map<String, Object> held(Map<String, Object>[] top) throws IOException {
-        HttpURLConnection c = open(LIST_API, "application/vnd.github+json");
+        HttpURLConnection c = open(list_api(), "application/vnd.github+json");
         String body;
         try (InputStream in = c.getInputStream()) { body = new String(readAll(in, 4 << 20), StandardCharsets.UTF_8); }
 
@@ -252,7 +341,7 @@ public final class Update {
 
     public interface Progress { void at(long done, long total); }
 
-    public static File download(Release r, File dir, Progress p) throws IOException { return download(r, dir, p, DOWNLOADS); }
+    public static File download(Release r, File dir, Progress p) throws IOException { return download(r, dir, p, downloads()); }
 
     public static File download(Release r, File dir, Progress p, String from) throws IOException {
         if (r.url == null || !r.url.startsWith(from)) throw new IOException("unexpected download address");
@@ -296,7 +385,14 @@ public final class Update {
         File work = new File(dataDir, "update");
         if (!work.isDirectory() && !work.mkdirs()) throw new IOException("can't create " + work);
         File swapJar = new File(work, "openhouse-swap.jar");
-        java.nio.file.Files.copy(self.toPath(), swapJar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+        for (int i = 0; ; i++) {
+            try { java.nio.file.Files.copy(self.toPath(), swapJar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); break; }
+            catch (java.nio.file.FileSystemException e) {
+                if (i >= 40) throw e;
+                try { Thread.sleep(250); } catch (InterruptedException x) { throw e; }
+            }
+        }
         List<String> cmd = new ArrayList<>();
         cmd.add(new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath());
         cmd.add("-Xmx64m");

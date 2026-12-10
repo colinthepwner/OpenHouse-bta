@@ -114,6 +114,14 @@ public final class ModCache {
         }
     }
 
+    static void purge_plain() {
+        File[] ds = packs().listFiles(File::isDirectory);
+        if (ds != null) for (File d : ds) {
+            File[] j = d.listFiles((x, n) -> n.toLowerCase().endsWith(".jar"));
+            if (j != null && j.length > 0) OpenHousePreLaunch.deleteTree(d);
+        }
+    }
+
     static void trim_packs() {
         File[] ds = packs().listFiles(f -> f.isDirectory() && new File(f, "done").isFile());
         if (ds == null || ds.length <= PACKS_CAP) return;

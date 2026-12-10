@@ -33,6 +33,15 @@ public final class Main {
             else if (a.equals("--no-update")) noUpdate = true;
             else rest.add(a);
         }
+
+        String oh = mod_beside();
+        if (oh != null) {
+            String msg = "You don't need the OpenHouse helper here: " + oh + " in this folder already does everything it does.\n"
+                    + "The helper is only for playing without a mod loader. It never loads as a mod, so you can take it out of this folder.";
+            System.out.println(msg);
+            if (!GraphicsEnvironment.isHeadless()) javax.swing.JOptionPane.showMessageDialog(null, msg, "OpenHouse helper", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
         File dir = dataDir();
 
         File base = dir.getAbsoluteFile().getParentFile();
@@ -61,6 +70,16 @@ public final class Main {
             usage();
             System.exit(2);
         }
+    }
+
+    static String mod_beside() {
+        try {
+            File me = Rtc.self();
+            if (!me.isFile()) return null;
+            File[] fs = me.getAbsoluteFile().getParentFile().listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+            if (fs != null) for (File f : fs) if (!f.equals(me.getAbsoluteFile()) && UpdateSwap.isOpenHouseMod(f)) return f.getName();
+        } catch (Exception ignored) { }
+        return null;
     }
 
     static void usage() {

@@ -13,12 +13,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class ScreenPagedIconMixin {
     @Redirect(method = "drawPagesListItems", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/ItemElement;render(Lnet/minecraft/core/item/ItemStack;II)V"), require = 0)
     private void openhouse$roomIcon(ItemElement items, ItemStack stack, int x, int y) {
-        if (stack == null || stack != RoomCodePage.icon()) { items.render(stack, x, y); return; }
+
+        String png = stack == null ? null : stack == RoomCodePage.icon() ? "/assets/openhouse/gui/code16.png"
+                : stack == openhouse.mod.PublicRoomsPage.icon() ? "/assets/openhouse/gui/publicrooms16.png" : null;
+        if (png == null) { items.render(stack, x, y); return; }
         Screen s = (Screen) (Object) this;
         net.minecraft.client.render.TextureManager tm = s.mc.textureManager;
-
-        String small = openhouse.mod.Holiday.small();
-        tm.bindTexture(tm.loadTexture(small != null ? small : openhouse.mod.Holiday.roomcode()));
+        tm.bindTexture(tm.loadTexture(png));
         s.drawTexturedModalRect(x, y, 0, 0, 16, 16, 1.0 / 16, 1.0 / 16);
     }
 }

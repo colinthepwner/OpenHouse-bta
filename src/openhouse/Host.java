@@ -136,6 +136,8 @@ public final class Host {
                     } else if (line.startsWith("WARN ")) {
                         Consumer<String> w = onWarn;
                         (w != null ? w : log).accept(line.substring(5));
+                    } else if (line.startsWith("NEWER ")) {
+                        Update.heard(line.substring(6).trim());
                     } else if (line.startsWith("TELL ")) {
                         Consumer<String> t = onTell;
                         (t != null ? t : log).accept(line.substring(5));

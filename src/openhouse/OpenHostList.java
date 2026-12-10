@@ -50,8 +50,17 @@ public final class OpenHostList {
         try { return f.getCanonicalPath(); } catch (IOException e) { return f.getAbsolutePath(); }
     }
 
+    static final String NOLIST = ".openhouse-nolist";
+    static boolean unlisted(File folder) {
+        File f;
+        try { f = folder.getCanonicalFile(); } catch (IOException | RuntimeException e) { f = folder.getAbsoluteFile(); }
+        try { for (int i = 0; f != null && i < 16; i++, f = f.getParentFile()) if (new File(f, NOLIST).exists()) return true; }
+        catch (RuntimeException ignored) { }
+        return false;
+    }
+
     public static synchronized void add(File folder) {
-        if (folder == null) return;
+        if (folder == null || unlisted(folder)) return;
         String k = key(folder);
         for (File f : lists()) {
             try {
@@ -113,6 +122,7 @@ public final class OpenHostList {
         List<Server> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (File f : cand.values()) {
+            if (unlisted(f)) continue;
             Server s = of(f);
             if (s != null && seen.add(key(s.world()))) out.add(s);
         }

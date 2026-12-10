@@ -821,6 +821,8 @@ public class Vt {
         if (!mixin && BACK) particle7(c);
         if (BACK) armour7(c);
         if (!mixin && BACK) worn_tick7(c);
+        Map<MethodNode, Integer> base0 = new HashMap<>();
+        for (MethodNode m : c.methods) base0.put(m, m.maxLocals);
         for (MethodNode m : c.methods) {
             if (m.instructions == null) continue;
             for (AbstractInsnNode in : m.instructions.toArray()) {
@@ -855,6 +857,9 @@ public class Vt {
                 else if (in instanceof InvokeDynamicInsnNode) lambda((InvokeDynamicInsnNode) in);
             }
         }
+        if (BACK) for (MethodNode m : c.methods) if (m.instructions != null && feature_wrap(m)) frames_needed = true;
+
+        if (BACK) for (MethodNode m : c.methods) if (m.instructions != null && base0.containsKey(m)) Up.tidy(m, base0.get(m));
         c.methods.addAll(late);
         late.clear();
         if (bucket_mx) bucket_self(c);
@@ -1251,6 +1256,74 @@ public class Vt {
         return true;
     }
 
+    static final String WF = "net/minecraft/core/world/generate/feature/WorldFeature", WFI = "net/minecraft/core/world/generate/feature/WorldFeatureInterface";
+    boolean not_a_feature(String x) {
+        ClassNode k = g7.get(x);
+        if (k == null || (k.access & (Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT)) != 0) return false;
+        boolean itf = false;
+        for (String o = x; o != null; ) {
+            if (o.equals(WF)) return false;
+            ClassNode n = g7.get(o);
+            if (n == null) break;
+            itf |= n.interfaces.contains(WFI);
+            o = n.superName;
+        }
+        return itf;
+    }
+    boolean feature_wrap(MethodNode m) {
+        boolean any = false;
+        for (AbstractInsnNode x : m.instructions) if (x.getOpcode() == Opcodes.NEW && not_a_feature(((TypeInsnNode) x).desc)) { any = true; break; }
+        if (!any) return false;
+
+        int top_local = m.maxLocals;
+        for (AbstractInsnNode x : m.instructions) {
+            if (x instanceof VarInsnNode v) top_local = Math.max(top_local, v.var + (v.getOpcode() == Opcodes.LLOAD || v.getOpcode() == Opcodes.DLOAD || v.getOpcode() == Opcodes.LSTORE || v.getOpcode() == Opcodes.DSTORE ? 2 : 1));
+            else if (x instanceof IincInsnNode v) top_local = Math.max(top_local, v.var + 1);
+        }
+        m.maxLocals = top_local;
+        m.maxStack = Math.max(m.maxStack, 64);
+        org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.SourceValue>[] fr;
+        try { fr = new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.SourceInterpreter()).analyze("x", m); }
+        catch (Exception e) { return false; }
+        AbstractInsnNode[] xs = m.instructions.toArray();
+        Set<AbstractInsnNode> want = new HashSet<>();
+        String wfd = "L" + WF + ";";
+        for (int i = 0; i < xs.length; i++) {
+            org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.SourceValue> f = fr[i];
+            if (f == null) continue;
+            AbstractInsnNode x = xs[i];
+            int top = f.getStackSize() - 1;
+            List<Integer> at = new ArrayList<>();
+            if (x instanceof MethodInsnNode mi) {
+                Type[] a = Type.getArgumentTypes(mi.desc);
+                for (int k = 0; k < a.length; k++) if (a[k].getDescriptor().equals(wfd)) at.add(top - (a.length - 1 - k));
+            } else if ((x.getOpcode() == Opcodes.PUTFIELD || x.getOpcode() == Opcodes.PUTSTATIC) && ((FieldInsnNode) x).desc.equals(wfd)) at.add(top);
+            else if (x.getOpcode() == Opcodes.ARETURN && Type.getReturnType(m.desc).getDescriptor().equals(wfd)) at.add(top);
+
+            for (int s : at) if (s >= 0) for (AbstractInsnNode src : f.getStack(s).insns) {
+                if (src.getOpcode() == Opcodes.DUP) {
+                    org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.SourceValue> fd = fr[m.instructions.indexOf(src)];
+                    if (fd == null || fd.getStackSize() == 0) continue;
+                    Set<AbstractInsnNode> under = fd.getStack(fd.getStackSize() - 1).insns;
+                    if (under.size() != 1) continue;
+                    src = under.iterator().next();
+                }
+                if (src.getOpcode() == Opcodes.NEW && not_a_feature(((TypeInsnNode) src).desc)) want.add(src);
+            }
+        }
+        if (want.isEmpty()) return false;
+        boolean did = false;
+        for (AbstractInsnNode x : xs) {
+            if (!(x instanceof MethodInsnNode mi) || mi.getOpcode() != Opcodes.INVOKESPECIAL || !mi.name.equals("<init>") || !not_a_feature(mi.owner)) continue;
+            AbstractInsnNode[] nd = new_dup(m, mi);
+            if (nd == null || !want.contains(nd[0])) continue;
+            m.instructions.insert(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Feature7", "wrap", "(L" + WFI + ";)" + wfd, false));
+            rewired++;
+            did = true;
+        }
+        return did;
+    }
+
     String swap_parent(ClassNode c) {
         String sup = c.superName;
         if (!BACK || sup == null || !game(sup) || !g7.containsKey(sup)) return null;
@@ -1486,13 +1559,25 @@ public class Vt {
             ClassNode sc = shim.get("openhouse/v7/S" + anc.substring(anc.lastIndexOf('/') + 1));
             if (sc == null) continue;
             String want = stat ? x.desc : "(L" + anc + ";" + x.desc.substring(1);
-            for (MethodNode m : sc.methods) if (m.name.equals("over_" + x.name) && m.desc.equals(want) && (m.access & Opcodes.ACC_STATIC) != 0) {
+            for (MethodNode m : sc.methods) if (m.name.equals("over_" + x.name) && (m.desc.equals(want) || wider(m.desc, want)) && (m.access & Opcodes.ACC_STATIC) != 0) {
                 x.setOpcode(Opcodes.INVOKESTATIC); x.owner = sc.name; x.name = m.name; x.desc = m.desc; x.itf = false;
                 rewired++;
                 return true;
             }
         }
         return false;
+    }
+
+    static boolean wider(String have, String want) {
+        Type[] h = Type.getArgumentTypes(have), w = Type.getArgumentTypes(want);
+        if (h.length != w.length || !Type.getReturnType(have).equals(Type.getReturnType(want))) return false;
+        boolean any = false;
+        for (int i = 0; i < h.length; i++) {
+            if (h[i].equals(w[i])) continue;
+            if (!h[i].getDescriptor().equals("Ljava/lang/Object;") || w[i].getSort() != Type.OBJECT) return false;
+            any = true;
+        }
+        return any;
     }
 
     AbstractInsnNode over_field(FieldInsnNode x) {
@@ -2212,6 +2297,26 @@ public class Vt {
             case Type.OBJECT: case Type.ARRAY: il.add(new InsnNode(Opcodes.ACONST_NULL)); break;
             default: il.add(new InsnNode(Opcodes.ICONST_0));
         }
+    }
+
+    boolean own_moved(MethodInsnNode x) {
+        if (GAME_JARS.isEmpty()) return false;
+        String o = x.owner;
+        Set<String> seen = new HashSet<>();
+        while (o != null && own.containsKey(o) && seen.add(o)) {
+            ClassNode k = own.get(o);
+            for (MethodNode e : k.methods) {
+                if (!e.name.equals(x.name) || !to_target(e.desc).equals(x.desc) || (e.access & Opcodes.ACC_STATIC) != 0) continue;
+                String nn = moved_name(k, x.name, x.desc);
+                if (nn == null || nn.equals(x.name)) return false;
+                x.name = nn;
+                rewired++;
+                return true;
+            }
+            String sw = swap_parent(k);
+            o = sw != null ? sw : k.superName;
+        }
+        return false;
     }
 
     boolean fwd_super(MethodNode in_m, MethodInsnNode x) {
@@ -3176,6 +3281,7 @@ public class Vt {
         if (BACK && x.getOpcode() == Opcodes.INVOKESTATIC && game(x.owner) && one_instance(x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && x.name.equals("<init>") && game(x.owner) && new_swap(in_m, x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && !x.name.equals("<init>") && fwd_super(in_m, x)) return;
+        if (BACK && x.getOpcode() == Opcodes.INVOKEVIRTUAL && own_moved(x)) return;
 
         boolean shim_own = cur_class != null && cur_class.startsWith("openhouse/v7/");
         String jdk = !shim_own && x.getOpcode() == Opcodes.INVOKESTATIC ? JDK_CALLS.get(x.owner + "." + x.name + x.desc) : null;
@@ -9090,27 +9196,29 @@ public class Vt {
     }
 
     static void load_g8_table() {
-        try (InputStream in = table("tree")) {
-            if (in == null) return;
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            for (String l; (l = r.readLine()) != null; ) {
-                String[] t = l.split(" ");
-                if (t.length < 2) continue;
-                ClassNode c = new ClassNode();
-                c.name = t[0];
-                c.superName = t[1];
-                for (int i = 2; i < t.length; i++) {
-                    if (t[i].equals("I")) c.access |= Opcodes.ACC_INTERFACE;
-                    else if (t[i].equals("F")) c.access |= Opcodes.ACC_FINAL;
-                    else if (t[i].startsWith("+")) c.interfaces.add(t[i].substring(1));
-                    else if (t[i].startsWith("E=")) {
-                        c.access |= Opcodes.ACC_ENUM;
-                        for (String n : t[i].substring(2).split(",")) if (!n.isEmpty()) c.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_ENUM, n, "L" + c.name + ";", null, null));
-                    }
+        try (InputStream in = table("tree")) { load_tree(in, G8); } catch (IOException ignored) { }
+    }
+
+    static void load_tree(InputStream in, Map<String, ClassNode> into) throws IOException {
+        if (in == null) return;
+        BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        for (String l; (l = r.readLine()) != null; ) {
+            String[] t = l.split(" ");
+            if (t.length < 2) continue;
+            ClassNode c = new ClassNode();
+            c.name = t[0];
+            c.superName = t[1];
+            for (int i = 2; i < t.length; i++) {
+                if (t[i].equals("I")) c.access |= Opcodes.ACC_INTERFACE;
+                else if (t[i].equals("F")) c.access |= Opcodes.ACC_FINAL;
+                else if (t[i].startsWith("+")) c.interfaces.add(t[i].substring(1));
+                else if (t[i].startsWith("E=")) {
+                    c.access |= Opcodes.ACC_ENUM;
+                    for (String n : t[i].substring(2).split(",")) if (!n.isEmpty()) c.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_ENUM, n, "L" + c.name + ";", null, null));
                 }
-                G8.put(c.name, c);
             }
-        } catch (IOException ignored) { }
+            into.put(c.name, c);
+        }
     }
 
     static void close_stubs() {

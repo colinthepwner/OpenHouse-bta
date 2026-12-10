@@ -117,8 +117,8 @@ public final class Chime {
         if (st == LocalServer.State.FAILED && ls_was != LocalServer.State.FAILED) play("failed");
         ls_was = st;
 
-        if (Updater.quiet != null && !update_said && mc.currentWorld == null) { update_said = true; play("update"); }
-        if (Updater.bg == Updater.Bg.READY && !ready_said) { ready_said = true; play("update_ready"); }
+        if (Updater.quiet != null && !update_said && mc.currentWorld == null && !Updater.silent) { update_said = true; play("update"); }
+        if (Updater.bg == Updater.Bg.READY && !ready_said && !Updater.silent) { ready_said = true; play("update_ready"); }
         was_mp = mp;
     }
 }

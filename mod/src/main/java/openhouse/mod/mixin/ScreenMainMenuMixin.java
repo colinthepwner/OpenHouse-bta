@@ -37,8 +37,9 @@ public abstract class ScreenMainMenuMixin {
         Screen me = (Screen) (Object) this;
 
         String bs = openhouse.mod.BackupSpace.notice;
-        if (bs != null) me.drawStringShadow(me.fontRenderer, bs, 2, 22, 0xA0A0A0);
         String s = openhouse$quiet_text();
+
+        if (bs != null) me.drawStringShadow(me.fontRenderer, bs, 2, s == null ? 12 : me.height - 10, 0xA0A0A0);
         if (s == null) return;
         int w = openhouse.mod.Txt.width(s);
         openhouse.mod.Updater.Bg st = openhouse.mod.Updater.bg;

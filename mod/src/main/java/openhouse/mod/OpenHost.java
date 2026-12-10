@@ -98,9 +98,12 @@ public final class OpenHost {
         if (!ui.equals("classic") && !pass.contains("nogui") && !pass.contains("--nogui")) pass.add(0, "nogui");
 
         int exit;
-        boolean first = true, wasUp = false;
+        boolean first = true, wasUp = System.getenv("OPENHOUSE_RESTARTED") != null;
+
+        boolean can_update = !noUpdate && (!self.getName().equals(UPDATE_COPY) || System.getenv("OPENHOUSE_PARENT_UPDATES") != null);
         while (true) {
             applyModChanges(here);
+            forget(data, mods, ServerHalp.ensure(mods, ver.name, ver.beta()));
             HERE = here;
             state("starting");
             List<String> cmd = new ArrayList<>();
@@ -117,6 +120,7 @@ public final class OpenHost {
             sort_mods(self, mods, data, loader, serverJar);
             cmd.addAll(modOptions(self, mods, data));
             cmd.add("-Dopenhouse.openhost=" + Version.VERSION);
+            if (can_update) cmd.add("-Dopenhouse.openhost.canUpdate=true");
             if (!ui.equals("console")) cmd.add("-Dopenhouse.openhost.gui=" + ui);
             if (console) cmd.add("-Dopenhouse.openhost.console=1");
             cmd.add("-Dopenhouse.parentPid=" + ProcessHandle.current().pid());
@@ -126,6 +130,8 @@ public final class OpenHost {
             StringBuilder cp = new StringBuilder();
             for (File f : loader) cp.append(f.getAbsolutePath()).append(File.pathSeparator);
             if (flat != null) cp.append(flat.getAbsolutePath()).append(File.pathSeparator);
+            File sql = ServerHalp.driver(mods, lib, progress());
+            if (sql != null) cp.append(sql.getAbsolutePath()).append(File.pathSeparator);
             cp.append(serverJar.getAbsolutePath());
             cmd.add(cp.toString());
             cmd.add("net.fabricmc.loader.impl.launch.knot.KnotServer");
@@ -153,13 +159,41 @@ public final class OpenHost {
             server = null;
             synchronized (startLines) { wasUp |= up[0]; }
             if (exit == RESTART_EXIT) { say("Restarting the server..."); continue; }
+            if (exit == UPDATE_EXIT) {
+
+                if (System.getenv("OPENHOUSE_PARENT_UPDATES") != null) System.exit(UPDATE_EXIT);
+                String[] nx = take_next(data, Version.VERSION);
+                if (nx != null && self.isFile() && !self.getName().equals(UPDATE_COPY)) {
+                    say("Updating OpenHost to " + nx[0] + " (nobody's on)...");
+                    try { run_new(self, data, here, args, new File(nx[1]), nx[0], true); }
+                    catch (Exception e) { say("(couldn't start OpenHost " + nx[0] + ": " + e + ", carrying on with " + Version.VERSION + ")"); }
+                }
+                say("Starting the server again...");
+                continue;
+            }
             boolean diedStarting;
             synchronized (startLines) { diedStarting = !up[0] && crashed[0]; }
-            if (diedStarting) {
-                List<String> sl;
-                synchronized (startLines) { sl = new ArrayList<>(startLines); }
+            List<String> sl;
+            synchronized (startLines) { sl = new ArrayList<>(startLines); }
+
+            boolean no_halp = diedStarting && ServerHalp.missing(sl) && !ServerHalp.has_halp(ServerHalp.jars(mods));
+            Set<String> no_sql = new java.util.LinkedHashSet<>();
+            if (diedStarting && !no_halp && ServerHalp.after_sqlite(mods, sl, no_sql)) {
                 report(here, new openhouse.OhCrash.Report("OpenHost", "The server couldn't start").bta(btaVer(serverJar)).mods(mods)
-                        .trace(openhouse.OhCrash.story(sl, 200)).blame(blameStart(mods, sl)).log(sl, 600), false);
+                        .trace(openhouse.OhCrash.story(sl, 200)).log(sl, 600), false);
+                openhouse.OhCrash.settle();
+                forget(data, mods, no_sql);
+                if (++failedStarts <= 15) { say("Starting again..."); continue; }
+            }
+            if (diedStarting) {
+                report(here, new openhouse.OhCrash.Report("OpenHost", "The server couldn't start").bta(btaVer(serverJar)).mods(mods)
+                        .trace(openhouse.OhCrash.story(sl, 200)).blame(no_halp ? null : blameStart(mods, sl)).log(sl, 600), false);
+                openhouse.OhCrash.settle();
+            }
+            if (no_halp && ++failedStarts <= 15) {
+                Set<String> want = new java.util.LinkedHashSet<>();
+                if (ServerHalp.after_crash(mods, ver.name, ver.beta(), sl, want)) { forget(data, mods, want); say("Starting again..."); continue; }
+                break;
             }
             if (diedStarting && ++failedStarts <= 15 && setAsideCulprits(mods, startLines)) { say("Starting again..."); continue; }
             if (crashedRunning[0] && exit != RESTART_EXIT) {
@@ -167,6 +201,7 @@ public final class OpenHost {
                 synchronized (startLines) { tl = new ArrayList<>(tail); }
                 report(here, new openhouse.OhCrash.Report("OpenHost", "The server crashed while running").bta(btaVer(serverJar)).mods(mods)
                         .trace(openhouse.OhCrash.story(tl, 200)).log(tl, 400), false);
+                openhouse.OhCrash.settle();
                 if (++runningCrashes <= 5 && setAsideRunningCrash(mods, tail)) { say("Starting again..."); continue; }
             }
             break;
@@ -398,6 +433,22 @@ public final class OpenHost {
         if (DATA == null) return;
         Map<String, String> all = left_out();
         all.put(iv[0], iv[1]);
+        write_left_out(all);
+    }
+
+    static void forget(File data, File mods, Set<String> ids) {
+        if (ids.isEmpty()) return;
+        DATA = data;
+        Map<String, String> all = left_out();
+        if (all.keySet().removeAll(ids)) write_left_out(all);
+        ServerCopy.forget(learnFile(), ids);
+        for (java.util.Iterator<File> it = PLANS.keySet().iterator(); it.hasNext(); ) {
+            String[] iv = ServerCopy.id_version(it.next());
+            if (iv != null && ids.contains(iv[0])) it.remove();
+        }
+    }
+
+    static void write_left_out(Map<String, String> all) {
         StringBuilder b = new StringBuilder("# Mods in mods/ for players' own games only: players still get them, the server runs without them.\n"
                 + "# mod id = version (a newer version gets tried again). Delete a line (or this file) to try one on the server.\n");
         for (Map.Entry<String, String> e : all.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
@@ -444,7 +495,7 @@ public final class OpenHost {
                     synchronized (lines) { r = ModCrash.refused(new ArrayList<>(lines), id); }
                     if (r != null && r.startsWith("made")) say("mods/" + j.getName() + " (" + id + ") is " + r + ", not this game. Left out of the server; players still get it, and their games leave it out too if it doesn't fit them.");
                     else if (r != null) say("mods/" + j.getName() + " (" + id + ") " + r + ", which this server runs without. Left out of the server; players still get it.");
-                    else say("mods/" + j.getName() + " (" + id + ") can't run on a server. It's for players' own games: left out of the server, players still get it.");
+                    else say("mods/" + j.getName() + " (" + id + ") stops the server from starting (what it hit is above). Left out of the server, players still get it.");
                     continue;
                 }
                 File off = new File(mods, j.getName() + ".disabled");
@@ -453,7 +504,7 @@ public final class OpenHost {
                     any = true;
                     String v = why.get(id);
                     if (v != null) say("mods/" + j.getName() + " (" + id + ") breaks " + v + ": both change the same part of the game. Set it aside as " + off.getName() + ". Put it back once one of them updates.");
-                    else say("mods/" + j.getName() + " (" + id + ") can't run on a server. It's for players' own games. Set it aside as " + off.getName() + ".");
+                    else say("mods/" + j.getName() + " (" + id + ") stops the server from starting (what it hit is above). Set it aside as " + off.getName() + ".");
                 } else {
                     say("mods/" + j.getName() + " (" + id + ") stops the server from starting, and it can't be renamed. Take it out of mods/.");
                 }
@@ -463,6 +514,8 @@ public final class OpenHost {
     }
 
     public static final int RESTART_EXIT = 75;
+
+    public static final int UPDATE_EXIT = 76;
 
     public static final String MEMORY_KEY = "openhost-memory";
 
@@ -693,8 +746,15 @@ public final class OpenHost {
     static final Set<File> DROP = new java.util.LinkedHashSet<>();
     static final Set<String> BENCH = new java.util.LinkedHashSet<>();
     static final List<File> ALSO = new ArrayList<>();
+
+    static HostRun host_run;
     static void sort_mods(File self, File mods, File data, List<File> loader, File serverJar) {
         SWAP.clear(); DROP.clear(); ALSO.clear(); BENCH.clear();
+        close_run();
+        HostRun.sweep(data);
+
+        File[] plain = new File(data, "mods-for-this-bta").listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part"));
+        if (plain != null) for (File f : plain) f.delete();
         if (ver == null || !ver.name.startsWith("8") || "false".equals(System.getProperty("openhouse.sortMods"))) return;
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null || jars.length == 0) return;
@@ -707,7 +767,8 @@ public final class OpenHost {
         StringBuilder cp = new StringBuilder(self.getAbsolutePath());
         for (File f : loader) if (f.getName().startsWith("asm")) cp.append(File.pathSeparator).append(f.getAbsolutePath());
         cmd.add(cp.toString());
-        cmd.add("openhouse.vt.HostPrep");
+        cmd.add("-Dopenhouse.dataDir=" + data.getAbsolutePath());
+        cmd.add("openhouse.mod.HostRun");
         cmd.add(out.getAbsolutePath());
         cmd.add(new File(data, "lib").getAbsolutePath());
         cmd.add(Version.VERSION + " " + self.length() + " " + self.lastModified());
@@ -737,12 +798,40 @@ public final class OpenHost {
                 }
             }
             if (p.waitFor() != 0) { SWAP.clear(); DROP.clear(); ALSO.clear(); BENCH.clear(); }
+            else open_run(data);
         } catch (IOException e) {
             SWAP.clear(); DROP.clear(); ALSO.clear(); BENCH.clear();
             say("(couldn't sort the mods by BTA version: " + e.getMessage() + ". They're loaded as they are.)");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    static void open_run(File data) throws IOException {
+        if (SWAP.isEmpty() && ALSO.isEmpty()) return;
+        List<File> sealed = new ArrayList<>(SWAP.values());
+        sealed.addAll(ALSO);
+        Map<File, File> got = new java.util.LinkedHashMap<>();
+        try { host_run = HostRun.open(data, sealed, got); }
+        catch (IOException e) { throw new IOException("the translated mods couldn't be opened (" + e.getMessage() + ")", e); }
+        SWAP.replaceAll((k, v) -> got.get(v));
+        ALSO.replaceAll(got::get);
+        if (!run_hook) {
+            run_hook = true;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+
+                Process s = server;
+                try { if (s != null) s.waitFor(60, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+                close_run();
+            }, "OpenHost run dir"));
+        }
+    }
+    static boolean run_hook;
+
+    static void close_run() {
+        HostRun r = host_run;
+        host_run = null;
+        if (r != null) r.close();
     }
 
     static List<String> modOptions(File self, File mods, File data) {
@@ -778,7 +867,8 @@ public final class OpenHost {
                 t = "false".equals(System.getProperty("openhouse.trimMods")) ? null : ServerCopy.plan(swap, null);
             }
             if (t == null) continue;
-            File to = new File(trim_dir, others.get(i).getName());
+
+            File to = swap != null && host_run != null ? new File(new File(host_run.dir, "trimmed"), swap.getName()) : new File(trim_dir, others.get(i).getName());
             try { ServerCopy.write(others.get(i), t, to); others.set(i, to); }
             catch (IOException x) {
                 say("mods/" + others.get(i).getName() + " couldn't be readied for the server (" + x.getMessage() + "), so it's left out of this run. The file stays as it is.");
@@ -1153,7 +1243,9 @@ public final class OpenHost {
         t.start();
     }
 
+    private static volatile boolean forwarding;
     private static void forwardConsole() {
+        forwarding = true;
         Thread t = new Thread(() -> {
             byte[] buf = new byte[4096];
             try {
@@ -1187,12 +1279,30 @@ public final class OpenHost {
         try {
             if (!self.isFile() || self.getName().equals(UPDATE_COPY)) return false;
             Update.state_dir = data;
-            Update.Release r = Update.openhost_to_offer();
+            Update.Release r = Update.openhost_newest();
+            if (r == null) r = Update.openhost_to_offer();
             if (r == null || !r.newer()) return false;
             say("OpenHost " + r.version + " is out (this is " + Version.VERSION + "), updating...");
             File jar = Update.download(r, new File(data, "update"), null);
-            File run = new File(self.getParentFile(), UPDATE_COPY);
-            java.nio.file.Files.copy(jar.toPath(), run.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            run_new(self, data, here, args, jar, r.version, false);
+            return true;
+        } catch (Exception e) {
+            say("(couldn't check for or get a newer OpenHost: " + (e.getMessage() == null ? e.toString() : e.getMessage()) + ", carrying on with " + Version.VERSION + ")");
+            return false;
+        }
+    }
+
+    static void run_new(File self, File data, File here, String[] args, File jar, String v, boolean restarted) throws Exception {
+        File run = new File(self.getParentFile(), UPDATE_COPY);
+        while (true) {
+
+            for (int i = 0; ; i++) {
+                try { java.nio.file.Files.copy(jar.toPath(), run.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); break; }
+                catch (java.nio.file.FileSystemException e) { if (i >= 40) throw e; Thread.sleep(250); }
+            }
+
+            Process old = swap;
+            if (old != null && old.isAlive()) { old.destroy(); old.waitFor(5, java.util.concurrent.TimeUnit.SECONDS); }
             swap = Update.startSwap(self, jar, data, Collections.singletonList(self.getAbsolutePath()), Collections.<String>emptyList(), here);
             List<String> cmd = new ArrayList<>();
             cmd.add(javaBinary());
@@ -1200,15 +1310,52 @@ public final class OpenHost {
             cmd.add("-jar");
             cmd.add(run.getAbsolutePath());
             cmd.addAll(Arrays.asList(args));
-            ProcessBuilder pb = new ProcessBuilder(cmd).directory(here).inheritIO();
-            pb.environment().put("OPENHOUSE_UPDATED", "1");
-            int code = pb.start().waitFor();
-            System.exit(code);
-            return true;
-        } catch (Exception e) {
-            say("(couldn't check for or get a newer OpenHost: " + (e.getMessage() == null ? e.toString() : e.getMessage()) + ", carrying on with " + Version.VERSION + ")");
-            return false;
+            int code;
+            do {
+
+                ProcessBuilder pb = new ProcessBuilder(cmd).directory(here).inheritIO();
+                if (forwarding) pb.redirectInput(ProcessBuilder.Redirect.PIPE);
+                pb.environment().put("OPENHOUSE_UPDATED", "1");
+                pb.environment().put("OPENHOUSE_PARENT_UPDATES", "1");
+                if (restarted) pb.environment().put("OPENHOUSE_RESTARTED", "1");
+                Process cp = pb.start();
+                if (forwarding) { server = cp; serverIn = cp.getOutputStream(); }
+                code = cp.waitFor();
+                restarted = true;
+                if (code != UPDATE_EXIT) System.exit(code);
+                String[] nx = take_next(data, v);
+                if (nx != null) { jar = new File(nx[1]); v = nx[0]; say("Updating OpenHost to " + v + " (nobody's on)..."); break; }
+                say("Starting the server again...");
+            } while (true);
         }
+    }
+
+    public static void write_next(File data, String v, File jar, String sha) throws IOException {
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("version", v);
+        p.setProperty("jar", jar.getAbsolutePath());
+        p.setProperty("sha256", sha);
+        File f = new File(data, "update/openhost-next.properties"), part = new File(f.getPath() + ".part");
+        try (OutputStream o = new java.io.FileOutputStream(part)) { p.store(o, "OpenHost to start on next"); }
+        java.nio.file.Files.move(part.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    static String[] take_next(File data, String have) {
+        File f = new File(data, "update/openhost-next.properties");
+        if (!f.isFile()) return null;
+        java.util.Properties p = new java.util.Properties();
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) { p.load(in); } catch (IOException e) { return null; }
+        finally { f.delete(); }
+        String v = p.getProperty("version"), jar = p.getProperty("jar"), sha = p.getProperty("sha256");
+        if (v == null || jar == null || sha == null || Version.compare(v, have) <= 0 || !new File(jar).isFile()) return null;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            md.update(java.nio.file.Files.readAllBytes(new File(jar).toPath()));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : md.digest()) hex.append(String.format("%02x", b & 0xff));
+            if (!hex.toString().equals(sha)) return null;
+        } catch (Exception e) { return null; }
+        return new String[] { v, jar };
     }
 
     static void removeUpdateCopy(File self) {

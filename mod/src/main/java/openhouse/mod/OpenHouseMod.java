@@ -194,6 +194,7 @@ public final class OpenHouseMod implements ClientModInitializer {
         }
 
         if (mc.currentScreen instanceof ScreenMainMenu && PACK.isEmpty()) Updater.checkInBackground();
+        if (PACK.isEmpty()) Updater.watch();
 
         if (mc.currentScreen instanceof ScreenMainMenu && !spaceChecked) {
             spaceChecked = true;

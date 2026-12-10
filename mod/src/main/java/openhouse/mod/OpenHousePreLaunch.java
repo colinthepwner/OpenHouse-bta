@@ -105,6 +105,8 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
             try { HalpLibeKeeper.ensure(); } catch (Throwable t) { LOG.warn("couldn't check for HalpLibe: {}", t.toString()); }
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
+            try { PackRun.at_start(); } catch (Throwable t) { LOG.info("couldn't tidy the last pack start: {}", t.toString()); }
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
             try { TwicePre.run(); } catch (Throwable t) { LOG.info("couldn't look for a mod that's there twice: {}", t.toString()); }
         try {
             run();

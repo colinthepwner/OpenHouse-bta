@@ -20,6 +20,8 @@ final class LanAnnounce {
 
     static synchronized void start_if_needed(MinecraftServer server, int port) {
         if (thread != null) return;
+
+        if ("off".equals(System.getProperty("openhouse.lan"))) return;
         try { Class.forName("net.minecraft.server.net.MulticastPublisher"); return; } catch (Throwable ignored) { }
         final String run = Long.toString(new java.util.Random().nextLong() & Long.MAX_VALUE, 36);
         thread = new Thread(() -> {

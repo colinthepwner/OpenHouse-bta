@@ -1541,8 +1541,9 @@ public final class HostWindow {
         whitelistBox.setText("");
         whitelistBox.addActionListener(e -> {
             boxes_touched = System.currentTimeMillis();
-            ServerRoom.get().setWhitelist(whitelistBox.isSelected());
-            note(whitelistBox.isSelected() ? "Whitelist on. Only players on it (and operators) can join." : "Whitelist off. Anyone with the code can join.");
+            boolean pub_off = ServerRoom.get().setWhitelist(whitelistBox.isSelected());
+            if (pub_off) publicBox.setSelected(false);
+            note(whitelistBox.isSelected() ? "Whitelist on. Only players on it (and operators) can join." + (pub_off ? " Taken off the public rooms list." : "") : "Whitelist off. Anyone with the code can join.");
         });
         JButton editWl = new JButton("Edit…");
         editWl.addActionListener(e -> editWhitelist());
@@ -1550,8 +1551,9 @@ public final class HostWindow {
         publicBox.addActionListener(e -> {
             boxes_touched = System.currentTimeMillis();
             ServerRoom room = ServerRoom.get();
-            room.setPublic(publicBox.isSelected());
-            note(publicBox.isSelected() ? "On the public rooms list. Anyone can see the code there and join." + (room.password.isEmpty() && !room.whitelist ? " There's no password." : "")
+            boolean wl_off = room.setPublic(publicBox.isSelected());
+            if (wl_off) whitelistBox.setSelected(false);
+            note(publicBox.isSelected() ? "On the public rooms list. Anyone can see the code there and join." + (wl_off ? " Whitelist off." : "") + (room.password.isEmpty() ? " There's no password." : "")
                     : "Off the public rooms list. The code still works for whoever has it.");
         });
         a.add(row("Public room", null, publicBox));

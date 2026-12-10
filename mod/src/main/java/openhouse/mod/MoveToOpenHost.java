@@ -49,7 +49,10 @@ public final class MoveToOpenHost {
         if (js != null) for (File j : js) {
 
             if (j.getCanonicalFile().equals(self) || "openhouse".equals(modId(j))) continue;
-            Files.copy(j.toPath(), new File(mods, j.getName()).toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+            File from = PackRun.to_hand_on(j);
+            if (from == null) continue;
+            Files.copy(from.toPath(), new File(mods, j.getName()).toPath(), StandardCopyOption.REPLACE_EXISTING);
             copied.add(j.getName());
         }
         ModSync.moved(srv, copied);

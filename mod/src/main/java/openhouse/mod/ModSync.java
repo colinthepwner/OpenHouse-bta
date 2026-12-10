@@ -45,7 +45,9 @@ final class ModSync {
         File[] gj = gameMods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (gj != null) for (File j : gj) {
             if (j.getCanonicalFile().equals(self) || "openhouse".equals(MoveToOpenHost.modId(j))) continue;
-            game.put(j.getName(), j);
+
+            File src = PackRun.to_hand_on(j);
+            if (src != null) game.put(j.getName(), src);
         }
         Map<String, String> gameIds = new LinkedHashMap<>();
         for (Map.Entry<String, File> e : game.entrySet()) gameIds.put(e.getKey(), String.valueOf(MoveToOpenHost.modId(e.getValue())));

@@ -154,10 +154,25 @@ public final class ServerMods {
     }
 
     static File sync(List<Entry> in, List<File> plain) throws IOException {
-        File dir = new File(new File(OpenHouseMod.dataDir(), "server"), "mods");
+        File legacy = new File(new File(OpenHouseMod.dataDir(), "server"), "mods"), run = PackRun.this_run();
+        if (run != null) drop_translated(legacy);
+        return sync(in, plain, run != null ? new File(run, "server-mods") : legacy, run != null);
+    }
+
+    static void drop_translated(File dir) {
+        File[] fs = dir.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        if (fs != null) for (File f : fs) if (openhouse.ModShare.translated(f)) f.delete();
+    }
+
+    static File sync(List<Entry> in, List<File> plain, File dir, boolean in_run) throws IOException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
         Set<String> names = new HashSet<>();
         for (Entry e : in) {
+
+            if (!in_run && openhouse.ModShare.translated(e.jar)) {
+                OpenHouseMod.LOG.warn("{} is a translated copy outside a pack start, so it stays out of the server", e.jar.getName());
+                continue;
+            }
             File to = new File(dir, e.jar.getName());
             names.add(to.getName());
             if (e.plan != null) {

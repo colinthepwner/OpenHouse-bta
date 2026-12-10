@@ -257,6 +257,12 @@ public final class Rtc {
         return out;
     }
 
+    static final String SQLITE_URL = "https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.50.3.0/sqlite-jdbc-3.50.3.0.jar";
+    static final String SQLITE_SHA256 = "a3f53a2aa15ae9425a9e793bbe9c8e5288febeb4b65ef5c1a4e80d4c2045cf08";
+    public static File sqlite(File dir, Consumer<String> status) throws IOException {
+        return fetchPinned(dir, SQLITE_URL, "sqlite-jdbc-3.50.3.0.jar", SQLITE_SHA256, "the SQLite database driver", status);
+    }
+
     public static List<File> babricLoader(File dir, Consumer<String> status) throws IOException {
         List<File> out = new ArrayList<>();
         for (String[] p : LOADER) {

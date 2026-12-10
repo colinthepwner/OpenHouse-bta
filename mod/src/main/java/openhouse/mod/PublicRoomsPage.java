@@ -26,6 +26,8 @@ public final class PublicRoomsPage {
 
     public static Page page_now() { return page; }
 
+    public static net.minecraft.core.item.ItemStack icon() { return page == null ? null : page.getIcon(); }
+
     public static void refresh(ScreenSelectServer screen) {
         Page p = page();
         p.clearComponents();

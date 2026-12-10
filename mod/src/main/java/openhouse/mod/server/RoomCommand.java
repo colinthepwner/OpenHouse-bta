@@ -89,12 +89,16 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
                         })
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("on")
                                 .executes(c -> {
-                                    room.setPublic(true);
+                                    boolean wl_off = room.setPublic(true);
                                     c.getSource().sendMessage("On the public rooms list now: anybody can see the code there and join."
-                                            + (room.password.isEmpty() && !room.whitelist ? " There's no password: /oh password <password> sets one." : ""));
+                                            + (wl_off ? " The whitelist is off now." : "")
+                                            + (room.password.isEmpty() ? " There's no password: /oh password <password> sets one." : ""));
                                     return 1;
                                 })
-                                .then(ArgumentBuilderLiteral.<CommandSource>literal("quiet").executes(c -> { room.setPublic(true); return 1; })))
+                                .then(ArgumentBuilderLiteral.<CommandSource>literal("quiet").executes(c -> {
+                                    if (room.setPublic(true)) c.getSource().sendMessage("The whitelist is off now: a public room is for anybody who finds it.");
+                                    return 1;
+                                })))
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("off")
                                 .executes(c -> {
                                     room.setPublic(false);
@@ -105,8 +109,8 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
                 .then(ArgumentBuilderLiteral.<CommandSource>literal("whitelist").requires(RoomCommand::owner)
                         .executes(c -> { whitelistStatus(c.getSource(), room); return 1; })
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("on").executes(c -> {
-                            room.setWhitelist(true);
-                            c.getSource().sendMessage("Whitelist on. Only listed players (and ops) can join. " + listLine(room));
+                            boolean pub_off = room.setWhitelist(true);
+                            c.getSource().sendMessage("Whitelist on. Only listed players (and ops) can join." + (pub_off ? " Taken off the public rooms list." : "") + " " + listLine(room));
                             return 1;
                         }))
                         .then(ArgumentBuilderLiteral.<CommandSource>literal("off").executes(c -> {

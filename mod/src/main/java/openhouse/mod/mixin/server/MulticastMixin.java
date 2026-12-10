@@ -30,6 +30,7 @@ public abstract class MulticastMixin {
     @Inject(method = "multicast", at = @At("HEAD"), cancellable = true, require = 0)
     private void openhouse$announce(String msg, CallbackInfo ci) {
         ci.cancel();
+        if ("off".equals(System.getProperty("openhouse.lan"))) return;
         if (!busy.compareAndSet(false, true)) return;
         final byte[] b = ("[OHS]" + run_id + "[/OHS]" + ServerRoom.lan_tag() + msg).getBytes(StandardCharsets.UTF_8);
         Thread t = new Thread(() -> {

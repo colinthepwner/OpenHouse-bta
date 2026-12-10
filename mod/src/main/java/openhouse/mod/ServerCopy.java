@@ -173,6 +173,16 @@ public final class ServerCopy {
         Map<String, Set<String>> all = learned(f);
         Set<String> s = all.computeIfAbsent(id + "@" + version, k -> new LinkedHashSet<>());
         if (!s.addAll(classes)) return false;
+        write_learned(f, all);
+        return true;
+    }
+
+    public static void forget(File f, Set<String> ids) {
+        Map<String, Set<String>> all = learned(f);
+        if (all.keySet().removeIf(k -> ids.contains(k.substring(0, Math.max(0, k.lastIndexOf('@')))))) write_learned(f, all);
+    }
+
+    static void write_learned(File f, Map<String, Set<String>> all) {
         try {
             f.getParentFile().mkdirs();
             StringBuilder b = new StringBuilder("# Startup parts of mods that can't load on a server: OpenHouse runs these mods on the server without them.\n"
@@ -180,7 +190,6 @@ public final class ServerCopy {
             for (Map.Entry<String, Set<String>> e : all.entrySet()) b.append(e.getKey()).append('=').append(String.join(",", e.getValue())).append('\n');
             java.nio.file.Files.write(f.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
         } catch (IOException ignored) { }
-        return true;
     }
 
     public static Plan plan(File jar) {

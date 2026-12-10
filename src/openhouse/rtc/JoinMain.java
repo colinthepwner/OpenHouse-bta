@@ -12,6 +12,7 @@ import dev.onvoid.webrtc.RTCDataChannelInit;
 import dev.onvoid.webrtc.RTCDataChannelObserver;
 import dev.onvoid.webrtc.RTCDataChannelState;
 import dev.onvoid.webrtc.RTCIceCandidate;
+import dev.onvoid.webrtc.RTCIceGatheringState;
 import dev.onvoid.webrtc.RTCIceServer;
 import dev.onvoid.webrtc.RTCIceTransportPolicy;
 import dev.onvoid.webrtc.RTCOfferOptions;
@@ -256,7 +257,7 @@ public final class JoinMain {
         WsClient s = signal;
         if (s == null) return;
         String text = Json.write(m);
-        debug("out " + (text.length() > 200 ? text.substring(0, 200) + "..." : text));
+        debug("out " + (text.length() > 200 && !text.contains("\"CANDIDATE\"") ? text.substring(0, 200) + "..." : text));
         try { s.send(text); } catch (IOException e) { log("signaling send failed: " + e.getMessage()); }
     }
 
@@ -350,8 +351,10 @@ public final class JoinMain {
     static final Object modTurn = new Object();
 
     static void modCommand(String line) {
+
+        boolean fold = line.startsWith("FOLDERS\t");
         Thread t = new Thread(() -> {
-            synchronized (modTurn) {
+            synchronized (fold ? foldTurn : modTurn) {
                 try {
                     if (line.equals("MODLIST")) {
                         modConnect();
@@ -374,14 +377,15 @@ public final class JoinMain {
                                 modGetKeep(item.substring(0, c), item.substring(c + 1), dir);
                             }
                         out("MODSDONE");
-                    } else if (line.startsWith("FOLDERS\t")) {
+                    } else if (fold) {
                         String[] parts = line.split("\t");
-                        out("FOLDERSDONE " + offerFolders(new java.io.File(parts[1]), parts.length > 2 ? parts[2] : null));
+                        try { out("FOLDERSDONE " + offerFolders(new java.io.File(parts[1]), parts.length > 2 ? parts[2] : null)); }
+                        finally { foldDrop(); }
                     } else if (line.equals("MODCLOSE")) {
                         modDrop();
                     }
                 } catch (Exception e) {
-                    modDrop();
+                    if (fold) foldDrop(); else modDrop();
                     out("MODSFAIL " + (e.getMessage() == null ? e.toString() : e.getMessage()));
                 }
             }
@@ -428,14 +432,41 @@ public final class JoinMain {
         Link l = modLink;
         if (l != null && l.opened && !l.closed) return;
         modInbox.clear();
-        l = new Link(null, true);
-        modLink = l;
+        modLink = mods_link(modInbox);
+    }
+
+    static final BlockingQueue<Object[]> foldInbox = new LinkedBlockingQueue<>();
+    static volatile Link foldLink;
+    static final Object foldTurn = new Object();
+
+    static Link foldConnect() throws Exception {
+        Link l = foldLink;
+        if (l != null && l.opened && !l.closed) return l;
+        foldInbox.clear();
+        return foldLink = mods_link(foldInbox);
+    }
+
+    static void foldDrop() {
+        Link l = foldLink;
+        foldLink = null;
+        if (l != null) l.close();
+    }
+
+    static Link mods_link(BlockingQueue<Object[]> inbox) throws Exception {
+        Link l = new Link(null, true);
+        l.inbox = inbox;
         if (!l.begin()) throw new IOException("can't reach the room");
         long deadline = System.currentTimeMillis() + OPEN_TIMEOUT_MS;
         synchronized (state) {
             while (!l.opened && !l.closed && System.currentTimeMillis() < deadline) state.wait(200);
         }
         if (!l.opened) { l.close(); throw new IOException("couldn't open a connection to the host for its mods"); }
+        return l;
+    }
+
+    static void send_on(Link l, String text) throws Exception {
+        if (l == null || l.dc == null || l.closed) throw new IOException("mod connection closed");
+        l.dc.send(new RTCDataChannelBuffer(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)), false));
     }
 
     static void modDrop() {
@@ -458,9 +489,9 @@ public final class JoinMain {
         int sent = 0;
         for (int from = 0; from < items.size(); from += 150) {
             java.util.List<openhouse.ShareFolders.Item> round = items.subList(from, Math.min(items.size(), from + 150));
-            modConnect();
-            modSend("FOLDERS\n" + openhouse.ShareFolders.offer(round));
-            Object[] m = modInbox.poll(30, java.util.concurrent.TimeUnit.SECONDS);
+            Link fl = foldConnect();
+            send_on(fl, "FOLDERS\n" + openhouse.ShareFolders.offer(round));
+            Object[] m = foldInbox.poll(30, java.util.concurrent.TimeUnit.SECONDS);
             if (m == null) throw new IOException("the host didn't answer about shared folders");
             if ((Boolean) m[0]) return sent;
             String answer = new String((byte[]) m[1], StandardCharsets.UTF_8).trim();
@@ -472,21 +503,20 @@ public final class JoinMain {
             }
             for (openhouse.ShareFolders.Item it : round) {
                 if (!want.contains(it.sha256)) continue;
-                if (sendFile(it)) sent++;
+                if (sendFile(fl, it)) sent++;
             }
         }
         return sent;
     }
 
-    static boolean sendFile(openhouse.ShareFolders.Item it) throws Exception {
-        modSend("FPUT " + it.sha256 + " " + it.size + " " + it.path);
-        Object[] ok = modInbox.poll(30, java.util.concurrent.TimeUnit.SECONDS);
+    static boolean sendFile(Link l, openhouse.ShareFolders.Item it) throws Exception {
+        send_on(l, "FPUT " + it.sha256 + " " + it.size + " " + it.path);
+        Object[] ok = foldInbox.poll(30, java.util.concurrent.TimeUnit.SECONDS);
         if (ok == null) throw new IOException("the host didn't answer about " + it.path);
         if ((Boolean) ok[0]) throw new IOException("unexpected bytes while offering " + it.path);
         String head = new String((byte[]) ok[1], StandardCharsets.UTF_8).trim();
         if (!head.startsWith("FOK ")) return false;
-        Link l = modLink;
-        if (l == null || l.dc == null) throw new IOException("mod connection closed");
+        if (l.dc == null) throw new IOException("mod connection closed");
         try (InputStream in = new java.io.FileInputStream(it.file)) {
             byte[] buf = new byte[16384];
             int n;
@@ -496,7 +526,7 @@ public final class JoinMain {
                 l.dc.send(new RTCDataChannelBuffer(ByteBuffer.wrap(java.util.Arrays.copyOf(buf, n)), true));
             }
         }
-        Object[] done = modInbox.poll(60, java.util.concurrent.TimeUnit.SECONDS);
+        Object[] done = foldInbox.poll(60, java.util.concurrent.TimeUnit.SECONDS);
         if (done == null) throw new IOException("the host didn't confirm " + it.path);
         String word = (Boolean) done[0] ? "" : new String((byte[]) done[1], StandardCharsets.UTF_8).trim();
         return word.startsWith("FGOT ");
@@ -602,6 +632,7 @@ public final class JoinMain {
     static final class Link implements PeerConnectionObserver {
         final Socket tcp;
         final boolean mods;
+        volatile BlockingQueue<Object[]> inbox = modInbox;
         final String cid = "dc_" + randomId(10);
         RTCPeerConnection pc;
         volatile RTCDataChannel dc;
@@ -633,7 +664,7 @@ public final class JoinMain {
 
         void send_offer(String sdp, boolean restart) {
             Map<String, Object> pl = Json.map(
-                    "sdp", Json.map("type", "offer", "sdp", sdp),
+                    "sdp", Json.map("type", "offer", "sdp", Hide.sdp(sdp)),
                     "type", "data", "connectionId", cid, "label", label(),
                     "serialization", "raw", "reliable", Boolean.TRUE,
 
@@ -750,7 +781,7 @@ public final class JoinMain {
                     ByteBuffer d = b.data;
                     byte[] bytes = new byte[d.remaining()];
                     d.get(bytes);
-                    if (mods) modInbox.offer(new Object[] { b.binary, bytes });
+                    if (mods) inbox.offer(new Object[] { b.binary, bytes });
                     else if (bytes.length > 0) { received += bytes.length; toGame.offer(bytes); }
                 }
             });
@@ -798,6 +829,7 @@ public final class JoinMain {
 
         void candidate(String mid, int index, String sdp) {
             if (!connects() || sdp == null || sdp.isEmpty()) return;
+            hide.theirs(sdp);
             RTCIceCandidate c = new RTCIceCandidate(mid, index, sdp);
             synchronized (this) {
                 if (closed) return;
@@ -831,13 +863,15 @@ public final class JoinMain {
             b.start();
         }
 
+        final Hide hide = new Hide(false, c -> sendSignal(Json.map("type", "CANDIDATE", "dst", room, "payload",
+                Json.map("candidate", Json.map("candidate", c.sdp, "sdpMid", c.sdpMid, "sdpMLineIndex", c.sdpMLineIndex),
+                         "type", "data", "connectionId", cid))));
         @Override public void onIceCandidate(RTCIceCandidate c) {
             debug("local candidate " + c.sdp);
             if (!connects() || closed) return;
-            sendSignal(Json.map("type", "CANDIDATE", "dst", room, "payload",
-                    Json.map("candidate", Json.map("candidate", c.sdp, "sdpMid", c.sdpMid, "sdpMLineIndex", c.sdpMLineIndex),
-                             "type", "data", "connectionId", cid)));
+            hide.mine(c);
         }
+        @Override public void onIceGatheringChange(RTCIceGatheringState s) { if (s == RTCIceGatheringState.COMPLETE && connects() && !closed) hide.gathered(); }
 
         @Override public void onConnectionChange(RTCPeerConnectionState s) {
             debug(cid + " connection " + s);

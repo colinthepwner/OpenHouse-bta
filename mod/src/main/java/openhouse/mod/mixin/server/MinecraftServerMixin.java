@@ -70,7 +70,8 @@ public abstract class MinecraftServerMixin {
     private void openhouse$exitCode(int code) {
 
         try { openhouse.mod.server.ServerBackups.atStop((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
-        System.exit(ServerRoom.restartRequested && ServerRoom.OPENHOST ? openhouse.mod.OpenHost.RESTART_EXIT : code);
+        System.exit(!ServerRoom.OPENHOST ? code : ServerRoom.updateRequested ? openhouse.mod.OpenHost.UPDATE_EXIT
+                : ServerRoom.restartRequested ? openhouse.mod.OpenHost.RESTART_EXIT : code);
     }
 
     @Inject(method = "stopServer", at = @At("HEAD"))

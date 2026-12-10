@@ -61,21 +61,28 @@ public final class UpdateBeforeLoad {
     static void auto() throws Exception {
         java.util.List<Update.Release> rs = Update.mod_all(Updater.gameVersion());
         if (rs.isEmpty()) return;
+
         boolean shown = !java.awt.GraphicsEnvironment.isHeadless();
+        long t0 = System.currentTimeMillis();
         javax.swing.JProgressBar bar = new javax.swing.JProgressBar(0, 100);
         javax.swing.JLabel what = new javax.swing.JLabel("Updating OpenHouse...");
         javax.swing.JDialog[] dlg = new javax.swing.JDialog[1];
-        if (shown) javax.swing.SwingUtilities.invokeAndWait(() -> {
-            javax.swing.JOptionPane pane = new javax.swing.JOptionPane(new Object[] { what, bar },
-                    javax.swing.JOptionPane.PLAIN_MESSAGE, javax.swing.JOptionPane.DEFAULT_OPTION, null, new Object[0]);
-            dlg[0] = pane.createDialog("OpenHouse");
-            dlg[0].setModal(false);
-            dlg[0].setVisible(true);
-        });
+        boolean[] up = { false };
+        Runnable show = () -> {
+            if (!shown || up[0] || System.currentTimeMillis() - t0 < 2000) return;
+            up[0] = true;
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                javax.swing.JOptionPane pane = new javax.swing.JOptionPane(new Object[] { what, bar },
+                        javax.swing.JOptionPane.PLAIN_MESSAGE, javax.swing.JOptionPane.DEFAULT_OPTION, null, new Object[0]);
+                dlg[0] = pane.createDialog("OpenHouse");
+                dlg[0].setModal(false);
+                dlg[0].setVisible(true);
+            });
+        };
         try {
             for (Update.Release r : rs) {
                 if (shown) javax.swing.SwingUtilities.invokeLater(() -> { what.setText("Updating OpenHouse to " + r.version + "..."); bar.setValue(0); });
-                File jar = Updater.download(r, (d, n) -> { if (shown && n > 0) javax.swing.SwingUtilities.invokeLater(() -> bar.setValue((int) (d * 100 / n))); });
+                File jar = Updater.download(r, (d, n) -> { show.run(); if (up[0] && n > 0) javax.swing.SwingUtilities.invokeLater(() -> bar.setValue((int) (d * 100 / n))); });
                 String why = fits(jar);
                 if (why != null) { OpenHouseMod.LOG.info("OpenHouse {} isn't for this BTA ({}): looking at the one before it", r.version, why); jar.delete(); continue; }
                 Updater.install(jar, null, true);
@@ -87,7 +94,7 @@ public final class UpdateBeforeLoad {
         }
     }
 
-    static String fits(File jar) {
+    public static String fits(File jar) {
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
             java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
             if (e == null) return "no fabric.mod.json";

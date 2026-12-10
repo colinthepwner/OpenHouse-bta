@@ -17,6 +17,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 public final class WorldGuard {
+
+    static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
     private WorldGuard() { }
 
     static final int MAX_KEEP = 40;
@@ -40,13 +42,13 @@ public final class WorldGuard {
             for (File d : all) {
                 String n = d.getName();
                 try {
-                    if (n.endsWith(".openhouse-rewind")) { deleteTree(d); OpenHouseMod.LOG.info("cleared a half-made rewind copy {}", n); continue; }
+                    if (n.endsWith(".openhouse-rewind")) { deleteTree(d); LOG.info("cleared a half-made rewind copy {}", n); continue; }
 
-                    if (isVisit(n) && !inWorld()) { deleteTree(d); OpenHouseMod.LOG.info("cleared a timeline visit left behind {}", n); continue; }
+                    if (isVisit(n) && !inWorld()) { deleteTree(d); LOG.info("cleared a timeline visit left behind {}", n); continue; }
                     if (!n.endsWith(".openhouse-old")) continue;
                     File world = new File(saves, n.substring(0, n.length() - ".openhouse-old".length()));
                     if (!world.exists()) {
-                        if (d.renameTo(world)) OpenHouseMod.LOG.info("put {} back after a rewind that didn't finish", world.getName());
+                        if (d.renameTo(world)) LOG.info("put {} back after a rewind that didn't finish", world.getName());
                     } else if (new File(world, "level.dat").isFile()) {
 
                         boolean kept = false;
@@ -59,7 +61,7 @@ public final class WorldGuard {
                         }
                     }
                 } catch (Throwable t) {
-                    OpenHouseMod.LOG.warn("couldn't tidy {}: {}", n, t.toString());
+                    LOG.warn("couldn't tidy {}: {}", n, t.toString());
                 }
             }
         }
@@ -85,7 +87,7 @@ public final class WorldGuard {
             try {
                 return backupLocked(world, why);
             } catch (Throwable t) {
-                OpenHouseMod.LOG.warn("couldn't back up the world {} ({}): {}", world.getName(), why, t.toString());
+                LOG.warn("couldn't back up the world {} ({}): {}", world.getName(), why, t.toString());
                 return null;
             }
         }
@@ -95,7 +97,7 @@ public final class WorldGuard {
         if (!new File(world, "level.dat").isFile()) return null;
 
         if (BackupSpace.pause_routine(world, why)) {
-            OpenHouseMod.LOG.info("not backing up {} ({}): low on disk space, and it's a world not played in a while", world.getName(), why);
+            LOG.info("not backing up {} ({}): low on disk space, and it's a world not played in a while", world.getName(), why);
             return null;
         }
         File root = backupsRoot(world);
@@ -123,7 +125,7 @@ public final class WorldGuard {
         Files.createDirectories(root.toPath());
         if (!roomFor(root, need)) BackupSpace.free_up(root.getParentFile());
         if (!roomFor(root, need)) {
-            OpenHouseMod.LOG.warn("not backing up {} ({}): it needs {} MB and the disk would be left with under {} MB free", world.getName(), why, need >> 20, MIN_FREE >> 20);
+            LOG.warn("not backing up {} ({}): it needs {} MB and the disk would be left with under {} MB free", world.getName(), why, need >> 20, MIN_FREE >> 20);
             return null;
         }
         for (Path f : files) {
@@ -161,7 +163,7 @@ public final class WorldGuard {
             catch (Exception e) { try { Files.copy(new File(prev, THUMB).toPath(), thumb.toPath()); } catch (Exception ignored) { } }
         }
         Files.write(new File(dest, "complete").toPath(), (why + "\n").getBytes(StandardCharsets.UTF_8));
-        OpenHouseMod.LOG.info("backed up {} ({}): {} files copied, {} unchanged, {} ms -> {}", world.getName(), why, copied, linked,
+        LOG.info("backed up {} ({}): {} files copied, {} unchanged, {} ms -> {}", world.getName(), why, copied, linked,
                 System.currentTimeMillis() - t0, dest);
         if (!no_prune) prune(world);
         return dest;
@@ -206,7 +208,7 @@ public final class WorldGuard {
         for (int i = keep.size() - 1; i >= KEEP_NEWEST && total > budget; i--) {
             deleteTree(keep.get(i));
             total -= own[i];
-            OpenHouseMod.LOG.info("backups of {} over {} MB, dropped {}", world.getName(), budget >> 20, keep.get(i).getName());
+            LOG.info("backups of {} over {} MB, dropped {}", world.getName(), budget >> 20, keep.get(i).getName());
         }
     }
 
@@ -322,7 +324,7 @@ public final class WorldGuard {
                     throw new IOException("couldn't move the loaded save in place");
                 }
                 deleteTree(old);
-                OpenHouseMod.LOG.info("replaced {} with the save loaded from the timeline", world.getName());
+                LOG.info("replaced {} with the save loaded from the timeline", world.getName());
                 prune(world);
             } finally {
                 visit_of = visit_name = null;
@@ -361,7 +363,7 @@ public final class WorldGuard {
         try {
             Files.write(new File(world, FLAG).toPath(), new byte[0]);
         } catch (IOException e) {
-            OpenHouseMod.LOG.warn("couldn't mark {} for a check after Open to Friends: {}", world.getName(), e.toString());
+            LOG.warn("couldn't mark {} for a check after Open to Friends: {}", world.getName(), e.toString());
         }
         backup(world, "before-friends");
     }
@@ -383,7 +385,7 @@ public final class WorldGuard {
                 if (b.isEmpty() || System.currentTimeMillis() - new File(b.get(0), "complete").lastModified() > 24 * 3600_000L) backupLocked(world, "daily");
             }
         } catch (Throwable t) {
-            OpenHouseMod.LOG.warn("couldn't check the world {} before opening it: {}", worldDirName, t.toString());
+            LOG.warn("couldn't check the world {} before opening it: {}", worldDirName, t.toString());
         }
     }
 
@@ -413,10 +415,10 @@ public final class WorldGuard {
         }
         Files.deleteIfExists(new File(world, FLAG).toPath());
         Files.write(new File(world, CHECKED).toPath(), CHECK_VERSION.getBytes(StandardCharsets.UTF_8));
-        OpenHouseMod.LOG.info("checked {}: {} chunks, {} damaged, {} repaired, {} restored, {} left as they were ({} ms)", world.getName(),
+        LOG.info("checked {}: {} chunks, {} damaged, {} repaired, {} restored, {} left as they were ({} ms)", world.getName(),
                 report.chunks, report.damaged, report.repaired, report.restored, report.unfixable, System.currentTimeMillis() - t0);
         if (report.damaged == 0) return;
-        for (String l : report.lines) OpenHouseMod.LOG.info("  {}", l);
+        for (String l : report.lines) LOG.info("  {}", l);
         String stamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date());
         File txt = new File(backupsRoot(world), "repair-" + stamp + ".txt");
         try {

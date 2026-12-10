@@ -31,6 +31,7 @@ final class DropIn {
     }
 
     static boolean wanted() {
+        SortPre.say();
         if (!OpenHouseMod.PACK.isEmpty() || Boolean.getBoolean("openhouse.nodropin")) return false;
         String c = openhouse.gate.Gate.copy();
 
@@ -265,7 +266,7 @@ final class DropIn {
         }
         Files.copy(self.toPath(), new File(pack, mine).toPath(), StandardCopyOption.REPLACE_EXISTING);
 
-        Lacking lack = lacking(pack);
+        Lacking lack = PackRun.with_open(pack, DropIn::lacking);
         if (lack != null) throw lack;
         return pack;
     }
@@ -311,13 +312,27 @@ final class DropIn {
     }
 
     static void sort_pack(File pack, List<ModShare.Mod> host) throws Exception {
-        if (!openhouse.gate.Gate.copy().isEmpty()) return;
         List<ModShare.Mod> mods = new ArrayList<>();
         for (ModShare.Mod m : host) {
             if (m.file == null || !m.file.endsWith(".jar") || OpenHouseMod.MOD_ID.equals(m.id) || ModShare.TEXTURE_PACK.equals(m.id) || ModShare.ORIGINAL.equals(m.id)) continue;
             if (new File(pack, m.file).isFile() && !ModTranslate.done(pack, m)) mods.add(m);
         }
         if (mods.isEmpty()) return;
+
+        String copy = openhouse.gate.Gate.copy();
+        if (!copy.isEmpty()) {
+            SortPre.G g = SortPre.game(copy, OpenHouseMod.dataDir(), LocalServer.gameVersion());
+            if (g == null) return;
+            List<ModShare.Mod> old = new ArrayList<>();
+            for (ModShare.Mod m : mods) {
+                String v = SortPre.verdict(new File(pack, m.file), copy, g);
+                if (v == null || v.isEmpty()) continue;
+                OpenHouseMod.LOG.info("the room's {} is a mod for BTA {}: translating it", m.file, v);
+                old.add(m);
+            }
+            if (!old.isEmpty()) ModTranslate.pack(pack, old);
+            return;
+        }
         openhouse.vt.Live.copy("8");
         List<File> game = ModTranslate.back_jars(pack, mods);
         List<ModShare.Mod> fits = new ArrayList<>(), old = new ArrayList<>();

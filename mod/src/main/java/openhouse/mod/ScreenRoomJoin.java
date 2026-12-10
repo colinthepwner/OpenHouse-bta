@@ -294,7 +294,7 @@ public final class ScreenRoomJoin extends Screen {
         return now - log_moved > 180_000L;
     }
 
-    private static void hang_report() {
+    static void hang_report() {
         try {
             List<String> all = Files.readAllLines(new File(OpenHouseMod.dataDir(), "restart.log").toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
             int at = -1;
@@ -660,9 +660,10 @@ public final class ScreenRoomJoin extends Screen {
                 keep.add(m.file);
                 keep.add(m.file + ".oh7");
                 keep.add(ModTranslate.orig(pack, m.file).getName());
+                keep.add(PackRun.sealed(pack, m.file).getName());
                 File have = new File(pack, m.file);
 
-                if (translate && ModTranslate.done(pack, m)) continue;
+                if (ModTranslate.done(pack, m)) continue;
 
                 File o = ModTranslate.orig(pack, m.file);
                 if (translate && o.isFile() && o.length() == m.size && m.sha256.equals(Rtc.sha256(o))) {
@@ -674,7 +675,9 @@ public final class ScreenRoomJoin extends Screen {
                 if (ModCache.fill(have, m.sha256, m.size)) continue;
                 fetch.add(m);
             }
-            if (translate) { keep.add(ModTranslate.stubs(pack).getName()); keep.add(ModTranslate.libs(pack).getName()); keep.add(ModTranslate.libs_bta(pack).getName()); }
+            if (translate) for (File l : new File[] { ModTranslate.stubs(pack), ModTranslate.libs(pack), ModTranslate.libs_bta(pack) }) {
+                keep.add(l.getName()); keep.add(PackRun.sealed(pack, l.getName()).getName());
+            }
             File[] old = pack.listFiles();
             if (old != null) for (File f : old) if (f.isFile() && !keep.contains(f.getName())) f.delete();
             for (File f : mine) {

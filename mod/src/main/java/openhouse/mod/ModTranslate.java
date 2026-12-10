@@ -37,9 +37,9 @@ final class ModTranslate {
         for (ModShare.Mod m : host) {
             if (m.file == null || OpenHouseMod.MOD_ID.equals(m.id) || ModShare.TEXTURE_PACK.equals(m.id) || ModShare.ORIGINAL.equals(m.id)) continue;
             File f = new File(pack, m.file);
-            if (!f.isFile() || !f.getName().endsWith(".jar") || done(pack, m)) continue;
+            if (!m.file.endsWith(".jar") || done(pack, m) || !f.isFile() && !kept_orig(pack, m)) continue;
             now = m.file;
-            Files.copy(f.toPath(), orig(pack, m.file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            if (f.isFile()) Files.copy(f.toPath(), orig(pack, m.file).toPath(), StandardCopyOption.REPLACE_EXISTING);
             File tmp = new File(pack, m.file + ".part");
             try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(orig(pack, m.file));
                  java.util.zip.ZipOutputStream o = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(tmp))) {
@@ -54,10 +54,18 @@ final class ModTranslate {
                     o.closeEntry();
                 }
             }
-            Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+            try { PackRun.seal_out(pack, tmp, m.file, orig(pack, m.file)); } finally { del_tmp(tmp); }
+
+            if (!PackRun.del(f)) throw new java.io.IOException("couldn't remove " + f.getName() + ", something has it open");
             Files.write(mark(pack, m.file).toPath(), stamp(m.sha256).getBytes(StandardCharsets.UTF_8));
         }
         now = "";
+    }
+
+    static boolean kept_orig(File pack, ModShare.Mod m) {
+        File o = orig(pack, m.file);
+        try { return o.isFile() && m.sha256 != null && m.sha256.equals(Rtc.sha256(o)); } catch (java.io.IOException e) { return false; }
     }
 
     static byte[] relax_inner(byte[] jar, int depth) throws java.io.IOException {
@@ -88,7 +96,11 @@ final class ModTranslate {
     }
 
     static File mark(File pack, String file) { return new File(pack, file + ".oh7"); }
-    static String stamp(String sha) { return sha + " " + Version.VERSION + " " + vt_print(); }
+    static String stamp(String sha) { return sha + " " + Version.VERSION + " " + vt_print() + " " + install(); }
+
+    static String install() {
+        try { return PackSeal.install(OpenHouseMod.dataDir()); } catch (Exception e) { return "?"; }
+    }
 
     private static String vt_print;
     static String vt_print() {
@@ -112,13 +124,19 @@ final class ModTranslate {
     static boolean done(File pack, ModShare.Mod m) {
         try {
             File k = mark(pack, m.file);
-            return k.isFile() && new File(pack, m.file).isFile() && new String(Files.readAllBytes(k.toPath()), StandardCharsets.UTF_8).trim().equals(stamp(m.sha256));
+            return k.isFile() && PackRun.sealed(pack, m.file).isFile() && new String(Files.readAllBytes(k.toPath()), StandardCharsets.UTF_8).trim().equals(stamp(m.sha256));
         } catch (Exception e) {
             return false;
         }
     }
 
     static File orig(File pack, String file) { return new File(pack, file + ".oh8"); }
+
+    static void del_tmp(File f) {
+        if (PackRun.del(f)) return;
+        f.deleteOnExit();
+        OpenHouseMod.LOG.warn("couldn't delete {} yet, it goes when the game closes", f.getName());
+    }
     static File stubs(File pack) { return new File(pack, openhouse.vt.Live.PACK_STUBS); }
 
     static void pack(File pack, List<ModShare.Mod> host, int host_proto) throws Exception {
@@ -131,39 +149,56 @@ final class ModTranslate {
     static void back(File pack, List<ModShare.Mod> mods) throws Exception { translate(pack, mods, true); }
 
     private static void translate(File pack, List<ModShare.Mod> host, boolean back) throws Exception {
+        File lk = new File(OpenHouseMod.dataDir(), "translating-" + pack.getName() + ".lock");
+        lk.getParentFile().mkdirs();
+        synchronized (pack.getCanonicalPath().intern()) {
+            try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(lk.toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE);
+                 java.nio.channels.FileLock l = ch.lock()) {
+                translate_one(pack, host, back);
+            }
+        }
+    }
+
+    private static void translate_one(File pack, List<ModShare.Mod> host, boolean back) throws Exception {
         List<ModShare.Mod> mods = new ArrayList<>();
         boolean any = false;
         for (ModShare.Mod m : host) {
             if (m.file == null || OpenHouseMod.MOD_ID.equals(m.id) || ModShare.TEXTURE_PACK.equals(m.id) || ModShare.ORIGINAL.equals(m.id)) continue;
             File f = new File(pack, m.file);
-            if (!f.isFile() || !f.getName().endsWith(".jar")) continue;
+            boolean d = done(pack, m);
+            if (!m.file.endsWith(".jar") || !d && !f.isFile() && !kept_orig(pack, m)) continue;
             mods.add(m);
-            if (!done(pack, m)) {
+            if (!d) {
 
-                Files.copy(f.toPath(), orig(pack, m.file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+                if (f.isFile()) Files.copy(f.toPath(), orig(pack, m.file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+                String bad = ModShare.malware(orig(pack, m.file));
+                if (!bad.isEmpty()) throw new java.io.IOException(m.file + " looks like malware (" + bad + "). Nothing was started.");
                 any = true;
             } else if (!orig(pack, m.file).isFile()) throw new java.io.IOException(m.file + " was translated without its original kept");
         }
-        if (!any && stubs(pack).isFile()) return;
+        if (!any && PackRun.sealed(pack, openhouse.vt.Live.PACK_STUBS).isFile()) { drop_plain(pack, mods); return; }
 
         List<String> outs = new ArrayList<>();
-        for (ModShare.Mod m : mods) { outs.add(m.file); outs.add(mark(pack, m.file).getName()); }
-        for (String x : back ? new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS7 } : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART }) outs.add(x);
-        String ck = ModCache.key(mods, Version.VERSION + " " + vt_print() + (back ? " back" : ""));
-        if (ModCache.fill_pack(pack, ck, outs)) { OpenHouseMod.LOG.info("room's mods were translated before: used those"); return; }
+        String[] libs = back ? new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS7 } : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART };
+        for (ModShare.Mod m : mods) { outs.add(PackRun.sealed(pack, m.file).getName()); outs.add(mark(pack, m.file).getName()); }
+        for (String x : libs) outs.add(PackRun.sealed(pack, x).getName());
+        String ck = ModCache.key(mods, Version.VERSION + " " + vt_print() + " " + install() + (back ? " back" : ""));
+        if (ModCache.fill_pack(pack, ck, outs)) { drop_plain(pack, mods); OpenHouseMod.LOG.info("room's mods were translated before: used those"); return; }
         step = 0; steps = mods.size() + (back ? 0 : 3);
         openhouse.vt.Live.copy(back ? "8" : openhouse.gate.Gate.copy());
         List<File> game = back ? back_jars(pack, mods) : game_jars();
         List<File> origs = new ArrayList<>();
         for (ModShare.Mod m : mods) origs.add(orig(pack, m.file));
+
+        boolean sealed = false;
+        try {
         openhouse.vt.Live.begin(origs);
         try {
             for (ModShare.Mod m : mods) {
                 now = m.file;
-                File f = new File(pack, m.file), tmp = new File(pack, m.file + ".part");
+                File tmp = new File(pack, m.file + ".part");
                 openhouse.vt.Live.mod(orig(pack, m.file), tmp, game, s -> OpenHouseMod.LOG.info(s));
-                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                Files.write(mark(pack, m.file).toPath(), stamp(m.sha256).getBytes(StandardCharsets.UTF_8));
                 step++;
             }
             if (!back) from_8(pack, game);
@@ -177,8 +212,32 @@ final class ModTranslate {
         } finally {
             openhouse.vt.Live.end(stubs(pack));
         }
+        for (ModShare.Mod m : mods) {
+            File tmp = new File(pack, m.file + ".part");
+            PackRun.seal_out(pack, tmp, m.file, orig(pack, m.file));
+            del_tmp(tmp);
+            Files.write(mark(pack, m.file).toPath(), stamp(m.sha256).getBytes(StandardCharsets.UTF_8));
+        }
+        for (String x : libs) {
+            File p = new File(pack, x);
+            if (p.isFile()) { PackRun.seal_out(pack, p, x, null); del_tmp(p); }
+            else Files.deleteIfExists(PackRun.sealed(pack, x).toPath());
+        }
+        drop_plain(pack, mods);
+        sealed = true;
+        } finally {
+            if (!sealed) {
+                for (ModShare.Mod m : mods) new File(pack, m.file + ".part").delete();
+                for (String x : libs) new File(pack, x).delete();
+            }
+        }
         now = "";
         ModCache.keep_pack(pack, ck, outs);
+    }
+
+    static void drop_plain(File pack, List<ModShare.Mod> mods) throws java.io.IOException {
+        for (ModShare.Mod m : mods) if (PackRun.sealed(pack, m.file).isFile() && orig(pack, m.file).isFile()) Files.deleteIfExists(new File(pack, m.file).toPath());
+        for (String x : PackRun.LIBS) if (PackRun.sealed(pack, x).isFile()) Files.deleteIfExists(new File(pack, x).toPath());
     }
 
     private static void from_8(File pack, List<File> game) throws Exception {

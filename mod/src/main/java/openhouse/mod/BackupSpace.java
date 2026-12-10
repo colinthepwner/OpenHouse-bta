@@ -17,6 +17,8 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class BackupSpace {
+
+    static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
     private BackupSpace() { }
 
     public enum Kind { KEEPER, ACTIVE, FADED, FLING, BARELY }
@@ -128,10 +130,11 @@ public final class BackupSpace {
             if (n > 0) names.add(w.getName());
         }
         long freed = Math.max(0, top.getUsableSpace() - before);
-        if (freed > 0) {
-            OpenHouseMod.LOG.info("low on disk space: cleared {} MB of old backups ({})", freed >> 20, String.join(", ", names));
-            notice = String.format("Low on disk space: cleared %.1f GB of old backups (worlds not played in a while)", freed / (double) GB);
-        }
+        if (freed > 0) LOG.info("low on disk space: cleared {} MB of old backups ({})", freed >> 20, String.join(", ", names));
+
+        if (!names.isEmpty() && freed >= 100L << 20)
+            notice = freed >= GB ? String.format("Low on disk space: cleared %.1f GB of old backups", freed / (double) GB)
+                    : "Low on disk space: cleared " + (freed >> 20) + " MB of old backups";
         return freed;
     }
 

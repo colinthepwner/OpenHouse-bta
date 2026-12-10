@@ -5,6 +5,9 @@ import net.minecraft.client.gui.Screen;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class ScreenDropIn extends Screen {
     Screen back;
@@ -17,6 +20,10 @@ public final class ScreenDropIn extends Screen {
     private volatile String err;
     private boolean started;
     private long quit_at = Long.MAX_VALUE;
+
+    private Process kid;
+    private long log_len = -1, log_moved;
+    private boolean tried_again;
     private long shown_at;
 
     public ScreenDropIn(Screen back) { super(back); this.back = back; }
@@ -84,16 +91,57 @@ public final class ScreenDropIn extends Screen {
         File p = pack;
         if (p != null && quit_at == Long.MAX_VALUE && err == null) {
             try {
-                Relaunch.start(p, null, DropIn.NAME);
+                kid = Relaunch.start(p, null, DropIn.NAME);
                 quit_at = System.currentTimeMillis() + 4000;
                 skip.enabled = false;
             } catch (Exception e) { err = e.getMessage() == null ? e.toString() : e.getMessage(); pack = null; }
         }
         if (quit_at == Long.MAX_VALUE) return;
+        Process k = kid;
+        File log = new File(OpenHouseMod.dataDir(), "restart.log");
+        if (k != null && !k.isAlive()) { gave_up("The game didn't start again with them (it stopped, exit " + k.exitValue() + ")", "exited"); return; }
+        if (k != null && Relaunch.handoff != null && Handoff.crashed(log)) {
+
+            k.destroyForcibly();
+            gave_up("The game crashed starting with them", "crashed");
+            return;
+        }
+        if (k != null && Relaunch.handoff != null && hung(k, log)) {
+            k.destroyForcibly();
+            ScreenRoomJoin.hang_report();
+            if (!tried_again) {
+                tried_again = true;
+                OpenHouseMod.LOG.warn("the restarted game hung starting, trying it once more");
+                try { kid = Relaunch.start(pack, null, DropIn.NAME); quit_at = System.currentTimeMillis() + 4000; log_len = -1; }
+                catch (Exception e) { gave_up(e.getMessage() == null ? e.toString() : e.getMessage(), null); }
+            } else gave_up("The game got stuck starting with them, twice", null);
+            return;
+        }
 
         if (Relaunch.handoff != null) {
             if (Handoff.ready(Relaunch.handoff) || System.currentTimeMillis() > quit_at + 600_000L) { quit_at = Long.MAX_VALUE; mc.shutdown(); }
         } else if (System.currentTimeMillis() > quit_at) { quit_at = Long.MAX_VALUE; mc.shutdown(); }
+    }
+
+    private void gave_up(String what, String why) {
+        quit_at = Long.MAX_VALUE;
+        kid = null;
+        pack = null;
+        err = what + ". What it said is in openhouse/restart.log.";
+        skip.enabled = true;
+        OpenHouseMod.LOG.warn("{} (restart.log has the rest)", what);
+        if (why != null) try {
+            List<String> all = Files.readAllLines(new File(OpenHouseMod.dataDir(), "restart.log").toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
+            CrashReports.problem("The game restarted into the " + Rube.NAME + " mods " + why + " while starting", why, new ArrayList<>(all.subList(Math.max(0, all.size() - 200), all.size())));
+        } catch (Throwable ignored) { }
+    }
+
+    private boolean hung(Process p, File log) {
+        if (!p.isAlive() || Handoff.ready(Relaunch.handoff)) return false;
+        if (Handoff.stuck(Relaunch.handoff)) return true;
+        long n = log.length(), now = System.currentTimeMillis();
+        if (n != log_len) { log_len = n; log_moved = now; return false; }
+        return now - log_moved > 180_000L;
     }
 
     @Override public void render(int mx, int my, float pt) {

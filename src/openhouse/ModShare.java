@@ -37,11 +37,16 @@ public final class ModShare {
 
     public static List<Mod> scanFiles(List<File> files) {
         List<Mod> out = new ArrayList<>();
-        for (File f : files) {
+        for (File jar : files) {
             try {
+                File o = new File(jar.getPath() + ".oh8"), f = o.isFile() ? o : jar;
+                if (f == jar && translated(jar)) continue;
                 String id = null, version = null, name = null, env = "*";
                 try (ZipFile z = new ZipFile(f)) {
                     ZipEntry e = z.getEntry("fabric.mod.json");
+
+                    ZipEntry mf = e == null ? z.getEntry("META-INF/MANIFEST.MF") : null;
+                    if (mf != null) try (InputStream in = z.getInputStream(mf)) { if (new java.util.jar.Manifest(in).getMainAttributes().getValue("Main-Class") != null) continue; }
                     if (e != null) {
                         try (InputStream in = z.getInputStream(e)) {
                             Map<String, Object> m = Json.obj(Json.parse(new String(readAll(in), StandardCharsets.UTF_8)));
@@ -61,8 +66,8 @@ public final class ModShare {
                 }
                 if ("server".equals(env)) continue;
                 String sha = Rtc.sha256(f);
-                Mod m = new Mod(id != null ? id : f.getName(), version != null ? version : sha.substring(0, 12),
-                        name != null ? name : (id != null ? id : f.getName()), env, f.getName(), sha, f.length());
+                Mod m = new Mod(id != null ? id : jar.getName(), version != null ? version : sha.substring(0, 12),
+                        name != null ? name : (id != null ? id : jar.getName()), env, jar.getName(), sha, f.length());
                 m.path = f;
                 out.add(m);
             } catch (IOException e) {
@@ -71,6 +76,13 @@ public final class ModShare {
         }
         return out;
     }
+
+    public static boolean translated(File jar) {
+        try (ZipFile z = new ZipFile(jar)) { return z.getEntry("META-INF/openhouse-rube.properties") != null; }
+        catch (IOException e) { return false; }
+    }
+
+    public static String malware(File jar) { return ModScan.jar(jar); }
 
     public static Mod extra(File f, String id, String name) throws IOException {
         String sha = Rtc.sha256(f);

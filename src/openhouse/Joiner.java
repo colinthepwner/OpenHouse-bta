@@ -261,6 +261,7 @@ public final class Joiner {
                     }
                     if (hv == null) for (ModShare.Mod m : modList) if ("openhouse".equals(m.id)) hv = m.version;
                     hostVersion = hv;
+                    Update.heard(hv);
                     modState = ModState.LISTED;
                 } catch (RuntimeException e) {
                     modError = "the host's mod list didn't make sense";

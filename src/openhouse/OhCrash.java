@@ -149,6 +149,8 @@ public final class OhCrash {
                 }
                 frames = 0;
                 String low = t.toLowerCase(java.util.Locale.ROOT);
+
+                if (low.contains("[openhouse/info]")) continue;
                 if (low.contains("[openhouse") || low.contains("openhouse.") || low.contains("openhouse/")) return true;
 
                 if (low.contains("rube7/") || low.contains("rube7.")) return true;
@@ -342,6 +344,23 @@ public final class OhCrash {
     static final Pattern IP = Pattern.compile("(?<![Jj]ava )(?<![Vv]ersion )(?<![Vv]ersion[=:])\\b(?!127\\.|0\\.0\\.0\\.0\\b|255\\.)(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b");
     static final Pattern SECRET = Pattern.compile("(?i)(access_?token|session|password|passwd|token|secret|webhook)(\\s*[=:]\\s*|\\s+)(\"?)[^\\s\",}]+");
     static final Pattern HOOKS = Pattern.compile("https://\\S+/api/webhooks/\\S+");
+
+    static final Pattern IP6 = Pattern.compile("(?<![\\w:.])(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}(?:%\\w+)?(?![\\w:])");
+    static String ip6(String s) {
+        java.util.regex.Matcher m = IP6.matcher(s);
+        StringBuffer b = null;
+        while (m.find()) {
+            String a = m.group();
+            int colons = 0;
+            for (int i = 0; i < a.length(); i++) if (a.charAt(i) == ':') colons++;
+            if (a.equals("::1") || !(colons >= 4 || (a.contains("::") && colons >= 3))) continue;
+            if (b == null) b = new StringBuffer();
+            m.appendReplacement(b, "<ip>");
+        }
+        if (b == null) return s;
+        m.appendTail(b);
+        return b.toString();
+    }
     public static String scrub(String s) {
         if (s == null) return null;
         String home = System.getProperty("user.home"), user = System.getProperty("user.name");
@@ -349,6 +368,7 @@ public final class OhCrash {
         s = HOME.matcher(s).replaceAll("$1<user>");
         if (user != null && user.length() >= 3) s = s.replaceAll("(?i)\\b" + Pattern.quote(user) + "\\b(?=[\\\\/])", "<user>");
         s = IP.matcher(s).replaceAll("<ip>");
+        s = ip6(s);
         s = SECRET.matcher(s).replaceAll("$1$2$3<hidden>");
         s = HOOKS.matcher(s).replaceAll("<webhook>");
         return s;
@@ -606,6 +626,8 @@ public final class OhCrash {
             lastTraceKey = key;
         }
     }
+
+    public static void settle() { synchronized (soft) { for (int[] c : soft.values()) c[1] = 0; } }
 
     static final Map<String, Integer> softAt = new java.util.HashMap<>();
     public static void softFile(File f, long since) {

@@ -45,6 +45,8 @@ public final class ServerRoom {
 
     public static final String UP_MARKER = "OPENHOUSE SERVER UP";
 
+    public static final String PUB_OFF_MARKER = "This room is off the public rooms list: only whitelisted players";
+
     public static final String HOST_TOKEN_ENV = "OPENHOUSE_HOST_TOKEN";
     public static final int HOST_TOKEN_LENGTH = 16;
     private static final byte[] HOST_TOKEN = hostTokenFromEnv();
@@ -195,12 +197,15 @@ public final class ServerRoom {
     private String pub_said;
     private static int pub_cnt;
 
-    synchronized void setPublic(boolean on) {
-        if (pub == on) return;
+    synchronized boolean setPublic(boolean on) {
+        if (pub == on) return false;
         pub = on;
-        if (!LAN) save();
+        boolean wl_off = on && whitelist;
+        if (wl_off) { whitelist = false; LOG.info("Whitelist off: a public room is for anybody who finds it."); }
+        if (!LAN || wl_off) save();
         LOG.info(on ? "This room is on the public rooms list now: anybody can see its code there." : "This room is off the public rooms list.");
         lobby_push();
+        return wl_off;
     }
 
     synchronized void lobby_push() {
@@ -232,9 +237,13 @@ public final class ServerRoom {
         save();
     }
 
-    synchronized void setWhitelist(boolean on) {
+    synchronized boolean setWhitelist(boolean on) {
         whitelist = on;
+        boolean pub_off = on && pub;
+        if (pub_off) { pub = false; LOG.info(PUB_OFF_MARKER + " can join it now."); }
         save();
+        if (pub_off) lobby_push();
+        return pub_off;
     }
 
     synchronized boolean whitelistAdd(String name) {
@@ -297,6 +306,8 @@ public final class ServerRoom {
         load();
         if (LAN || OPENHOST) watchParent(server);
         if (!LAN && !OPENHOST && autoUpdate) updateInBackground();
+
+        if (OPENHOST && autoUpdate && Boolean.getBoolean("openhouse.openhost.canUpdate")) watch_openhost(server);
         if (OPENHOST) {
             windowTitle(null);
 
@@ -892,29 +903,83 @@ public final class ServerRoom {
         return null;
     }
 
+    private volatile String staged;
     private void updateInBackground() {
+        openhouse.Update.state_dir = dataDir;
         Thread t = new Thread(() -> {
-            try {
-                String mine = FabricLoader.getInstance().getModContainer("openhouse")
-                        .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
-
-                openhouse.Update.state_dir = dataDir;
-                openhouse.Update.Release r = openhouse.Update.mod_to_offer(openhouse.Update.gameVersion(mine));
-                if (r == null || !r.newer()) return;
-                File self = Rtc.self();
-                if (!self.isFile()) return;
-                LOG.info("OpenHouse {} is out (this server has {}) - downloading it", r.version, openhouse.Version.VERSION);
-                File jar = openhouse.Update.download(r, new File(dataDir, "update"), null);
-                swap = openhouse.Update.startSwap(self, jar, dataDir, java.util.Collections.singletonList(self.getParentFile().getAbsolutePath()),
-                        java.util.Collections.<String>emptyList(), new File(System.getProperty("user.dir")));
-                LOG.info("OpenHouse {} goes in when this server stops, so restart the server to use it. "
-                        + "If it isn't in after a restart, replace {} with {} yourself.", r.version, self.getName(), jar.getPath());
-            } catch (Exception e) {
-                LOG.info("couldn't check for an OpenHouse update: {}", e.toString());
-            }
+            try { server_look(); } catch (Exception e) { LOG.info("couldn't check for an OpenHouse update: {}", e.toString()); }
         }, "openhouse update check");
         t.setDaemon(true);
         t.start();
+        openhouse.Update.watch("openhouse update watch", () -> { String v = staged; return v != null ? v : openhouse.Version.VERSION; },
+                this::server_look, e -> LOG.info("couldn't check for an OpenHouse update: {}", e));
+    }
+
+    private synchronized void server_look() throws Exception {
+        String mine = FabricLoader.getInstance().getModContainer("openhouse")
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
+        File self = Rtc.self();
+        if (!self.isFile()) return;
+        for (openhouse.Update.Release r : openhouse.Update.mod_all(openhouse.Update.gameVersion(mine))) {
+            String v = staged;
+            if (v != null && openhouse.Version.compare(r.version, v) <= 0) return;
+            File jar = openhouse.Update.download(r, new File(dataDir, "update"), null);
+            String why = openhouse.mod.UpdateBeforeLoad.fits(jar);
+            if (why != null) { LOG.info("OpenHouse {} isn't for this BTA ({}): looking at the one before it", r.version, why); jar.delete(); continue; }
+
+            Process old = swap;
+            if (old != null && old.isAlive()) { old.destroy(); old.waitFor(5, java.util.concurrent.TimeUnit.SECONDS); }
+            staged = null;
+            swap = openhouse.Update.startSwap(self, jar, dataDir, java.util.Collections.singletonList(self.getParentFile().getAbsolutePath()),
+                    java.util.Collections.<String>emptyList(), new File(System.getProperty("user.dir")));
+            staged = r.version;
+            LOG.info("OpenHouse {} is out (this server has {}) and downloaded: it goes in when this server stops, so restart the server to use it. "
+                    + "If it isn't in after a restart, replace {} with {} yourself.", r.version, openhouse.Version.VERSION, self.getName(), jar.getPath());
+            return;
+        }
+    }
+
+    public static volatile boolean updateRequested;
+    static final int EMPTY_CHECKS = Integer.getInteger("openhouse.openhost.emptyChecks", 6);
+    private volatile String oh_staged;
+
+    private void watch_openhost(MinecraftServer server) {
+        openhouse.Update.state_dir = dataDir;
+        openhouse.Update.watch("openhost update watch", () -> { String v = oh_staged; return v != null ? v : openhouse.Version.VERSION; },
+                this::openhost_look, e -> LOG.info("couldn't check for a newer OpenHost: {}", e));
+        Thread t = new Thread(() -> {
+            int empty = 0;
+            try {
+                while (!updateRequested) {
+                    Thread.sleep(10_000);
+                    if (oh_staged == null) { empty = 0; continue; }
+                    int on;
+                    try { on = server.playerList.playerEntities.size(); } catch (RuntimeException e) { continue; }
+
+                    empty = on == 0 && players() == 0 ? empty + 1 : 0;
+                    if (empty < EMPTY_CHECKS) continue;
+                    LOG.info("OpenHost {} is ready and nobody's on: restarting onto it", oh_staged);
+                    updateRequested = true;
+                    server.initiateShutdown();
+                }
+            } catch (InterruptedException ignored) { }
+        }, "openhost update restart");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private synchronized void openhost_look() throws Exception {
+        openhouse.Update.Release r = openhouse.Update.openhost_newest();
+        if (r == null) return;
+        String v = oh_staged;
+        if (v != null && openhouse.Version.compare(r.version, v) <= 0) return;
+        File dir = new File(dataDir, "update");
+        File jar = openhouse.Update.download(r, dir, null);
+        File keep = new File(dir, "OpenHost-" + r.version + ".jar");
+        java.nio.file.Files.move(jar.toPath(), keep.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        openhouse.mod.OpenHost.write_next(dataDir, r.version, keep, r.sha256);
+        oh_staged = r.version;
+        LOG.info("OpenHost {} is out (this is {}): downloaded, the server restarts onto it once nobody's on", r.version, openhouse.Version.VERSION);
     }
 
     static String escapeValue(String v) {

@@ -2,6 +2,7 @@ package openhouse.mod;
 
 import openhouse.Rtc;
 import openhouse.Update;
+import openhouse.Version;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -57,7 +58,7 @@ public final class Updater {
         Thread t = new Thread(() -> {
             try {
                 File jar = download(r, (d, n) -> { if (n > 0) bg_pct = (int) (d * 100 / n); });
-                install(jar, null, false);
+                restage(jar, r.version);
                 bg = Bg.READY;
             } catch (Exception e) {
                 OpenHouseMod.LOG.info("couldn't update OpenHouse in the background: {}", e.toString());
@@ -68,6 +69,43 @@ public final class Updater {
         t.start();
     }
 
+    static volatile String staged;
+    public static volatile boolean silent;
+
+    static volatile boolean watching;
+    static void watch() {
+        if (watching) return;
+        watching = true;
+        Update.state_dir = OpenHouseMod.dataDir();
+        if (UpdateBeforeLoad.downgraded || !openhouse.OhCrash.auto_update(OpenHouseMod.gameDir())) return;
+        Update.watch("openhouse update watch", () -> { String s = staged; return s != null && Version.compare(s, Version.VERSION) > 0 ? s : Version.VERSION; },
+                Updater::look, e -> OpenHouseMod.LOG.info("couldn't look for an OpenHouse update: {}", e));
+    }
+
+    static void look() throws Exception {
+        if (bg == Bg.DOWNLOADING) return;
+        for (Update.Release r : Update.mod_all(gameVersion())) {
+            String s = staged;
+            if (s != null && Version.compare(r.version, s) <= 0) return;
+            File jar = download(r, null);
+            String why = UpdateBeforeLoad.fits(jar);
+            if (why != null) { OpenHouseMod.LOG.info("OpenHouse {} isn't for this BTA ({}): looking at the one before it", r.version, why); jar.delete(); continue; }
+            restage(jar, r.version);
+            silent = true;
+            quiet = r;
+            bg = Bg.READY;
+            UpdateBeforeLoad.remember_latest(r.version);
+            OpenHouseMod.LOG.info("OpenHouse {} came out while playing: downloaded, it goes in when BTA quits", r.version);
+            return;
+        }
+    }
+
+    static synchronized void restage(File jar, String version) throws IOException {
+        try { install(jar, null, false); }
+        catch (IOException e) { staged = null; throw e; }
+        staged = version;
+    }
+
     public static File download(Update.Release r, Update.Progress p) throws IOException {
         return Update.download(r, new File(OpenHouseMod.dataDir(), "update"), p);
     }
@@ -76,8 +114,14 @@ public final class Updater {
 
     public static void install(File newJar, String autojoin) throws IOException { install(newJar, autojoin, true); }
 
-    public static void install(File newJar, String autojoin, boolean restart) throws IOException {
+    public static synchronized void install(File newJar, String autojoin, boolean restart) throws IOException {
         File self = Rtc.self();
+
+        Process old = swap;
+        if (old != null && old.isAlive()) {
+            old.destroy();
+            try { old.waitFor(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        }
         if (!self.isFile()) throw new IOException("this game isn't running OpenHouse from a jar (development run)");
 
         List<String> folders = new ArrayList<>();

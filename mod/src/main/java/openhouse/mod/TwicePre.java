@@ -19,6 +19,8 @@ final class TwicePre {
     static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
 
     static void run() throws Exception {
+
+        try { SortPre.run(); } catch (Throwable t) { LOG.info("couldn't sort mods/ by BTA version: {}", t.toString()); }
         if (!OpenHouseMod.PACK.isEmpty() || Boolean.getBoolean("openhouse.nodropin") || !openhouse.gate.Gate.copy().isEmpty() || "tried".equals(System.getProperty("openhouse.twice"))) return;
         String prop = System.getProperty("fabric.modsFolder", "");
         File mods = prop.isEmpty() ? new File(FabricLoader.getInstance().getGameDir().toFile(), "mods") : new File(prop);
