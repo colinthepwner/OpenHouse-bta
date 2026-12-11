@@ -81,6 +81,105 @@ public final class ServerMods {
         return out;
     }
 
+    static List<Entry> for_server_bta(List<Entry> all, File server_jar, String ver) {
+        File run = PackRun.this_run();
+        if (run == null || ver == null || !ver.startsWith("8") || "false".equals(System.getProperty("openhouse.sortMods"))) return all;
+        Map<String, Entry> by_name = new LinkedHashMap<>();
+        boolean any = false;
+        for (Entry e : all) {
+            if (e.clientOnly || e.id.equals("openhouse")) continue;
+            by_name.put(e.jar.getName(), e);
+            any |= new File(e.jar.getPath() + ".oh8").isFile();
+        }
+        if (!any) return all;
+        File data = OpenHouseMod.dataDir(), in = new File(run, "server-vt-in"), opened = new File(run, "server-vt");
+        OpenHousePreLaunch.deleteTree(in);
+        OpenHousePreLaunch.deleteTree(opened);
+        in.mkdirs(); opened.mkdirs();
+        File self;
+        try { self = new File(HostRun.class.getProtectionDomain().getCodeSource().getLocation().toURI()); }
+        catch (Exception x) { OpenHouseMod.LOG.warn("older BTA mods: can't find OpenHouse's own jar ({}), the server gets the game's copies", x.toString()); return all; }
+        List<String> cmd = new ArrayList<>();
+        cmd.add(new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath());
+        cmd.add("-Xmx1G");
+        cmd.add("-cp");
+        StringBuilder cp = new StringBuilder(self.getAbsolutePath());
+        for (File f : LocalServer.loaderClasspath()) if (f.getName().startsWith("asm")) cp.append(File.pathSeparator).append(f.getAbsolutePath());
+        cmd.add(cp.toString());
+        cmd.add("-Dopenhouse.dataDir=" + data.getAbsolutePath());
+        cmd.add("openhouse.mod.HostRun");
+        cmd.add(new File(new File(data, "server"), "mods-for-this-bta").getAbsolutePath());
+        cmd.add(new File(data, "lib").getAbsolutePath());
+        cmd.add(openhouse.Version.VERSION + " " + self.length() + " " + self.lastModified());
+        cmd.add(server_jar.getAbsolutePath());
+
+        Map<File, Entry> from_of = new HashMap<>();
+        try {
+            for (Entry e : by_name.values()) {
+                File o = new File(e.jar.getPath() + ".oh8"), j = e.jar;
+                if (o.isFile()) {
+                    j = new File(in, e.jar.getName());
+                    Files.copy(o.toPath(), j.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+                } else if (openhouse.ModShare.translated(e.jar)) continue;
+                from_of.put(j.getAbsoluteFile(), e);
+                cmd.add(j.getAbsolutePath());
+            }
+        } catch (IOException x) { OpenHouseMod.LOG.warn("older BTA mods: {}, the server gets the game's copies", x.toString()); return all; }
+        Map<Entry, File> swap = new HashMap<>();
+        Set<Entry> drop = new HashSet<>();
+        List<File> also = new ArrayList<>(), sealed = new ArrayList<>();
+        File from = null;
+        try {
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    if (l.startsWith("@from ")) from = new File(l.substring(6)).getAbsoluteFile();
+                    else if (l.startsWith("@use ")) {
+                        File u = new File(l.substring(5));
+                        sealed.add(u);
+                        Entry e = from == null ? null : from_of.get(from);
+                        if (e != null) swap.put(e, u); else also.add(u);
+                        from = null;
+                    }
+                    else if (l.startsWith("@drop ")) { Entry e = from_of.get(new File(l.substring(6)).getAbsoluteFile()); if (e != null) drop.add(e); }
+                    else if (l.startsWith("@say ")) OpenHouseMod.LOG.info("Open to Friends: {}", l.substring(5).replace("mods/", ""));
+                    else if (l.startsWith("@fail ")) OpenHouseMod.LOG.warn("older BTA mods couldn't be made for the server ({}), it gets the game's copies", l.substring(6));
+                }
+            }
+            if (p.waitFor() != 0) return all;
+        } catch (IOException x) {
+            OpenHouseMod.LOG.warn("older BTA mods couldn't be made for the server ({}), it gets the game's copies", x.toString());
+            return all;
+        } catch (InterruptedException x) { Thread.currentThread().interrupt(); return all; }
+        if (swap.isEmpty() && also.isEmpty() && drop.isEmpty()) return all;
+
+        Map<File, File> plain = new HashMap<>();
+        try {
+            for (File s : sealed) {
+                String n = s.getName();
+                File to = new File(opened, n.endsWith(PackSeal.EXT) ? n.substring(0, n.length() - PackSeal.EXT.length()) : n);
+                PackSeal.unseal(data, s, to);
+                plain.put(s, to);
+            }
+        } catch (IOException x) { OpenHouseMod.LOG.warn("older BTA mods: {}, the server gets the game's copies", x.toString()); return all; }
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : all) {
+            if (drop.contains(e)) continue;
+            File s = swap.get(e);
+            if (s != null) { out.add(new Entry(e.id, e.version, e.name, plain.get(s), false)); continue; }
+
+            if (!also.isEmpty() && !e.clientOnly && openhouse.ModShare.translated(e.jar) && !new File(e.jar.getPath() + ".oh8").isFile()) continue;
+            out.add(e);
+        }
+        for (File s : also) {
+            File f = plain.get(s);
+            String[] iv = ServerCopy.id_version(f);
+            if (iv != null) out.add(new Entry(iv[0], iv[1], iv[0], f, false));
+        }
+        OpenHouseMod.LOG.info("Open to Friends: {} older BTA mod(s) get copies made for the server", swap.size());
+        return out;
+    }
+
     static File memoryFile() {
         return new File(new File(OpenHouseMod.dataDir(), "server"), "client-side-mods.properties");
     }

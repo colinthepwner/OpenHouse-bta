@@ -207,12 +207,13 @@ public final class LocalServer {
             }
             Runtime.getRuntime().addShutdownHook(new Thread(() -> stopAndWait(30000, false), "openhouse local server stop"));
 
-            Map<String, String> crashers = ServerMods.serverCrashers(mods);
+            List<ServerMods.Entry> smods = ServerMods.for_server_bta(mods, serverJar, gameVersion());
+            Map<String, String> crashers = ServerMods.serverCrashers(smods);
             for (Map.Entry<String, String> c : crashers.entrySet())
                 OpenHouseMod.LOG.info("keeping {} out of the Open to Friends server: {} (it still runs in this game, and friends still get it)", c.getKey(), c.getValue());
             for (int attempt = 1; ; attempt++) {
                 List<ServerMods.Entry> left = new ArrayList<>();
-                List<ServerMods.Entry> in = ServerMods.forServer(mods, ServerMods.remembered(), crashers, left);
+                List<ServerMods.Entry> in = ServerMods.forServer(smods, ServerMods.remembered(), crashers, left);
                 List<String> leftNames = new ArrayList<>();
                 Set<String> leftIds = new LinkedHashSet<>();
                 for (ServerMods.Entry e : left) { leftNames.add(e.name); leftIds.add(e.id); }
