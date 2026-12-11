@@ -13,7 +13,6 @@ Runs on **Windows, macOS and Linux**, including Apple Silicon Macs and ARM board
 | Play with friends, the easy way | **[OpenHouse BTA Instance](https://github.com/colinthepwner/OpenHouse-bta/releases/latest/download/OpenHouse-BTA-Instance.zip)** for Prism Launcher or MultiMC (Add Instance, then Import) |
 | Add it to the BTA! I already play | The `openhouse` jar from **[Releases](https://github.com/colinthepwner/OpenHouse-bta/releases/latest)**, into your `mods` folder |
 | Run a server that's always on | **[OpenHost.jar](https://github.com/colinthepwner/OpenHouse-bta/releases/latest/download/OpenHost.jar)** |
-| Play without a mod loader | **[openhouse-helper.jar](https://github.com/colinthepwner/OpenHouse-bta/releases/latest/download/openhouse-helper.jar)** |
 
 # Ad Hoc
 
@@ -76,10 +75,12 @@ Click the rewind button next to a world in your world list. Pick any save to pla
 <details>
 <summary><b>No mod loader</b></summary>
 
-- Join: `java -jar openhouse-helper.jar join <code>`, then Direct Connect to the address it shows.
-- Host: start your server, then run `java -jar openhouse-helper.jar host` in its folder.
+Use the same `openhouse` jar, run from a command line:
 
-Everyone needs the same mods, since the helper doesn't share them.
+- Join: `java -jar openhouse-<version>+universal.jar join <code>`, then Direct Connect to the address it shows.
+- Host: start your server, then run `java -jar openhouse-<version>+universal.jar host` in its folder.
+
+Everyone needs the same mods, since this way doesn't share them.
 
 </details>
 
@@ -109,4 +110,4 @@ RUBE is OpenHouse's mod translator. It makes a mod written for one BTA! run on a
 
 ## Building
 
-`sh build.sh` builds the helper. `sh mod/build.sh` builds the mod and OpenHost (JDK 21).
+`sh mod/build.sh` builds the mod and OpenHost (JDK 21).

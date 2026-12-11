@@ -231,7 +231,7 @@ public final class Resolver {
 							pop(out);
 						}
 
-						if (root && i == 0 && tok.length() >= 3) {
+						if (root && i == 0 && tok.length() >= 3 && !shadowed(tok)) {
 							for (int p = 2; p < tok.length(); p++) {
 								double c1 = Fz.cost(lit, tok.substring(0, p));
 								if (c1 < 0 || c1 > 0.6) continue;
@@ -275,6 +275,11 @@ public final class Resolver {
 						double c = 0;
 						boolean real = true;
 						if (k == Kind.ENTITY && !joined.startsWith("@") && !online(joined)) { c = UNKNOWN_NAME; real = false; }
+
+						if (k == Kind.ENUM) {
+							List<Cand> cs = cands(arg);
+							if (cs.isEmpty() || !has(cs, joined)) { real = false; c = FREE_WORD; }
+						}
 						if (k == Kind.FREE) {
 							real = false;
 							c = arg.getType() instanceof ArgumentTypeString ? FREE_WORD : 0;

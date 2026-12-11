@@ -148,6 +148,7 @@ gamerule.mobs_hear_voice=Mobs Hear Voice Chat
 gamerule.show_player_locator=Show Player Locator
 gamerule.afk_fade=AFK Players Fade Out
 gamerule.pause_seasons_when_empty=Pause Seasons When Nobody's On
+gamerule.keep_vanilla_mobs=Keep Vanilla Mobs Around Mob Mods
 gamerule.pause_daylight_when_empty=Pause Day And Night When Nobody's On
 gamerule.afk_mobs_ignore=Mobs Ignore AFK Players
 options.openhouse.voice=Voice Chat

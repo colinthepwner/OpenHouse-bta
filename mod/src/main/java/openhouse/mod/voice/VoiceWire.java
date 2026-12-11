@@ -52,4 +52,6 @@ public final class VoiceWire {
     public static final GameRuleBoolean PAUSE_SEASONS = GameRules.register(new GameRuleBoolean("pauseSeasonsWhenEmpty", "gamerule.pause_seasons_when_empty", true));
 
     public static final GameRuleBoolean PAUSE_DAYLIGHT = GameRules.register(new GameRuleBoolean("pauseDaylightWhenEmpty", "gamerule.pause_daylight_when_empty", true));
+
+    public static final GameRuleBoolean KEEP_VANILLA_MOBS = GameRules.register(new GameRuleBoolean("keepVanillaMobs", "gamerule.keep_vanilla_mobs", true));
 }

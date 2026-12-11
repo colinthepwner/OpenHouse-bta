@@ -34,7 +34,7 @@ public final class Main {
             else rest.add(a);
         }
 
-        String oh = mod_beside();
+        String oh = IN_MOD ? null : mod_beside();
         if (oh != null) {
             String msg = "You don't need the OpenHouse helper here: " + oh + " in this folder already does everything it does.\n"
                     + "The helper is only for playing without a mod loader. It never loads as a mod, so you can take it out of this folder.";
@@ -62,6 +62,8 @@ public final class Main {
             return;
         }
         String cmd = rest.get(0).toLowerCase();
+
+        if (cmd.equals("join") && rest.size() < 2 && !GraphicsEnvironment.isHeadless()) { window(dir); return; }
         if (cmd.equals("join") && rest.size() >= 2) {
             join(dir, rest.get(1), rest.size() > 2 ? Integer.parseInt(rest.get(2)) : 0, mcre, relay);
         } else if (cmd.equals("host")) {
@@ -82,13 +84,21 @@ public final class Main {
         return null;
     }
 
+    static final boolean IN_MOD = Main.class.getResource("/fabric.mod.json") != null;
+
+    static String me() {
+        try { File f = Rtc.self(); if (f.isFile()) return f.getName().contains(" ") ? "\"" + f.getName() + "\"" : f.getName(); } catch (Exception ignored) { }
+        return "openhouse-helper.jar";
+    }
+
     static void usage() {
-        System.out.println("OpenHouse helper: join and host Better than Adventure servers by room code\n"
-                + "  java -jar openhouse-helper.jar join <CODE>      join a room, then Direct Connect to the address it shows\n"
-                + "  java -jar openhouse-helper.jar host [address] [code]\n"
-                + "                                                  give your server a room code (default localhost:25565);\n"
-                + "                                                  a code of your own (6-16 letters/digits) stays, else it's new each start\n"
-                + "  java -jar openhouse-helper.jar                  open the join window");
+        String me = me();
+        System.out.println("OpenHouse: join and host Better than Adventure servers by room code\n"
+                + "  java -jar " + me + " join <CODE>      join a room, then Direct Connect to the address it shows\n"
+                + "  java -jar " + me + " host [address] [code]\n"
+                + "      give your server a room code (default localhost:25565);\n"
+                + "      a code of your own (6-16 letters/digits) stays, else it's new each start\n"
+                + "  java -jar " + me + " join             open the join window");
     }
 
     static final String UPDATE_COPY = "openhouse-helper-update.jar";
@@ -98,10 +108,12 @@ public final class Main {
         try {
             File self = Rtc.self();
             if (!self.isFile() || self.getName().equals(UPDATE_COPY)) return false;
+
+            if (IN_MOD && self.getParentFile() != null && self.getParentFile().getName().equalsIgnoreCase("mods")) return false;
             Update.state_dir = dir;
-            Update.Release r = Update.latestHelper();
+            Update.Release r = IN_MOD ? Update.latestAsset(Update.OPENHOST_ASSET, "the newest release has no OpenHost.jar") : Update.latestHelper();
             if (!r.newer()) return false;
-            say("A newer OpenHouse helper is out (" + r.version + ", this is " + Version.VERSION + "), updating...");
+            say("A newer OpenHouse is out (" + r.version + ", this is " + Version.VERSION + "), updating...");
             File jar = Update.download(r, new File(dir, "update"), null);
             File run = new File(self.getParentFile(), UPDATE_COPY);
             java.nio.file.Files.copy(jar.toPath(), run.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -240,7 +252,7 @@ public final class Main {
         } else p.setProperty("code", saved);
         say("Giving the BTA server at " + target + " a room code (Ctrl+C to stop)...");
         if (!Rtc.isPicked(p.getProperty("code", "")))
-            say("(a new code every start. For one that stays: java -jar openhouse-helper.jar host " + address + " <6-16 letters/digits>)");
+            say("(a new code every start. For one that stays: java -jar " + me() + " host " + address + " <6-16 letters/digits>)");
         Host h = new Host(dir, p.getProperty("code", ""), p.getProperty("token", ""), target, Main::say, (c, t) -> {
             if (!Rtc.isPicked(c)) return;
             if (c.equals(p.getProperty("code")) && t.equals(p.getProperty("token"))) return;

@@ -19,7 +19,9 @@ public final class OpenHostBoot {
     public static void main(String[] args) throws Throwable {
         if (major(System.getProperty("java.specification.version")) >= NEED) {
             try {
-                Class.forName("openhouse.mod.OpenHost").getMethod("main", String[].class).invoke(null, (Object) args);
+
+                boolean helper = args.length > 0 && (args[0].equalsIgnoreCase("join") || args[0].equalsIgnoreCase("host"));
+                Class.forName(helper ? "openhouse.Main" : "openhouse.mod.OpenHost").getMethod("main", String[].class).invoke(null, (Object) args);
             } catch (InvocationTargetException e) {
                 throw e.getCause();
             }

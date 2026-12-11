@@ -43,6 +43,7 @@ public final class Relaunch {
 
         handoff = openhouse.gate.Speed.on("handoff") ? Handoff.make() : null;
         if (handoff != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.handoff=" + handoff.getAbsolutePath());
+        cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.waiter=" + waiter().getAbsolutePath());
         File log = new File(OpenHouseMod.dataDir(), "restart.log");
         log.getParentFile().mkdirs();
         Process p;
@@ -57,11 +58,77 @@ public final class Relaunch {
             throw e;
         }
         if (run != null) run.started(p.pid());
+        stay_for(p);
         openhouse.OhCrash.note("restarting the game " + (name != null ? "into its " + name + " mods" : packDir == null ? "with its own mods for room " + code : "into room " + code + "'s mods"));
         if (name != null) OpenHouseMod.LOG.info("restarting with the {} mods from {}", name, packDir);
         else if (packDir == null) OpenHouseMod.LOG.info("restarting into room {} with this game's own mods", code);
         else OpenHouseMod.LOG.info("restarting with room {}'s mods from {}", code, packDir);
         return p;
+    }
+
+    static final String WAITER = System.getProperty("openhouse.waiter", "");
+    private static volatile Process kid;
+    private static volatile boolean hooked;
+
+    static File waiter() {
+        return !WAITER.isEmpty() ? new File(WAITER) : new File(relaunchDir(), "waiter-" + ProcessHandle.current().pid() + ".txt");
+    }
+
+    static void stay_for(Process p) {
+        if (!WAITER.isEmpty()) {
+            try { java.nio.file.Files.write(new File(WAITER).toPath(), Long.toString(p.pid()).getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (IOException ignored) { }
+            return;
+        }
+        if ("0".equals(System.getProperty("openhouse.stay"))) return;
+        kid = p;
+        waiter().getParentFile().mkdirs();
+        try { java.nio.file.Files.write(waiter().toPath(), Long.toString(p.pid()).getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (IOException ignored) { }
+        if (hooked) return;
+        hooked = true;
+        Runtime.getRuntime().addShutdownHook(new Thread(Relaunch::stay, "openhouse waits for the restarted game"));
+    }
+
+    static void follow_waiter() {
+        if (WAITER.isEmpty()) return;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("waiter-(\\d+)\\.txt$").matcher(WAITER);
+        if (!m.find()) return;
+        ProcessHandle.of(Long.parseLong(m.group(1))).ifPresent(h -> h.onExit().thenRun(() -> {
+            if (!new File(WAITER).isFile()) return;
+            OpenHouseMod.LOG.warn("the launcher stopped the game, closing this one too");
+            Runtime.getRuntime().halt(1);
+        }));
+    }
+
+    static void stay() {
+        Process p = kid;
+        File w = waiter();
+        if (p == null || !p.isAlive()) { w.delete(); return; }
+        File h = handoff;
+        if (h != null) try { new File(h.getPath() + ".closed").createNewFile(); } catch (IOException ignored) { }
+
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
+        try {
+            com.sun.management.HotSpotDiagnosticMXBean hs = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
+            hs.setVMOption("MinHeapFreeRatio", "0");
+            hs.setVMOption("MaxHeapFreeRatio", "1");
+        } catch (Throwable ignored) { }
+        System.gc();
+        long pid = p.pid();
+        ProcessHandle cur = p.toHandle();
+        while (true) {
+
+            while (cur.isAlive()) {
+                if (pid == p.pid() && Handoff.stuck(h) && !Handoff.ready(h)) { cur.destroyForcibly(); break; }
+                try { cur.onExit().get(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) { }
+            }
+            long next = -1;
+            try { next = Long.parseLong(new String(java.nio.file.Files.readAllBytes(w.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim()); } catch (Exception ignored) { }
+            java.util.Optional<ProcessHandle> nh = next > 0 && next != pid ? ProcessHandle.of(next) : java.util.Optional.empty();
+            if (nh.isPresent() && nh.get().isAlive()) { pid = next; cur = nh.get(); continue; }
+            break;
+        }
+        w.delete();
+        Runtime.getRuntime().halt(pid == p.pid() ? p.exitValue() : 0);
     }
 
     static List<String> command(File packDir, String autojoin) { return command(packDir, autojoin, null); }

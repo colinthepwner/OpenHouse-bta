@@ -120,7 +120,7 @@ public final class Handoff {
 
     public static void tick(Minecraft mc) {
         Sampler.ticks++;
-        if (!ticked) { ticked = true; carry(); }
+        if (!ticked) { ticked = true; carry(); Relaunch.follow_waiter(); }
         if (!held) return;
         if (!said_ready) {
             said_ready = true;
@@ -132,7 +132,8 @@ public final class Handoff {
         boolean gone = true;
         try {
             String[] p = new String(Files.readAllBytes(new File(FILE).toPath()), StandardCharsets.UTF_8).trim().split(" ");
-            gone = !ProcessHandle.of(Long.parseLong(p[0])).map(ProcessHandle::isAlive).orElse(false);
+
+            gone = new File(FILE + ".closed").isFile() || !ProcessHandle.of(Long.parseLong(p[0])).map(ProcessHandle::isAlive).orElse(false);
         } catch (Exception ignored) { }
 
         if (gone || now - ready_at > 15_000) show();
@@ -163,7 +164,7 @@ public final class Handoff {
             try { lwjgl2_show(x, y, ww, hh, max); } catch (Throwable ignored) { }
         }
         if (fs) go_fullscreen();
-        try { new File(FILE).delete(); new File(FILE + ".ready").delete(); new File(FILE + ".stage").delete(); new File(FILE + ".stuck").delete(); } catch (Exception ignored) { }
+        try { new File(FILE).delete(); new File(FILE + ".ready").delete(); new File(FILE + ".stage").delete(); new File(FILE + ".stuck").delete(); new File(FILE + ".closed").delete(); } catch (Exception ignored) { }
     }
 
     static String state() {
