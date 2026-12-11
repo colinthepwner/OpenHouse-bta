@@ -90,9 +90,14 @@ public final class OpenHostList {
         }
     }
 
+    static boolean has_jsa(File d) {
+        String[] n = d.list((x, f) -> f.startsWith("server-classes") && f.endsWith(".jsa"));
+        return n != null && n.length > 0;
+    }
+
     static boolean isOpenHost(File folder) {
         File d = new File(folder, "openhouse");
-        if (new File(d, "lib").isDirectory() || new File(d, "server-classes.jsa").isFile() || new File(folder, "openhouse-moved.properties").isFile()) return true;
+        if (new File(d, "lib").isDirectory() || has_jsa(d) || new File(folder, "openhouse-moved.properties").isFile()) return true;
         return jar(folder) != null;
     }
 

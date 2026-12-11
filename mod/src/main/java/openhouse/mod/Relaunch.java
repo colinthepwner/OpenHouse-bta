@@ -218,7 +218,11 @@ public final class Relaunch {
         List<String> add = new ArrayList<>(Arrays.asList("-XX:+IgnoreUnrecognizedVMOptions", "-Xlog:cds*=off"));
         if (v >= 19) {
             add.add("-XX:+AutoCreateSharedArchive");
-            add.add("-XX:SharedArchiveFile=" + new File(dir, ARCHIVE + ".jsa").getAbsolutePath());
+
+            String name = ARCHIVE + "@" + Integer.toHexString(dir.getAbsolutePath().hashCode()) + ".jsa";
+            File[] old = dir.listFiles((d, n) -> n.startsWith(ARCHIVE) && n.endsWith(".jsa") && !n.equals(name) && !n.startsWith(ARCHIVE + "-"));
+            if (old != null) for (File o : old) { o.setWritable(true); o.delete(); }
+            add.add("-XX:SharedArchiveFile=" + new File(dir, name).getAbsolutePath());
         } else if (v >= 13) {
 
             StringBuilder k = new StringBuilder(System.getProperty("java.home", "")).append('|').append(System.getProperty("java.vm.version", "")).append('|').append(cp);

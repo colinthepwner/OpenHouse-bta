@@ -721,8 +721,12 @@ public final class OpenHost {
         try {
             if (Runtime.version().feature() >= 19 && data != null) {
                 data.mkdirs();
+
+                String name = "server-classes-" + Integer.toHexString(data.getAbsolutePath().hashCode()) + ".jsa";
+                File[] old = data.listFiles((d, n) -> n.startsWith("server-classes") && n.endsWith(".jsa") && !n.equals(name));
+                if (old != null) for (File f : old) { f.setWritable(true); f.delete(); }
                 add.add("-XX:+AutoCreateSharedArchive");
-                add.add("-XX:SharedArchiveFile=" + new File(data, "server-classes.jsa").getAbsolutePath());
+                add.add("-XX:SharedArchiveFile=" + new File(data, name).getAbsolutePath());
                 add.add("-Xlog:cds*=off");
             }
         } catch (Throwable ignored) { }

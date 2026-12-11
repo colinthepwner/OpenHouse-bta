@@ -43,6 +43,9 @@ public final class ScreenRoomJoin extends Screen {
     private long checkStarted;
 
     private volatile List<ModShare.Mod> ownMissing;
+
+    private boolean ids_off;
+    static volatile Map<String, File> own_sha = new HashMap<>();
     private final Set<String> rebuilt = java.util.Collections.synchronizedSet(new HashSet<>());
     private long ownStarted;
     private boolean keep_mine = OpenHouseMod.keepMyMods();
@@ -138,6 +141,8 @@ public final class ScreenRoomJoin extends Screen {
                     else OpenHouseMod.LOG.info("reading this game's own mod jars is taking too long - going by mod versions alone");
                     packsWanted = packsToFetch(hostMods);
                     packsWanted.addAll(originalsToFetch(hostMods));
+
+                    if (missing.isEmpty() && !translate && OpenHouseMod.PACK.isEmpty()) for (ModShare.Mod m : hostMods) if (IDS.equals(m.id) && m.file != null) packsWanted.add(m);
                     if (!packsWanted.isEmpty()) startPacks();
                     else afterPacks();
                 }
@@ -308,6 +313,13 @@ public final class ScreenRoomJoin extends Screen {
 
     private void afterPacks() {
         save_packs_on();
+        if (missing.isEmpty() && ids_off) {
+
+            if (!packsWanted.isEmpty()) joiner.downloadClose();
+            OpenHouseMod.LOG.info("room {}: same mods, different item / block numbers here - restarting into the room's mods with the host's", code);
+            startDownload();
+            return;
+        }
         if (missing.isEmpty()) {
             if (!packsWanted.isEmpty()) joiner.downloadClose();
 
@@ -407,6 +419,7 @@ public final class ScreenRoomJoin extends Screen {
         for (ModShare.Mod m : packsWanted) {
             File got = new File(incomingPacks(), m.file);
             if (!got.isFile()) continue;
+            if (IDS.equals(m.id)) { ids_off = ids_off(got); got.delete(); continue; }
             if (ModShare.ORIGINAL.equals(m.id)) {
                 File od = originalsDir();
                 od.mkdirs();
@@ -533,6 +546,31 @@ public final class ScreenRoomJoin extends Screen {
         }
     }
 
+    static final String IDS = "openhouse:ids";
+
+    static boolean ids_off(File host_list) {
+        try {
+            String mine = ShareIds.list();
+            if (mine == null) return false;
+            Map<String, Integer> here = new HashMap<>();
+            for (String l : mine.split("\n")) { int sp = l.lastIndexOf(' '); if (sp > 0) here.put(l.substring(0, sp), Integer.parseInt(l.substring(sp + 1).trim())); }
+            int off = 0; List<String> eg = new ArrayList<>();
+            for (String l : Files.readAllLines(host_list.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                int sp = l.lastIndexOf(' ');
+                if (sp <= 0) continue;
+                Integer h, m = here.get(l.substring(0, sp));
+                try { h = Integer.parseInt(l.substring(sp + 1).trim()); } catch (NumberFormatException e) { continue; }
+                if (m == null || m.equals(h)) continue;
+                if (off++ < 5) eg.add(l.substring(0, sp) + " " + m + " here, " + h + " there");
+            }
+            if (off > 0) OpenHouseMod.LOG.info("{} item / block number{} differ from the host's: {}{}", off, off == 1 ? "" : "s", String.join(", ", eg), off > 5 ? ", ..." : "");
+            return off > 0;
+        } catch (Exception e) {
+            OpenHouseMod.LOG.info("couldn't compare item numbers with the host's ({}), joining as is", e.toString());
+            return false;
+        }
+    }
+
     private void startOwnCheck() {
         phase = Phase.OWN;
         ownStarted = System.currentTimeMillis();
@@ -568,11 +606,13 @@ public final class ScreenRoomJoin extends Screen {
             }
         }
         Map<File, String> sha = new HashMap<>();
+        Map<String, File> by_sha = new HashMap<>();
         Set<String> mine = new HashSet<>();
         File[] files = folder.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         if (files != null) for (File f : files) {
             String s = Rtc.sha256(f);
             sha.put(f.getAbsoluteFile(), s);
+            by_sha.put(s, f.getAbsoluteFile());
             mine.add(s);
 
             File note = new File(f.getPath() + ".oh7");
@@ -584,6 +624,7 @@ public final class ScreenRoomJoin extends Screen {
                 } catch (java.io.IOException ignored) { }
             }
         }
+        own_sha = by_sha;
         List<ModShare.Mod> out = new ArrayList<>();
         for (ModShare.Mod m : host) {
             if (OpenHouseMod.MOD_ID.equals(m.id)) continue;
@@ -675,6 +716,9 @@ public final class ScreenRoomJoin extends Screen {
                 if (have.isFile() && have.length() == m.size && m.sha256.equals(Rtc.sha256(have))) continue;
 
                 if (ModCache.fill(have, m.sha256, m.size)) continue;
+
+                File own = m.sha256 == null ? null : own_sha.get(m.sha256);
+                if (own != null && own.isFile() && own.length() == m.size) { Files.copy(own.toPath(), have.toPath(), StandardCopyOption.REPLACE_EXISTING); continue; }
                 fetch.add(m);
             }
             if (translate) for (File l : new File[] { ModTranslate.stubs(pack), ModTranslate.libs(pack), ModTranslate.libs_bta(pack) }) {
@@ -844,6 +888,7 @@ public final class ScreenRoomJoin extends Screen {
                 color = 0xFFFFFF;
                 break;
             case DOWNLOAD: {
+                if (ids_off) lines.add(t.translateKey("gui.openhouse.ids.off"));
                 long total = Math.max(1, joiner.modBytesTotal);
                 bar = joiner.modBytesDone / (double) total;
                 lines.add(t.translateKeyAndFormat("gui.openhouse.mods.downloading", (int) (joiner.modBytesDone * 100 / total), mb(joiner.modBytesTotal)));
@@ -855,6 +900,7 @@ public final class ScreenRoomJoin extends Screen {
                 if (ModTranslate.steps > 0) bar = ModTranslate.step / (double) ModTranslate.steps;
                 break;
             case RESTART:
+                if (ids_off) lines.add(t.translateKey("gui.openhouse.ids.off"));
                 lines.add(t.translateKey("gui.openhouse.mods.restarting"));
                 if (Relaunch.handoff != null) {
                     String st = Handoff.stage(Relaunch.handoff);

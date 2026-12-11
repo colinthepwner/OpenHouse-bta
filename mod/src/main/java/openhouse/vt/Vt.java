@@ -2741,7 +2741,7 @@ public class Vt {
         if (k == Opcodes.H_NEWINVOKESPECIAL) return ctor_ref(h);
         if (k != Opcodes.H_INVOKESTATIC && k != Opcodes.H_INVOKEVIRTUAL && k != Opcodes.H_INVOKEINTERFACE) return h;
         if (!game(h.getOwner()) || known_class(h.getOwner()) && find(h.getOwner(), h.getName(), h.getDesc()) != null) return h;
-        if (!known_class(h.getOwner())) return h;
+        if (!known_class(h.getOwner())) { stand_in_ref(h); return h; }
         boolean stat = k == Opcodes.H_INVOKESTATIC;
         String d = stat ? h.getDesc() : "(L" + h.getOwner() + ";" + h.getDesc().substring(1);
         String key = "h " + h.getOwner() + "." + h.getName() + d;
@@ -2764,6 +2764,7 @@ public class Vt {
     }
 
     Handle ctor_ref(Handle h) {
+        if (game(h.getOwner()) && !known_class(h.getOwner())) { stand_in_ref(h); return h; }
         if (!game(h.getOwner()) || !known_class(h.getOwner()) || find(h.getOwner(), "<init>", h.getDesc()) != null) return h;
         String d = h.getDesc().substring(0, h.getDesc().indexOf(')') + 1) + "L" + h.getOwner() + ";";
         String key = "n " + h.getOwner() + d;
@@ -2785,6 +2786,19 @@ public class Vt {
         }
         rewired++;
         return new Handle(Opcodes.H_INVOKESTATIC, gen_class, g.name, g.desc, false);
+    }
+
+    void stand_in_ref(Handle h) {
+        unresolved.merge("class " + h.getOwner(), 1, Integer::sum);
+        Stub st = stub(h.getOwner());
+        int op = switch (h.getTag()) {
+            case Opcodes.H_NEWINVOKESPECIAL, Opcodes.H_INVOKESPECIAL -> Opcodes.INVOKESPECIAL;
+            case Opcodes.H_INVOKESTATIC -> Opcodes.INVOKESTATIC;
+            case Opcodes.H_INVOKEINTERFACE -> Opcodes.INVOKEINTERFACE;
+            default -> Opcodes.INVOKEVIRTUAL;
+        };
+        if (op == Opcodes.INVOKEINTERFACE) st.itf = true;
+        st.methods.merge(h.getName() + h.getDesc(), op, (a, b) -> a);
     }
 
     void note_class(String o, String where) {
