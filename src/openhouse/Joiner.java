@@ -34,6 +34,7 @@ public final class Joiner {
     public volatile int connections;
     public volatile String path = "";
     public volatile boolean offline;
+    public volatile long goneAt;
 
     private volatile Process child;
     private volatile OutputStream childIn;
@@ -220,6 +221,10 @@ public final class Joiner {
                 break;
             case "SIGNAL":
                 if (offline) { offline = false; set(state, ""); }
+                break;
+            case "GONE":
+                if (System.currentTimeMillis() - goneAt > 30_000) log.accept("the host's room isn't online right now");
+                goneAt = System.currentTimeMillis();
                 break;
             case "OFFLINE":
                 offline = true;

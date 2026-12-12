@@ -257,6 +257,8 @@ public final class OpenHouseMod implements ClientModInitializer {
         try { TextureRegistry.excludedNamespaces.add(MOD_ID); } catch (Throwable ignored) { }
         try { Registries.NAMESPACES.register(MOD_ID, MOD_ID); } catch (Throwable ignored) { }
         typed = settings().getProperty("lastCode", "");
+
+        try { SaveFileGuard.warm(new File(FabricLoader.getInstance().getGameDir().toFile(), "saves"), new File(dataDir(), "backups"), s -> LOG.warn(s)); } catch (Throwable ignored) { }
         openhouse.mod.voice.Voice.init();
         Firewall.check();
 

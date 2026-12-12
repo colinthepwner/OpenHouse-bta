@@ -59,38 +59,39 @@ public final class UpdateBeforeLoad {
     }
 
     static void auto() throws Exception {
+
+        Properties p = load(state());
+        int cnt = 0;
+        try { cnt = Integer.parseInt(p.getProperty("launches", "0")); } catch (NumberFormatException ignored) { }
+        p.setProperty("launches", String.valueOf(cnt + 1));
+        save(p);
+        if ((cnt + 1) % 6 != 0) {
+            String tag = null;
+            try { tag = Update.latest_tag(); } catch (Exception ignored) { }
+            if (tag != null && Version.compare(tag, Version.VERSION) <= 0) return;
+        }
         java.util.List<Update.Release> rs = Update.mod_all(Updater.gameVersion());
         if (rs.isEmpty()) return;
 
-        boolean shown = !java.awt.GraphicsEnvironment.isHeadless();
-        long t0 = System.currentTimeMillis();
-        javax.swing.JProgressBar bar = new javax.swing.JProgressBar(0, 100);
-        javax.swing.JLabel what = new javax.swing.JLabel("Updating OpenHouse...");
-        javax.swing.JDialog[] dlg = new javax.swing.JDialog[1];
-        boolean[] up = { false };
-        Runnable show = () -> {
-            if (!shown || up[0] || System.currentTimeMillis() - t0 < 2000) return;
-            up[0] = true;
-            javax.swing.SwingUtilities.invokeLater(() -> {
-                javax.swing.JOptionPane pane = new javax.swing.JOptionPane(new Object[] { what, bar },
-                        javax.swing.JOptionPane.PLAIN_MESSAGE, javax.swing.JOptionPane.DEFAULT_OPTION, null, new Object[0]);
-                dlg[0] = pane.createDialog("OpenHouse");
-                dlg[0].setModal(false);
-                dlg[0].setVisible(true);
-            });
-        };
+        boolean shown = false;
         try {
             for (Update.Release r : rs) {
-                if (shown) javax.swing.SwingUtilities.invokeLater(() -> { what.setText("Updating OpenHouse to " + r.version + "..."); bar.setValue(0); });
-                File jar = Updater.download(r, (d, n) -> { show.run(); if (up[0] && n > 0) javax.swing.SwingUtilities.invokeLater(() -> bar.setValue((int) (d * 100 / n))); });
+                if (!shown) { UpdateSplash.show(); shown = true; }
+                UpdateSplash.what = "Updating OpenHouse to "; UpdateSplash.ver = r.version; UpdateSplash.frac = 0;
+                File jar = Updater.download(r, (d, n) -> { if (n > 0) UpdateSplash.frac = Math.min(0.95f, d * 0.95f / n); });
                 String why = fits(jar);
                 if (why != null) { OpenHouseMod.LOG.info("OpenHouse {} isn't for this BTA ({}): looking at the one before it", r.version, why); jar.delete(); continue; }
+                UpdateSplash.what = "Starting again on OpenHouse "; UpdateSplash.frac = 1;
                 Updater.install(jar, null, true);
                 OpenHouseMod.LOG.info("updated to OpenHouse {} before loading: starting again on it", r.version);
+
+                File up = Updater.splash_up;
+                for (int i = 0; i < 40 && up != null && !up.isFile(); i++) try { Thread.sleep(100); } catch (InterruptedException ignored) { }
+                try { Thread.sleep(up != null && up.isFile() ? 350 : 600); } catch (InterruptedException ignored) { }
                 System.exit(0);
             }
         } finally {
-            if (shown) javax.swing.SwingUtilities.invokeLater(() -> { if (dlg[0] != null) dlg[0].dispose(); });
+            if (shown) UpdateSplash.hide();
         }
     }
 

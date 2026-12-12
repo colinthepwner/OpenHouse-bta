@@ -291,3 +291,5 @@ gui.openhouse.public.mods.one=1 mod
 gui.openhouse.public.row=Public room, %s
 gui.openhouse.nearby.title.public=On your network, and public rooms
 gui.openhouse.nearby.more=%s more, scroll
+gui.openhouse.screen.broke=%s's menu ran into a problem and was closed. Your game kept going.
+gui.openhouse.rube.tip=Tip: if a mod doesn't work right away, try again in a few hours. RUBE is in beta and is being fleshed out all the time.

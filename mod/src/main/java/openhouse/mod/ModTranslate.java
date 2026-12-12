@@ -185,7 +185,7 @@ final class ModTranslate {
         for (String x : libs) outs.add(PackRun.sealed(pack, x).getName());
         String ck = ModCache.key(mods, Version.VERSION + " " + vt_print() + " " + install() + (back ? " back" : ""));
         if (ModCache.fill_pack(pack, ck, outs)) { drop_plain(pack, mods); OpenHouseMod.LOG.info("room's mods were translated before: used those"); return; }
-        step = 0; steps = mods.size() + (back ? 0 : 3);
+        step = 0; steps = mods.size() + (back ? 0 : 3); HookFeed.clear();
         openhouse.vt.Live.copy(back ? "8" : openhouse.gate.Gate.copy());
         List<File> game = back ? back_jars(pack, mods) : game_jars();
         List<File> origs = new ArrayList<>();
@@ -198,9 +198,14 @@ final class ModTranslate {
             for (ModShare.Mod m : mods) {
                 now = m.file;
                 File tmp = new File(pack, m.file + ".part");
-                openhouse.vt.Live.mod(orig(pack, m.file), tmp, game, s -> OpenHouseMod.LOG.info(s));
+                String shown = m.name != null && !m.name.isEmpty() ? m.name : m.file;
+                openhouse.vt.Live.Result res;
+                try { res = openhouse.vt.Live.mod(orig(pack, m.file), tmp, game, s -> OpenHouseMod.LOG.info(s)); }
+                catch (Exception | LinkageError e) { HookFeed.mod(shown, null); throw e; }
+                HookFeed.mod(shown, res.hooks);
                 step++;
             }
+            HookFeed.all_in();
             if (!back) from_8(pack, game);
             else {
 
@@ -306,7 +311,7 @@ final class ModTranslate {
 
     static List<File> game_jars() throws Exception {
         List<File> l = new ArrayList<>();
-        l.add(new File(Class.forName("net.minecraft.client.Minecraft").getProtectionDomain().getCodeSource().getLocation().toURI()));
+        l.add(DropIn.game_jar());
         try {
             l.add(Rtc.btaServer(new File(OpenHouseMod.dataDir(), "lib"), LocalServer.gameVersion(), s -> now = s));
         } catch (Exception e) {

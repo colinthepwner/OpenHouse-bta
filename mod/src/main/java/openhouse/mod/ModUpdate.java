@@ -12,18 +12,36 @@ final class ModUpdate {
 
     @SuppressWarnings("unused") private static Process swap;
 
-    static void run() {
+    static java.util.concurrent.FutureTask<List<ModUpdates.Plan>> early;
+    static void prefetch() {
+        early = new java.util.concurrent.FutureTask<>(ModUpdate::plan_now);
+        Thread t = new Thread(early, "OpenHouse mod update check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static List<ModUpdates.Plan> plan_now() {
         String flag = System.getProperty("openhouse.modupdate", "");
-        if (flag.equals("off") || flag.equals("done")) return;
-        if (!openhouse.OhCrash.auto_update(OpenHouseMod.gameDir())) return;
+        if (flag.equals("off") || flag.equals("done")) return null;
+        if (!openhouse.OhCrash.auto_update(OpenHouseMod.gameDir())) return null;
+        File self;
+        try { self = Rtc.self(); } catch (Exception e) { return null; }
+        if (!self.isFile()) return null;
+        String game = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
+        return ModUpdates.plan(HalpLibeKeeper.mods(), UpdateBeforeLoad.dir(), 7000, game);
+    }
+
+    static void run() {
+        List<ModUpdates.Plan> ps;
+        try { ps = early != null ? early.get(7500, java.util.concurrent.TimeUnit.MILLISECONDS) : plan_now(); }
+        catch (Exception e) { return; }
+        if (ps == null || ps.isEmpty()) return;
         File self;
         try { self = Rtc.self(); } catch (Exception e) { return; }
-        if (!self.isFile()) return;
         File state = UpdateBeforeLoad.dir();
         String game = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
-        List<ModUpdates.Plan> ps = ModUpdates.plan(HalpLibeKeeper.mods(), state, 7000, game);
-        if (ps.isEmpty()) return;
         boolean shown = !java.awt.GraphicsEnvironment.isHeadless();
         javax.swing.JProgressBar bar = new javax.swing.JProgressBar(0, 100);
         javax.swing.JLabel what = new javax.swing.JLabel("Updating your mods...");

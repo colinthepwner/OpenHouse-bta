@@ -71,7 +71,29 @@ public final class Handoff {
     public static boolean hold(long w) {
         if (!held) return false;
         window = w;
+        park(w);
         return true;
+    }
+
+    static int[] held_at;
+    static boolean told_shown;
+    static void park(long w) {
+        try {
+            int[] x = { 0 }, y = { 0 };
+            org.lwjgl.glfw.GLFW.glfwGetWindowPos(w, x, y);
+            if (held_at == null) held_at = new int[] { x[0], y[0] };
+            org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, OFF, OFF);
+        } catch (Throwable ignored) { }
+    }
+    public static void keep_hidden() {
+        long w = window;
+        if (!held || w == 0) return;
+        try {
+            if (org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(w, org.lwjgl.glfw.GLFW.GLFW_VISIBLE) == 0) return;
+            org.lwjgl.glfw.GLFW.glfwHideWindow(w);
+            park(w);
+            if (!told_shown) { told_shown = true; OpenHouseMod.LOG.info("something else showed the game window while it loads hidden: hidden again till the handoff"); }
+        } catch (Throwable ignored) { }
     }
 
     public static void say(String what) {
@@ -122,6 +144,7 @@ public final class Handoff {
         Sampler.ticks++;
         if (!ticked) { ticked = true; carry(); Relaunch.follow_waiter(); }
         if (!held) return;
+        keep_hidden();
         if (!said_ready) {
             said_ready = true;
             ready_at = System.currentTimeMillis();
@@ -152,7 +175,9 @@ public final class Handoff {
         } catch (Exception ignored) { }
         if (w != 0) {
             try {
-                if (ww > 0 && hh > 0 && !max) { org.lwjgl.glfw.GLFW.glfwSetWindowSize(w, ww, hh); org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, x, y); }
+
+                if (ww > 0 && hh > 0) { if (!max) org.lwjgl.glfw.GLFW.glfwSetWindowSize(w, ww, hh); org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, x, y); }
+                else if (held_at != null) org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, held_at[0], held_at[1]);
                 org.lwjgl.glfw.GLFW.glfwShowWindow(w);
                 if (max) org.lwjgl.glfw.GLFW.glfwMaximizeWindow(w);
                 org.lwjgl.glfw.GLFW.glfwFocusWindow(w);
@@ -164,7 +189,7 @@ public final class Handoff {
             try { lwjgl2_show(x, y, ww, hh, max); } catch (Throwable ignored) { }
         }
         if (fs) go_fullscreen();
-        try { new File(FILE).delete(); new File(FILE + ".ready").delete(); new File(FILE + ".stage").delete(); new File(FILE + ".stuck").delete(); new File(FILE + ".closed").delete(); } catch (Exception ignored) { }
+        try { new File(FILE).delete(); new File(FILE + ".ready").delete(); new File(FILE + ".stage").delete(); new File(FILE + ".stuck").delete(); new File(FILE + ".closed").delete(); new File(FILE + ".splash").delete(); } catch (Exception ignored) { }
     }
 
     static String state() {

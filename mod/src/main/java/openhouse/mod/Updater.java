@@ -114,6 +114,12 @@ public final class Updater {
 
     public static void install(File newJar, String autojoin) throws IOException { install(newJar, autojoin, true); }
 
+    static volatile File splash_up;
+    static boolean desk() {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        return os.contains("win") || os.contains("linux") && (System.getenv("DISPLAY") != null || System.getenv("WAYLAND_DISPLAY") != null);
+    }
+
     public static synchronized void install(File newJar, String autojoin, boolean restart) throws IOException {
         File self = Rtc.self();
 
@@ -129,8 +135,20 @@ public final class Updater {
         String home = System.getProperty("openhouse.home");
         File homeDir = home != null && !home.isEmpty() ? new File(home) : new File(FabricLoader.getInstance().getGameDir().toFile(), "mods");
         if (!homeDir.getAbsoluteFile().equals(self.getParentFile().getAbsoluteFile())) folders.add(homeDir.getAbsolutePath());
+
+        List<String> jvm = null, cp = null;
+        splash_up = null;
+        if (restart && desk()) try {
+            File d = new File(OpenHouseMod.dataDir(), "handoff");
+            d.mkdirs();
+            File h = new File(d, Long.toString(System.nanoTime(), 36) + ".txt");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("openhouse-(\\d+(?:\\.\\d+)+)").matcher(newJar.getName());
+            jvm = new ArrayList<>(java.util.Arrays.asList("-Djava.awt.headless=false", "-Xmx192m", "-Dopenhouse.swap.splash=" + h.getAbsolutePath(), "-Dopenhouse.swap.ver=" + (m.find() ? m.group(1) : "")));
+            cp = new ArrayList<>(java.util.Collections.singletonList(DropIn.game_jar().getAbsolutePath()));
+            splash_up = new File(h.getPath() + ".up");
+        } catch (Throwable t) { jvm = null; cp = null; }
         swap = Update.startSwap(self, newJar, OpenHouseMod.dataDir(), folders, restart ? Relaunch.command(null, autojoin) : new ArrayList<>(),
-                new File(System.getProperty("user.dir")));
+                new File(System.getProperty("user.dir")), jvm, cp);
         OpenHouseMod.LOG.info("updating OpenHouse to {} - {}", newJar.getName(), restart ? "restarting" : "it goes in when the game quits");
     }
 }

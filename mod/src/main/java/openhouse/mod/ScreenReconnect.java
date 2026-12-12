@@ -10,6 +10,10 @@ import org.lwjgl.input.Keyboard;
 public final class ScreenReconnect extends Screen {
     static final long FOR = 60_000L, GAP = 2_500L;
 
+    static final long FOR_AWAY = 300_000L, GAP_AWAY = 8_000L;
+    static boolean away;
+    static long limit() { return away ? FOR_AWAY : FOR; }
+
     static volatile String host, room;
     static volatile int port;
     static volatile long inWorldAt;
@@ -37,15 +41,15 @@ public final class ScreenReconnect extends Screen {
         if (w == null || host == null || !dropped(w)) return;
         long now = System.currentTimeMillis();
         boolean fresh = now - inWorldAt < 15_000;
-        boolean retrying = startedAt > 0 && now - startedAt < FOR;
+        boolean retrying = startedAt > 0 && now - startedAt < limit();
         if (!fresh && !retrying) return;
 
         if (LocalServer.hostToken(host, port) != null) return;
         LocalServer ls = LocalServer.current();
         if (ls != null && ls.crash != null) return;
-        if (startedAt == 0) { startedAt = now; tries = 0; openhouse.OhCrash.note("connection lost (" + w[1] + "), reconnecting to " + (room != null ? "room " + room : host + ":" + port)); }
+        if (startedAt == 0) { startedAt = now; tries = 0; away = false; openhouse.OhCrash.note("connection lost (" + w[1] + "), reconnecting to " + (room != null ? "room " + room : host + ":" + port)); }
         why = w[1];
-        nextAt = now + GAP;
+        nextAt = now + (away ? GAP_AWAY : GAP);
         mc.displayScreen(new ScreenReconnect(null));
     }
 
@@ -71,15 +75,23 @@ public final class ScreenReconnect extends Screen {
 
     @Override public void tick() {
         long now = System.currentTimeMillis();
-        if (now - startedAt > FOR) {
+        if (room != null) {
+            openhouse.Joiner jn = OpenHouseMod.joinerNow();
+            if (jn != null && room.equals(jn.code) && now - jn.goneAt < 20_000 && !away) {
+                away = true;
+                openhouse.OhCrash.note("the host's room went offline, waiting for it");
+            }
+        }
+        if (now - startedAt > limit()) {
             startedAt = 0;
             openhouse.OhCrash.note("gave up reconnecting after " + tries + " tries");
-            CrashReports.problem("Couldn't get back in after a lost connection (" + (room != null ? "room " + room : "a server") + ")", why, null);
+            CrashReports.problem("Couldn't get back in after a lost connection (" + (room != null ? "room " + room : "a server") + ")",
+                    away ? why + " (the host's room was offline the whole time)" : why, null);
             mc.displayScreen(new net.minecraft.client.gui.ScreenMainMenu());
             return;
         }
         if (now < nextAt) return;
-        nextAt = now + GAP;
+        nextAt = now + (away ? GAP_AWAY : GAP);
         tries++;
         String h = host;
         int p = port;
@@ -100,7 +112,7 @@ public final class ScreenReconnect extends Screen {
         String dots = "...".substring(0, (int) (System.currentTimeMillis() / 400 % 4));
         String kept = "Your spot and things are kept.", again = tries > 1 ? "Try " + tries + (why == null || why.isEmpty() ? "" : " (" + why + ")") : null;
         ScreenRoomCode.head("Connection lost", cx, y, 0xFFFFFF, again == null ? 44 : 58, kept, again);
-        drawStringCenteredShadow(fontRenderer, "Getting you back in" + dots, cx, y + 18, 0xE0E0E0);
+        drawStringCenteredShadow(fontRenderer, (away ? "Waiting for the host to come back" : "Getting you back in") + dots, cx, y + 18, 0xE0E0E0);
         drawStringCenteredShadow(fontRenderer, kept, cx, y + 30, 0xA0A0A0);
         if (again != null) drawStringCenteredShadow(fontRenderer, again, cx, y + 44, 0x808080);
         super.render(mx, my, pt);

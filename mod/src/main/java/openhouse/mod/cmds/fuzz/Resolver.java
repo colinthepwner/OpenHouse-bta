@@ -94,7 +94,7 @@ public final class Resolver {
 
 	public static Result resolve(CommandDispatcher<CommandSource> disp, CommandSource real_src, String raw) { return resolve(disp, real_src, raw, -1); }
 
-	public static Result resolve(CommandDispatcher<CommandSource> disp, CommandSource real_src, String raw, int lvl) {
+	public static synchronized Result resolve(CommandDispatcher<CommandSource> disp, CommandSource real_src, String raw, int lvl) {
 		if (disp == null || raw == null) return null;
 		String in = raw.startsWith("/") ? raw.substring(1) : raw;
 		in = in.trim();
@@ -102,7 +102,10 @@ public final class Resolver {
 		if (cache_owner != disp) { cand_cache.clear(); cache_owner = disp; }
 		CommandSource src = lvl == 0 ? plain(real_src) : admin(real_src);
 
-		if (valid(disp, src, in)) return new Result(in, 0, false);
+		if (valid(disp, src, in)) {
+			String me = me_words(disp, src, in);
+			return me != null ? new Result(me, 0.2, true) : new Result(in, 0, false);
+		}
 
 		List<String> toks = tokenize(in);
 		if (toks.isEmpty()) return null;
@@ -110,17 +113,32 @@ public final class Resolver {
 		String head = Fz.low(toks.get(0));
 		if (ServerRoots.has(head) && disp.getRoot().getChild(head) == null) return null;
 
-		if (head.length() <= 2 && disp.getRoot().getChild(head) == null) return null;
+		String short_lock = null;
+		if (head.length() <= 2 && disp.getRoot().getChild(head) == null) {
+			if (head.length() < 2 || (short_lock = short_root(disp, head)) == null) return null;
+		}
 
-		Search s = new Search(disp, src, toks);
-		s.walk(disp.getRoot(), toks, 0, 0, new ArrayList<>(), 0, 0, 0, false);
-		s.hits.sort((a, b) -> Double.compare(a.cost, b.cost));
+		List<List<String>> tries = new ArrayList<>();
+		tries.add(toks);
+		for (int i = 1; i < toks.size() - 1 && tries.size() < 3; i++) {
+			if (!toks.get(i).matches("\\d{1,5}") || toks.get(i + 1).matches("[-~^\\d.]+")) continue;
+			List<String> t2 = new ArrayList<>(toks);
+			t2.add(t2.remove(i));
+			tries.add(t2);
+		}
+		List<Hit> all = new ArrayList<>();
+		for (int t = 0; t < tries.size(); t++) {
+			Search s = new Search(disp, src, tries.get(t));
+			s.walk(disp.getRoot(), tries.get(t), 0, t == 0 ? 0 : MOVED, new ArrayList<>(), 0, 0, 0, false);
+			all.addAll(s.hits);
+		}
+		all.sort((a, b) -> Double.compare(a.cost, b.cost));
 
 		double cap = 2.6 * toks.size() + 1.5;
 
 		CommandNode<CommandSource> typed = disp.getRoot().getChild(head);
-		String lock = typed == null ? null : canon(typed);
-		for (Hit h : s.hits) {
+		String lock = typed == null ? short_lock : canon(typed);
+		for (Hit h : all) {
 			if (h.cost > cap) break;
 			if (lock != null && (h.out.isEmpty() || !h.out.get(0).equalsIgnoreCase(lock))) continue;
 			if (lvl == 1 && !h.out.isEmpty() && barred(disp, real_src, h.out.get(0))) continue;
@@ -137,6 +155,57 @@ public final class Resolver {
 			return new Result(sb.toString(), 1, true);
 		}
 		return null;
+	}
+
+	static final double MOVED = 0.3;
+
+	static String short_root(CommandDispatcher<CommandSource> disp, String head) {
+		String exact = null, start = null;
+		int exact_tier = Integer.MAX_VALUE;
+		boolean exact_tie = false, start_many = false;
+		for (CommandNode<CommandSource> n : disp.getRoot().getChildren()) {
+			String nm = Fz.low(n.getName());
+			if (nm.isEmpty() || nm.charAt(0) != head.charAt(0)) continue;
+			String cn = Fz.cons(Fz.squish(nm)), c = canon(n);
+			if (cn.equals(head)) {
+				int t = Tiers.get(c);
+				if (t < exact_tier) { exact = c; exact_tier = t; exact_tie = false; }
+				else if (t == exact_tier && !c.equals(exact)) exact_tie = true;
+				continue;
+			}
+			if (!nm.startsWith(head) && !cn.startsWith(head)) continue;
+			if (start != null && !start.equals(c)) start_many = true;
+			start = c;
+		}
+		if (exact != null) return exact_tie ? null : exact;
+		return start_many ? null : start;
+	}
+
+	static String me_words(CommandDispatcher<CommandSource> disp, CommandSource src, String in) {
+		try {
+			Set<String> on = new java.util.HashSet<>();
+			Collection<String> c = src.getPlayerUsernames();
+			if (c != null) for (String n : c) on.add(Fz.low(n));
+			Collection<String> x = extra_names.get();
+			if (x != null) for (String n : x) on.add(Fz.low(n));
+			ParseResults<CommandSource> pr = disp.parse(in, src);
+			List<int[]> at = new ArrayList<>();
+			List<String> to = new ArrayList<>();
+
+			for (CommandContextBuilder<CommandSource> cb = pr.getContext(); cb != null; cb = cb.getChild())
+				for (com.mojang.brigadier.context.ParsedCommandNode<CommandSource> pn : cb.getNodes()) {
+					if (!(pn.getNode() instanceof ArgumentCommandNode) || !(((ArgumentCommandNode<CommandSource, ?>) pn.getNode()).getType() instanceof ArgumentTypeEntity)) continue;
+					String w = in.substring(pn.getRange().getStart(), pn.getRange().getEnd()), sel = ENTITY_WORDS.get(Fz.low(w));
+					if (sel == null || on.contains(Fz.low(w))) continue;
+					at.add(new int[] { pn.getRange().getStart(), pn.getRange().getEnd() });
+					to.add(sel);
+				}
+			if (at.isEmpty()) return null;
+			StringBuilder sb = new StringBuilder(in);
+			for (int i = at.size() - 1; i >= 0; i--) sb.replace(at.get(i)[0], at.get(i)[1], to.get(i));
+			String out = sb.toString();
+			return valid(disp, src, out) ? out : null;
+		} catch (Throwable t) { return null; }
 	}
 
 	public static boolean valid(CommandDispatcher<CommandSource> disp, CommandSource src, String cmd) {
@@ -189,6 +258,10 @@ public final class Resolver {
 		final Set<String> seen = new LinkedHashSet<>();
 		final CommandContext<CommandSource> ctx;
 		int budget = 60000;
+		final Map<ArgumentCommandNode<CommandSource, ?>, List<Cand>> live_memo = new IdentityHashMap<>();
+
+		final Map<List<Cand>, Map<String, Object[]>> top_memo = new IdentityHashMap<>();
+		Collection<String> names;
 
 		Search(CommandDispatcher<CommandSource> disp, CommandSource src, List<String> toks) {
 			this.disp = disp; this.src = src;
@@ -267,14 +340,15 @@ public final class Resolver {
 						continue;
 					}
 					String tok = toks.get(i), tl = Fz.low(tok);
-					List<Cand> live = k == Kind.FREE && arg.getCustomSuggestions() != null ? live_cands(arg) : null;
+					List<Cand> live = k == Kind.FREE && arg.getCustomSuggestions() != null ? live_memo.computeIfAbsent(arg, this::live_cands) : null;
 					int max_k = k == Kind.COORDS3 ? 3 : k == Kind.COORDS2 ? 2 : k == Kind.ENUM ? 3 : 1;
 					for (int kk = 1; kk <= Math.min(max_k, n - i); kk++) {
 						String joined = String.join(" ", toks.subList(i, i + kk));
 						if (!parses(arg, joined)) continue;
 						double c = 0;
 						boolean real = true;
-						if (k == Kind.ENTITY && !joined.startsWith("@") && !online(joined)) { c = UNKNOWN_NAME; real = false; }
+
+						if (k == Kind.ENTITY && !joined.startsWith("@") && !online(joined)) { c = UNKNOWN_NAME + (joined.matches("\\d+") ? 1.5 : item_words().contains(Fz.low(joined)) ? 0.8 : 0); real = false; }
 
 						if (k == Kind.ENUM) {
 							List<Cand> cs = cands(arg);
@@ -364,8 +438,9 @@ public final class Resolver {
 					}
 				}
 
-				Cand[] top = new Cand[3]; double[] tc = {-1, -1, -1};
-				for (Cand cd : cands) {
+				Object[] memo = top_memo.computeIfAbsent(cands, x -> new HashMap<>()).get(q);
+				Cand[] top = memo == null ? new Cand[3] : (Cand[]) memo[0]; double[] tc = memo == null ? new double[]{-1, -1, -1} : (double[]) memo[1];
+				if (memo == null) for (Cand cd : cands) {
 					double best = -1;
 					for (String sf : cd.surf) {
 						double c = Fz.cost(sf, q);
@@ -381,6 +456,7 @@ public final class Resolver {
 						}
 					}
 				}
+				if (memo == null) top_memo.get(cands).put(q, new Object[]{top, tc});
 				for (int t = 0; t < 3; t++) {
 					if (top[t] == null) break;
 					push(out, top[t].out);
@@ -391,13 +467,14 @@ public final class Resolver {
 		}
 
 		Collection<String> safe_names() {
+			if (names != null) return names;
 			try {
 				Set<String> all = new LinkedHashSet<>();
 				Collection<String> c = src.getPlayerUsernames();
 				if (c != null) all.addAll(c);
 				Collection<String> x = extra_names.get();
 				if (x != null) all.addAll(x);
-				return all;
+				return names = all;
 			} catch (Throwable t) {
 				return Collections.emptyList();
 			}
@@ -484,6 +561,14 @@ public final class Resolver {
 			l.add(new Cand(short_id(it.namespaceID), surfaces(it.namespaceID.toString(), tr(it.getKey()))));
 		}
 		return item_cands = l;
+	}
+
+	private static Set<String> item_words;
+	static synchronized Set<String> item_words() {
+		if (item_words != null) return item_words;
+		Set<String> w = new java.util.HashSet<>();
+		for (List<Cand> l : java.util.Arrays.asList(items(), blocks())) for (Cand c : l) for (String sf : c.surf) for (String x : Fz.words(sf)) if (x.length() >= 2) w.add(x);
+		return item_words = w;
 	}
 
 	private static synchronized List<Cand> blocks() {

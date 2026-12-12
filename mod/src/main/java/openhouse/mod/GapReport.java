@@ -16,7 +16,7 @@ import java.util.Properties;
 public final class GapReport {
     private GapReport() { }
 
-    static final String[] HIT = { "not on 7.3 (skipped): ", "failed on 7.3 (skipped from now on): " };
+    static final String[] HIT = { "not on 7.3 (skipped): ", "failed on 7.3 (skipped from now on): ", "failed here (skipped from now on): " };
     static final String MIGHT = "not on this BTA: ";
     static final String GUESS = "guessed on this BTA: ";
 
@@ -42,7 +42,7 @@ public final class GapReport {
                     if (i < 0) continue;
 
                     int from = h.startsWith("failed") ? Math.max(0, l.lastIndexOf("] ", i) + 2) : i + h.length();
-                    String g = l.substring(from).trim().replace(" failed on 7.3 (skipped from now on): ", " failed: ");
+                    String g = l.substring(from).trim().replace(" failed on 7.3 (skipped from now on): ", " failed: ").replace(" failed here (skipped from now on): ", " failed: ");
                     if (g.length() > 220) g = g.substring(0, 220) + "...";
                     String mod = null;
                     int f = g.lastIndexOf(" [from ");

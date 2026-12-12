@@ -416,6 +416,7 @@ public final class ServerRoom {
             takenCount = 0;
             if (LAN) { System.out.println(ROOM_MARKER + c); System.out.flush(); }
             if (OPENHOST) rememberLiveRoom(c, t);
+            if (LAN) world_live(c, t);
             if (!c.equals(code) || !t.equals(token)) {
                 code = c;
                 token = t;
@@ -840,6 +841,8 @@ public final class ServerRoom {
             code = "";
             token = "";
 
+            String[] lv = world_last();
+            if (lv != null) { code = lv[0]; token = lv[1]; LOG.info("opened again soon after: keeping room code {}", code); }
             if (OPENHOST && Boolean.getBoolean("openhouse.openhost.restarted")) {
                 Properties last = new Properties();
                 try (InputStreamReader in = new InputStreamReader(new FileInputStream(lastRoomFile()), StandardCharsets.UTF_8)) {
@@ -1018,6 +1021,49 @@ public final class ServerRoom {
             else b.append(c);
         }
         return b.toString();
+    }
+
+    static final long RECENT = 30 * 60_000L;
+    private volatile Thread live_beat;
+    static File world_live_file() { File wf = world_code_file(); return wf == null ? null : new File(wf.getPath() + ".live"); }
+    void world_live(String c, String t) {
+        File f = world_live_file();
+        if (f == null || Rtc.isPicked(c)) return;
+        write_live(f, c, t);
+        if (live_beat != null) return;
+        Thread th = new Thread(() -> {
+            try {
+                while (true) {
+                    Thread.sleep(60_000L);
+                    String lc = liveCode;
+                    if (host != null && lc != null && lc.equals(code) && !Rtc.isPicked(lc)) write_live(f, lc, token);
+                }
+            } catch (InterruptedException ignored) { }
+        }, "openhouse room seen");
+        th.setDaemon(true);
+        live_beat = th;
+        th.start();
+    }
+    static void write_live(File f, String c, String t) {
+        Properties p = new Properties();
+        p.setProperty("code", c);
+        p.setProperty("token", t == null ? "" : t);
+        p.setProperty("at", Long.toString(System.currentTimeMillis()));
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { p.store(out, "OpenHouse: this world's last room code, reused if it's opened again soon"); }
+        catch (Exception ignored) { }
+    }
+
+    static String[] world_last() {
+        File f = world_live_file();
+        if (f == null || !f.isFile()) return null;
+        Properties p = new Properties();
+        try (InputStreamReader in = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) { p.load(in); } catch (Exception e) { return null; }
+        String c = Rtc.normalizeCode(p.getProperty("code", ""));
+        long at;
+        try { at = Long.parseLong(p.getProperty("at", "0").trim()); } catch (NumberFormatException e) { return null; }
+        long age = System.currentTimeMillis() - at;
+        if (c == null || Rtc.isPicked(c) || age < 0 || age > RECENT) return null;
+        return new String[] { c, p.getProperty("token", "") };
     }
 
     static File world_code_file() {

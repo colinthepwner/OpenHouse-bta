@@ -292,6 +292,7 @@ public final class JoinMain {
 
             missingAt = System.currentTimeMillis();
             for (Link l : new ArrayList<>(links.values())) if (!l.opened) l.close();
+            out("GONE");
             synchronized (state) { state.notifyAll(); }
         } else if ("ERROR".equals(type)) {
             log("matchmaking server error: " + (payload != null ? payload.get("msg") : ""));

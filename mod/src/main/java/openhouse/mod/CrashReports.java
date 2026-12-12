@@ -18,12 +18,26 @@ public final class CrashReports {
 
     static File game() { return FabricLoader.getInstance().getGameDir().toFile(); }
 
+    static void swap_said() {
+        try {
+            File log = new File(OpenHouseMod.dataDir(), "update.log"), seen = new File(OpenHouseMod.dataDir(), "update.log.seen");
+            if (!log.isFile() || seen.isFile() && seen.lastModified() >= log.lastModified()) return;
+            java.util.List<String> ls = java.nio.file.Files.readAllLines(log.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            int from = ls.size();
+            while (from > 0 && !ls.get(from - 1).contains("waiting for OpenHouse's process to quit")) from--;
+            for (int i = Math.max(0, from - 1); i < ls.size(); i++) if (ls.get(i).contains("couldn't")) OhCrash.note("last update: " + ls.get(i));
+            java.nio.file.Files.write(seen.toPath(), new byte[0]);
+            seen.setLastModified(log.lastModified());
+        } catch (Throwable ignored) { }
+    }
+
     public static void install() {
         File g = game();
         OhCrash.journalDir(g);
         openhouse.OpenHostList.game(g);
         OhCrash.enabled(g);
         OhCrash.note("game start: OH " + openhouse.Version.VERSION + ", BTA " + bta() + (OpenHouseMod.PACK.isEmpty() ? "" : ", restarted into room " + OpenHouseMod.PACK + "'s mods"));
+        swap_said();
         OhCrash.sendPending(g);
         sections();
 

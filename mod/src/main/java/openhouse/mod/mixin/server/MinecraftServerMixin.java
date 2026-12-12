@@ -49,6 +49,7 @@ public abstract class MinecraftServerMixin {
 
     @Inject(method = "doTick", at = @At("RETURN"), require = 0)
     private void openhouse$tickEnd(CallbackInfo ci) {
+        try { openhouse.mod.server.FairReach.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         if (ServerRoom.STATS_MS > 0) ServerRoom.statsTickEnd((MinecraftServer) (Object) this);
     }
 

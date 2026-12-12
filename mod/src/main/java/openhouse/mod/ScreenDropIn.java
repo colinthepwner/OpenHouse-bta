@@ -156,14 +156,18 @@ public final class ScreenDropIn extends Screen {
         String[] ls = e != null ? ScreenRoomCode.wrap(e, width - 40) : new String[] { line };
 
         int lh = Math.max(24, Math.min(47, height / 6)), ph = e != null ? 24 + 12 * ls.length : count == null ? 36 : 48, bh = add != null ? 44 : 20;
-        int top = Math.max(4, (height - (lh + 12 + 10 + ph + 12 + bh)) / 2), y = top + lh + 12 + 10;
+
+        int th = HookFeed.tip_h(this), fh = HookFeed.height(height - (lh + 12 + 10 + ph + 12 + bh) - 20 - th), fg = fh > 0 ? fh + 8 : 0;
+        int top = Math.max(4, (height - th - (lh + 12 + 10 + ph + fg + 12 + bh)) / 2), y = top + lh + 12 + 10;
         Rube.logo(cx, top, lh);
-        if (add != null) { add.yPosition = y + ph + 12; skip.yPosition = y + ph + 36; }
-        else skip.yPosition = y + ph + 12;
+        if (add != null) { add.yPosition = y + ph + fg + 12; skip.yPosition = y + ph + fg + 36; }
+        else skip.yPosition = y + ph + fg + 12;
+        if (fh > 0) HookFeed.draw(this, cx, y + ph + 10, fh);
         if (e != null) ScreenRoomCode.head(Rube.NAME + " couldn't get those mods ready", cx, y, 0xFF8080, ph, (CharSequence[]) ls);
         else ScreenRoomCode.head(Rube.NAME + " is getting your mods ready", cx, y, 0xFFFFFF, ph, line, count);
         for (int i = 0; i < ls.length; i++) drawStringCenteredShadow(fontRenderer, ls[i], cx, y + 22 + 12 * i, e != null ? 0xFFC0C0 : 0xC0C0C0);
         if (count != null) drawStringCenteredShadow(fontRenderer, count, cx, y + 34, 0x808080);
+        HookFeed.tip(this, cx, skip.yPosition + 20);
         super.render(mx, my, pt);
     }
 }

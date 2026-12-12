@@ -37,6 +37,8 @@ final class TwicePre {
         boolean[] st = new boolean[3];
         Map<File, File> out = openhouse.vt.Twice.losers(all, x -> {
             try {
+                Boolean was = DropIn.stray_was(x);
+                if (was != null) return !was;
                 if (!st[0]) {
                     st[0] = true;
                     ModContainer mc = FabricLoader.getInstance().getModContainer("minecraft").orElse(null);
@@ -52,7 +54,10 @@ final class TwicePre {
                     openhouse.vt.Live.copy("8");
                 }
 
-                return game.isEmpty() || DropIn.why_old(x, game, st[1], st[2]) == null;
+                if (game.isEmpty()) return true;
+                boolean here = DropIn.why_old(x, game, st[1], st[2]) == null;
+                DropIn.stray_put(x, !here);
+                return here;
             } catch (Throwable t) {
                 return true;
             }

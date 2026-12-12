@@ -16,14 +16,31 @@ public final class Fz {
 		String ns = squish(n), ts = squish(t);
 		if (ts.isEmpty() || ns.isEmpty()) return -1;
 		if (ns.equals(ts)) return 0.05;
+
+		if (t.indexOf(' ') > 0) {
+			String[] qw = words(t), nw = words(n);
+			java.util.Set<String> have = new java.util.HashSet<>(java.util.Arrays.asList(nw));
+			boolean all = qw.length > 1;
+			for (String w : qw) if (!w.isEmpty() && !have.contains(w)) { all = false; break; }
+			if (all) return 0.15 + 0.1 * Math.max(0, nw.length - qw.length);
+		}
 		double best = -1;
 		if (ns.startsWith(ts)) best = 0.3 + 0.7 * (1.0 - (double) ts.length() / ns.length());
 
 		if (ts.length() == 1) return best;
 
+		if (best < 0 && missing(ns, ts) > Math.max(2, 1 + ts.length() / 5)) return -1;
+
+		if (ns.charAt(0) == ts.charAt(0)) {
+			String sk = cons(ns);
+			if (sk.equals(ts)) best = min(best, 0.9);
+			else if (ts.length() >= 2 && sk.startsWith(ts)) best = min(best, 1.0 + 0.3 * (1.0 - (double) ts.length() / sk.length()));
+		}
+
 		String[] ws = words(n);
 		for (int i = 1; i < ws.length; i++) {
-			if (!ws[i].isEmpty() && ws[i].startsWith(ts)) best = min(best, 0.6 + 0.6 * (1.0 - (double) ts.length() / ws[i].length()));
+
+			if (!ws[i].isEmpty() && ws[i].startsWith(ts)) best = min(best, 0.7 + 0.6 * (1.0 - (double) ts.length() / ws[i].length()));
 		}
 		if (ns.charAt(0) == ts.charAt(0) && subseq(ns, ts)) best = min(best, 1.0 + 0.8 * (1.0 - (double) ts.length() / ns.length()));
 		if (ws.length > 1) {
@@ -76,6 +93,25 @@ public final class Fz {
 	}
 
 	private static double min(double a, double b) { return a < 0 ? b : Math.min(a, b); }
+
+	static String cons(String s) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (i > 0 && "aeiou".indexOf(c) >= 0) continue;
+			if (b.length() > 0 && b.charAt(b.length() - 1) == c) continue;
+			b.append(c);
+		}
+		return b.toString();
+	}
+
+	static int missing(String n, String q) {
+		long have = 0;
+		for (int i = 0; i < n.length(); i++) have |= 1L << (n.charAt(i) & 63);
+		long miss = 0;
+		for (int i = 0; i < q.length(); i++) { long b = 1L << (q.charAt(i) & 63); if ((have & b) == 0) miss |= b; }
+		return Long.bitCount(miss);
+	}
 
 	static boolean subseq(String n, String q) {
 		int i = 0;

@@ -81,6 +81,43 @@ public final class ServerMods {
         return out;
     }
 
+    static String game_jars(File server_jar, List<Entry> all, File tmp) {
+        StringBuilder sb = new StringBuilder(server_jar.getAbsolutePath());
+        Set<File> mine = new HashSet<>();
+        for (Entry e : all) mine.add(e.jar.getAbsoluteFile());
+        for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
+            String id = c.getMetadata().getId();
+            if (id.equals("openhouse") || BUILTIN.contains(id) || "builtin".equals(c.getMetadata().getType())) continue;
+            try {
+                ModOrigin o = c.getOrigin();
+                if (o.getKind() == ModOrigin.Kind.NESTED) {
+                    ModContainer par = FabricLoader.getInstance().getModContainer(o.getParentModId()).orElse(null);
+                    if (par == null || par.getOrigin().getKind() != ModOrigin.Kind.PATH) continue;
+                    String sub = o.getParentSubLocation();
+                    for (java.nio.file.Path pp : par.getOrigin().getPaths()) {
+                        File pf = pp.toFile();
+                        if (!pf.isFile()) continue;
+                        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(pf)) {
+                            java.util.zip.ZipEntry ze = z.getEntry(sub);
+                            if (ze == null) continue;
+                            File to = new File(tmp, new File(sub).getName());
+                            try (java.io.InputStream in = z.getInputStream(ze)) { Files.copy(in, to.toPath(), StandardCopyOption.REPLACE_EXISTING); }
+                            sb.append(File.pathSeparator).append(to.getAbsolutePath());
+                        }
+                    }
+                    continue;
+                }
+                if (o.getKind() != ModOrigin.Kind.PATH) continue;
+                for (java.nio.file.Path p : o.getPaths()) {
+                    File f = p.toFile().getAbsoluteFile();
+                    if (f.isFile() && f.getName().toLowerCase().endsWith(".jar") && !mine.contains(f) && !openhouse.ModShare.translated(f))
+                        sb.append(File.pathSeparator).append(f.getAbsolutePath());
+                }
+            } catch (Throwable ignored) { }
+        }
+        return sb.toString();
+    }
+
     static List<Entry> for_server_bta(List<Entry> all, File server_jar, String ver) {
         File run = PackRun.this_run();
         if (run == null || ver == null || !ver.startsWith("8") || "false".equals(System.getProperty("openhouse.sortMods"))) return all;
@@ -111,7 +148,10 @@ public final class ServerMods {
         cmd.add(new File(new File(data, "server"), "mods-for-this-bta").getAbsolutePath());
         cmd.add(new File(data, "lib").getAbsolutePath());
         cmd.add(openhouse.Version.VERSION + " " + self.length() + " " + self.lastModified());
-        cmd.add(server_jar.getAbsolutePath());
+        File nested = new File(run, "server-vt-lib");
+        OpenHousePreLaunch.deleteTree(nested);
+        nested.mkdirs();
+        cmd.add(game_jars(server_jar, all, nested));
 
         Map<File, Entry> from_of = new HashMap<>();
         try {

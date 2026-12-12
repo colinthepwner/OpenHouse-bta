@@ -382,6 +382,10 @@ public final class Update {
     }
 
     public static Process startSwap(File self, File newJar, File dataDir, List<String> targets, List<String> relaunch, File workDir) throws IOException {
+        return startSwap(self, newJar, dataDir, targets, relaunch, workDir, null, null);
+    }
+
+    public static Process startSwap(File self, File newJar, File dataDir, List<String> targets, List<String> relaunch, File workDir, List<String> jvm, List<String> cp) throws IOException {
         File work = new File(dataDir, "update");
         if (!work.isDirectory() && !work.mkdirs()) throw new IOException("can't create " + work);
         File swapJar = new File(work, "openhouse-swap.jar");
@@ -397,8 +401,11 @@ public final class Update {
         cmd.add(new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath());
         cmd.add("-Xmx64m");
         cmd.add("-Djava.awt.headless=true");
+        if (jvm != null) cmd.addAll(jvm);
         cmd.add("-cp");
-        cmd.add(swapJar.getAbsolutePath());
+        StringBuilder path = new StringBuilder(swapJar.getAbsolutePath());
+        if (cp != null) for (String c : cp) path.append(File.pathSeparatorChar).append(c);
+        cmd.add(path.toString());
         cmd.add("openhouse.UpdateSwap");
         cmd.add(newJar.getAbsolutePath());
         cmd.add(new File(dataDir, "update.log").getAbsolutePath());

@@ -23,6 +23,16 @@ final class DropIn {
 
     static File pack() { return new File(new File(OpenHouseMod.dataDir(), "packs"), NAME); }
 
+    static File game_jar() throws Exception {
+        java.net.URL u = DropIn.class.getClassLoader().getResource("net/minecraft/client/Minecraft.class");
+        if (u != null && "jar".equals(u.getProtocol())) {
+            String f = u.getFile();
+            int bang = f.indexOf("!/");
+            if (bang > 0) return new File(new java.net.URI(f.substring(0, bang)));
+        }
+        return new File(Class.forName("net.minecraft.client.Minecraft", false, DropIn.class.getClassLoader()).getProtectionDomain().getCodeSource().getLocation().toURI());
+    }
+
     static List<File> jars() {
         File[] f = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         List<File> l = new ArrayList<>();
@@ -80,7 +90,7 @@ final class DropIn {
         try {
             openhouse.vt.Live.copy("8");
             List<File> game = new ArrayList<>();
-            game.add(new File(Class.forName("net.minecraft.client.Minecraft").getProtectionDomain().getCodeSource().getLocation().toURI()));
+            game.add(game_jar());
             String gv = LocalServer.gameVersion();
             File srv = Rtc.btaServerIfThere(new File(OpenHouseMod.dataDir(), "lib"), gv);
             if (srv != null) game.add(srv);
@@ -104,6 +114,30 @@ final class DropIn {
 
     static File stray_notes() { return new File(OpenHouseMod.dataDir(), "strays3.properties"); }
 
+    static String stray_key(File x) {
+        String gv = LocalServer.gameVersion(), pre = gv.equals(openhouse.Bta.ALL[0].name) ? "" : gv + "|";
+        return pre + x.getName() + "|" + x.length() + "|" + x.lastModified();
+    }
+    static Boolean stray_was(File x) {
+        synchronized (STRAY) {
+            read_strays();
+            String v = STRAY.getProperty(stray_key(x));
+            return v == null ? null : v.equals("y");
+        }
+    }
+    static void stray_put(File x, boolean old) {
+        synchronized (STRAY) {
+            read_strays();
+            STRAY.setProperty(stray_key(x), old ? "y" : "n");
+            try (java.io.OutputStream out = Files.newOutputStream(stray_notes().toPath())) { STRAY.store(out, null); } catch (Exception ignored) { }
+        }
+    }
+    private static void read_strays() {
+        if (stray_read) return;
+        stray_read = true;
+        try (java.io.InputStream in = Files.newInputStream(stray_notes().toPath())) { STRAY.load(in); } catch (Exception ignored) { }
+    }
+
     static List<File> strays() {
         List<File> l = old_in_mods();
         if (!l.isEmpty()) l.removeAll(twice().keySet());
@@ -116,10 +150,7 @@ final class DropIn {
         File[] f = LocalServer.modsFolder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         if (f == null) return l;
         synchronized (STRAY) {
-            if (!stray_read) {
-                stray_read = true;
-                try (java.io.InputStream in = Files.newInputStream(stray_notes().toPath())) { STRAY.load(in); } catch (Exception ignored) { }
-            }
+            read_strays();
             boolean fresh = false;
             List<File> game = null;
             boolean no_srv = false;
@@ -138,7 +169,7 @@ final class DropIn {
                         if (game == null) {
                             openhouse.vt.Live.copy("8");
                             game = new ArrayList<>();
-                            game.add(new File(Class.forName("net.minecraft.client.Minecraft").getProtectionDomain().getCodeSource().getLocation().toURI()));
+                            game.add(game_jar());
 
                             File srv = Rtc.btaServerIfThere(new File(OpenHouseMod.dataDir(), "lib"), gv);
                             if (srv != null) game.add(srv); else no_srv = true;
@@ -210,6 +241,20 @@ final class DropIn {
         File pack = pack();
         pack.mkdirs();
 
+        String key = null;
+        File stamp = new File(pack, ".built");
+        try {
+            key = build_key();
+            if (stamp.isFile()) {
+                String[] was = new String(Files.readAllBytes(stamp.toPath()), java.nio.charset.StandardCharsets.UTF_8).split("\n", -1);
+                if (was.length >= 2 && was[0].equals(key) && was[1].equals(listing(pack))) {
+                    OpenHouseMod.LOG.info("mods/{} is the same as last time: using the pack from then", FOLDER);
+                    return pack;
+                }
+            }
+        } catch (Exception e) { key = null; }
+        stamp.delete();
+
         for (openhouse.ModScan.Hit h : openhouse.ModScan.scan(folder())) {
             if (h.file.equals("this computer")) continue;
             throw new java.io.IOException(h.file + " looks like malware (" + h.why + "). Nothing was started.");
@@ -268,7 +313,34 @@ final class DropIn {
 
         Lacking lack = PackRun.with_open(pack, DropIn::lacking);
         if (lack != null) throw lack;
+        if (key != null) try { Files.write(stamp.toPath(), (key + "\n" + listing(pack)).getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (Exception ignored) { }
         return pack;
+    }
+
+    static String build_key() throws Exception {
+        StringBuilder b = new StringBuilder(openhouse.Version.VERSION).append('|').append(openhouse.gate.Gate.copy());
+        File self = Rtc.self();
+        b.append('|').append(self.length()).append(':').append(self.lastModified());
+        for (File d : new File[] { folder(), LocalServer.modsFolder() }) {
+            File[] fs = d.listFiles(File::isFile);
+            if (fs == null) continue;
+            java.util.Arrays.sort(fs);
+            b.append('|').append(d.getName());
+            for (File f : fs) b.append('/').append(f.getName()).append(':').append(f.length()).append(':').append(f.lastModified());
+        }
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        StringBuilder h = new StringBuilder();
+        for (byte x : md.digest(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))) h.append(String.format("%02x", x));
+        return h.toString();
+    }
+
+    static String listing(File pack) {
+        File[] fs = pack.listFiles(f -> f.isFile() && (f.getName().endsWith(".jar") || f.getName().endsWith(".oh7") || f.getName().endsWith(".oh8")));
+        if (fs == null) return "";
+        java.util.Arrays.sort(fs);
+        StringBuilder b = new StringBuilder();
+        for (File f : fs) b.append(f.getName()).append(':').append(f.length()).append(':').append(f.lastModified()).append('/');
+        return b.toString();
     }
 
     static void built_on(List<ModShare.Mod> fits, List<ModShare.Mod> old) { built_on(null, fits, old); }

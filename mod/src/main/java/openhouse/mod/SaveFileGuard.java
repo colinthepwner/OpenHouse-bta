@@ -11,15 +11,34 @@ public final class SaveFileGuard {
 
     static final long MAX = 16L << 20;
 
-    public static List<String> check(File savesDir, File backupsRoot, Consumer<String> log) {
+    static final java.util.Map<String, Long> fine = new java.util.concurrent.ConcurrentHashMap<>();
+    static long stamp(File f) { return f.lastModified() * 1_000_003L + f.length(); }
+
+    public static void warm(File savesDir, File backupsRoot, Consumer<String> log) {
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(15_000); check(savesDir, backupsRoot, log); } catch (Throwable ignored) { }
+        }, "OpenHouse save check");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    public static synchronized List<String> check(File savesDir, File backupsRoot, Consumer<String> log) {
         List<String> out = new ArrayList<>();
         File[] worlds = savesDir.listFiles(File::isDirectory);
         if (worlds == null) return out;
         for (File w : worlds) {
             if (!new File(w, "level.dat").isFile() && !new File(w, "level.dat_old").isFile()) continue;
-            for (File f : candidates(w)) {
+            Map<File, Long> seen = new LinkedHashMap<>();
+            try { walk(w, seen); } catch (Throwable t) { for (File f : candidates(w)) seen.put(f, stamp(f)); }
+            for (Map.Entry<File, Long> ce : seen.entrySet()) {
+                File f = ce.getKey();
                 try {
+                    long st = ce.getValue();
+                    Long was = fine.get(f.getPath());
+                    if (was != null && was == st) continue;
                     String r = checkFile(w, f, backupsRoot == null ? null : new File(backupsRoot, w.getName()));
+                    if (r == null) fine.put(f.getPath(), stamp(f));
                     if (r != null) { out.add(w.getName() + ": " + r); log.accept(w.getName() + ": " + r); }
                 } catch (Throwable t) {
 
@@ -28,6 +47,32 @@ public final class SaveFileGuard {
             }
         }
         return out;
+    }
+
+    static void walk(File world, Map<File, Long> out) throws IOException {
+        Path root = world.toPath();
+        Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), 11, new SimpleFileVisitor<Path>() {
+            @Override public FileVisitResult preVisitDirectory(Path d, java.nio.file.attribute.BasicFileAttributes a) {
+                Path r = root.relativize(d);
+                int n = r.toString().isEmpty() ? 0 : r.getNameCount();
+                if (n == 0) return FileVisitResult.CONTINUE;
+                String top = r.getName(0).toString();
+                if (top.equals("data")) return n <= 9 ? FileVisitResult.CONTINUE : FileVisitResult.SKIP_SUBTREE;
+                if (top.equals("players")) return n == 1 ? FileVisitResult.CONTINUE : FileVisitResult.SKIP_SUBTREE;
+                if (top.equals("dimensions")) return n <= 2 ? FileVisitResult.CONTINUE : FileVisitResult.SKIP_SUBTREE;
+                return FileVisitResult.SKIP_SUBTREE;
+            }
+            @Override public FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) {
+                Path r = root.relativize(f);
+                int n = r.getNameCount();
+
+                boolean here = n == 1 || r.getName(0).toString().equals("data") || r.getName(0).toString().equals("players") || n == 3;
+                if (here && a.isRegularFile() && f.getFileName().toString().endsWith(".dat") && a.size() <= MAX)
+                    out.put(f.toFile(), a.lastModifiedTime().toMillis() * 1_000_003L + a.size());
+                return FileVisitResult.CONTINUE;
+            }
+            @Override public FileVisitResult visitFileFailed(Path f, IOException e) { return FileVisitResult.CONTINUE; }
+        });
     }
 
     static List<File> candidates(File world) {

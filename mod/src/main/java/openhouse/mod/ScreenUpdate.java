@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.client.gui.ButtonElement;
 import net.minecraft.client.gui.Screen;
 import net.minecraft.core.lang.I18n;
+import openhouse.OhCrash;
 import openhouse.Update;
 import openhouse.Version;
 import org.jetbrains.annotations.NotNull;
@@ -59,10 +60,12 @@ public final class ScreenUpdate extends Screen {
                 File jar = Updater.download(r, (d, n) -> { done = d; total = n; });
                 if (phase != Phase.DOWNLOADING) return;
                 Updater.install(jar, autojoin);
+                OhCrash.note("update to " + r.version + ": downloaded, restarting to put it in");
                 phase = Phase.RESTARTING;
             } catch (Exception e) {
                 problem = e.getMessage() == null ? e.toString() : e.getMessage();
                 phase = Phase.FAILED;
+                OhCrash.note("update to " + (release == null ? "?" : release.version) + " failed: " + problem);
             }
         }, "openhouse update");
         t.setDaemon(true);
@@ -80,6 +83,8 @@ public final class ScreenUpdate extends Screen {
         if (button == update) {
             work();
         } else if (button == later || button == back) {
+
+            if (phase == Phase.DOWNLOADING || phase == Phase.CHECKING) OhCrash.note("update: left while " + phase.name().toLowerCase(java.util.Locale.ROOT) + (total > 0 ? " (" + done / 1024 + " of " + total / 1024 + " KB)" : ""));
             if (phase == Phase.DOWNLOADING) phase = Phase.FAILED;
             mc.displayScreen(getParentScreen());
         }

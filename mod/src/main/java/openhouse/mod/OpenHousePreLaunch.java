@@ -96,6 +96,8 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
         catch (Throwable t) { LOG.warn("couldn't relax mods' BTA version pins: {}", t.toString()); }
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { ModUpdate.prefetch(); } catch (Throwable t) { LOG.warn("couldn't start the mod update check: {}", t.toString()); }
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { UpdateBeforeLoad.run(); } catch (Throwable t) { LOG.warn("couldn't look at updates before loading: {}", t.toString()); }
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
@@ -108,6 +110,9 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
             try { PackRun.at_start(); } catch (Throwable t) { LOG.info("couldn't tidy the last pack start: {}", t.toString()); }
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
             try { TwicePre.run(); } catch (Throwable t) { LOG.info("couldn't look for a mod that's there twice: {}", t.toString()); }
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { DropEarly.run(); } catch (Throwable t) { LOG.info("couldn't get mods/other-versions ready before loading: {}", t.toString()); }
         try {
             run();
         } catch (Throwable t) {

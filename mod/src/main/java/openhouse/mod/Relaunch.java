@@ -104,7 +104,8 @@ public final class Relaunch {
         File w = waiter();
         if (p == null || !p.isAlive()) { w.delete(); return; }
         File h = handoff;
-        if (h != null) try { new File(h.getPath() + ".closed").createNewFile(); } catch (IOException ignored) { }
+
+        if (h != null && h.isFile()) try { new File(h.getPath() + ".closed").createNewFile(); } catch (IOException ignored) { }
 
         try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
         try {

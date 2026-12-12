@@ -35,6 +35,16 @@ public final class UpdateSwap {
         for (int i = 4; i < sep; i++) folders.add(new File(args[i]));
         List<String> cmd = new ArrayList<>(Arrays.asList(args).subList(sep + 1, args.length));
 
+        String sp = System.getProperty("openhouse.swap.splash", "");
+        Class<?> ui = null;
+        if (!sp.isEmpty()) try {
+            ui = Class.forName("openhouse.mod.UpdateSplash");
+            java.lang.reflect.Method m = ui.getDeclaredMethod("swap_show", String.class);
+            m.setAccessible(true);
+            m.invoke(null, System.getProperty("openhouse.swap.ver", ""));
+            new File(sp + ".up").createNewFile();
+        } catch (Throwable t) { log("no loading window over the restart: " + t); ui = null; }
+
         log("waiting for OpenHouse's process to quit, then putting " + newJar.getName() + " in place");
         InputStream in = System.in;
         try { while (in.read() >= 0) { } } catch (Exception ignored) { }
@@ -68,9 +78,26 @@ public final class UpdateSwap {
 
         if (!cmd.isEmpty()) {
             gameLog.getParentFile().mkdirs();
-            new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true).redirectOutput(gameLog).start();
+
+            int at = cmd.indexOf("-cp");
+            if (ui != null && at > 0) {
+                String pid = java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
+                Files.write(new File(sp).toPath(), (pid + " -1 -1 -1 -1 0 0").getBytes(StandardCharsets.UTF_8));
+                cmd.add(at, "-Dopenhouse.handoff=" + sp);
+            } else ui = null;
+            Process p = new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true).redirectOutput(gameLog).start();
             log("started the game again");
-        }
+            if (ui != null) try {
+                java.lang.reflect.Method m = ui.getDeclaredMethod("swap_follow", File.class, Process.class);
+                m.setAccessible(true);
+                log("handed over: " + m.invoke(null, new File(sp), p));
+            } catch (Throwable t) { log("loading window: " + t); }
+        } else if (ui != null) try {
+            java.lang.reflect.Method m = ui.getDeclaredMethod("hide");
+            m.setAccessible(true);
+            m.invoke(null);
+        } catch (Throwable ignored) { }
+        System.exit(0);
     }
 
     static void replaceFile(File target, File newJar) throws InterruptedException {

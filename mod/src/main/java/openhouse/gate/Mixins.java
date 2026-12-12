@@ -43,6 +43,7 @@ public final class Mixins implements IMixinConfigPlugin {
         if (v7 && mixin.endsWith(".BlockLogicKeepMixin")) return false;
         if (v7 && (mixin.endsWith(".BlockFlags7Mixin") || mixin.endsWith(".PistonFlag7Mixin") || mixin.endsWith(".DimOrderMixin"))) return false;
         if (v7 && mixin.endsWith(".Settings7EarlyMixin")) return false;
+        if (v7 && mixin.contains(".Splash")) return false;
         if (v7 && mixin.endsWith(".DimGapMixin")) return false;
 
         if (!"71".equals(Gate.copy()) && (mixin.endsWith(".PaintingSheetMixin") || mixin.endsWith(".OptionsRegistry71Mixin")

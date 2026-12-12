@@ -586,7 +586,11 @@ public final class OhCrash {
 
             "Could not locate block model data for id", "Could not find model for id", "does not have assigned texture data",
 
-            "not on this BTA: ", "not on 7.3 (skipped): ", "failed on 7.3 (skipped from now on): " };
+            "not on this BTA: ", "not on 7.3 (skipped): ", "failed on 7.3 (skipped from now on): ",
+
+            "failed here (skipped from now on): ",
+
+            "Fernflower could not be loaded" };
 
     static final String[] OWN_QUIET = { "Windows Firewall blocks" };
     static final String HEALED = "left out of the server's copy now, trying again";

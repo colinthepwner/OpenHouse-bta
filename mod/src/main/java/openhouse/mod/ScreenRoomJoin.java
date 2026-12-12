@@ -954,6 +954,14 @@ public final class ScreenRoomJoin extends Screen {
             drawRect(bx, by, bx + bw, by + 5, 0xFF404040);
             drawRect(bx, by, bx + (int) Math.round(bw * Math.min(1, bar)), by + 5, 0xFF60C040);
         }
+
+        if (phase == Phase.TRANSLATE || phase == Phase.RESTART) {
+            int fy = ly + (bar != -1 ? 22 : 12), fh = HookFeed.height(height - fy - 34 - HookFeed.tip_h(this));
+            if (fh > 0) HookFeed.draw(this, cx, fy, fh);
+            int low = fy + fh;
+            for (ButtonElement b : new ButtonElement[] { retry, update, see, back, download, anyway }) if (b != null && b.visible) low = Math.max(low, b.yPosition + 20);
+            HookFeed.tip(this, cx, low);
+        }
         if (phase == Phase.ASK) {
             modList(mx, my);
             drawStringCenteredShadow(fontRenderer, pub ? "§c" + t.translateKey("gui.openhouse.mods.trust.public") : "§6" + t.translateKey("gui.openhouse.mods.trust"), cx, LIST_TOP() + LIST_ROWS * 11 + 4, 0xFFFFFF);

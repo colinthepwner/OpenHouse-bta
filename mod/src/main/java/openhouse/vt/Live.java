@@ -37,6 +37,7 @@ public final class Live {
     public static final class Result {
         public int adapted, rewired, stubbed, unresolved;
         public String id;
+        public List<String[]> hooks = new java.util.ArrayList<>();
     }
 
     public static final String PACK_STUBS = "openhouse-v7-stubs.jar";
@@ -404,6 +405,8 @@ public final class Live {
             write(out, files);
             Result res = new Result();
             res.id = id; res.adapted = v.adapted; res.rewired = v.rewired; res.stubbed = v.stubbed;
+            res.hooks.addAll(v.hooks);
+            for (Vt sub : v.nested) res.hooks.addAll(sub.hooks);
             for (int n : v.unresolved.values()) res.unresolved += n;
             int opened = v.widen.size();
             for (Vt sub : v.nested) opened += sub.widen.size();

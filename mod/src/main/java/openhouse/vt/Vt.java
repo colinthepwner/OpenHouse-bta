@@ -681,6 +681,7 @@ public class Vt {
     }
 
     void translate(String in, String out) throws IOException {
+        int dead0 = DEAD_HOOKS.size();
         Map<String, byte[]> files = new LinkedHashMap<>();
         try (ZipFile z = new ZipFile(in)) {
             for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
@@ -719,6 +720,7 @@ public class Vt {
         for (Map.Entry<String, byte[]> e : op_classes.entrySet()) files.put(e.getKey() + ".class", e.getValue());
         for (Map.Entry<String, List<String>> e : born.entrySet()) for (String mc : mixin_configs) if (files.containsKey(mc)) files.put(mc, born_json(files.get(mc), e.getKey(), e.getValue()));
         write_widener(files);
+        try { list_hooks(files, mixin_configs, dead0); } catch (RuntimeException ignored) { }
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out))) {
             for (Map.Entry<String, byte[]> e : files.entrySet()) {
                 if (e.getKey().startsWith("META-INF/") && (e.getKey().endsWith(".SF") || e.getKey().endsWith(".RSA") || e.getKey().endsWith(".DSA"))) continue;
@@ -727,6 +729,65 @@ public class Vt {
                 z.closeEntry();
             }
         }
+    }
+
+    public final List<String[]> hooks = new ArrayList<>();
+
+    final Map<String, String> maybe = new HashMap<>();
+    String cur_hook;
+
+    void stubbed_hooks(ClassNode c) {
+        Set<String> dud = new HashSet<>();
+        for (MethodNode s : stubs.values()) dud.add(s.name);
+        if (dud.isEmpty()) return;
+        for (MethodNode m : c.methods) {
+            if (m.instructions == null) continue;
+            int n = 0;
+            for (AbstractInsnNode in : m.instructions.toArray())
+                if (in instanceof MethodInsnNode x && x.owner.equals(gen_class) && dud.contains(x.name)) n++;
+            if (n > 0) maybe.putIfAbsent(c.name + "." + m.name, n == 1 ? "1 thing it uses isn't in this game" : n + " things it uses aren't in this game");
+        }
+    }
+    static final String[] HOOK_ANNS = { "Lorg/spongepowered/asm/mixin/injection/", "Lcom/llamalad7/mixinextras/injector/",
+            "Lorg/spongepowered/asm/mixin/Overwrite;", "Lorg/spongepowered/asm/mixin/gen/" };
+    void list_hooks(Map<String, byte[]> files, Set<String> configs, int dead0) {
+        List<String> dead = new ArrayList<>(DEAD_HOOKS.subList(Math.min(dead0, DEAD_HOOKS.size()), DEAD_HOOKS.size()));
+        java.util.regex.Pattern arr = java.util.regex.Pattern.compile("\"(?:mixins|client|server)\"\\s*:\\s*\\[([^\\]]*)\\]"),
+                str = java.util.regex.Pattern.compile("\"([^\"]+)\""), pk = java.util.regex.Pattern.compile("\"package\"\\s*:\\s*\"([^\"]+)\"");
+        for (String cf : configs) {
+            byte[] b = files.get(cf);
+            if (b == null) continue;
+            String js = new String(b, StandardCharsets.UTF_8);
+            java.util.regex.Matcher pm = pk.matcher(js);
+            String pkg = pm.find() ? pm.group(1).replace('.', '/') + "/" : "";
+            java.util.regex.Matcher am = arr.matcher(js);
+            while (am.find()) {
+                java.util.regex.Matcher sm = str.matcher(am.group(1));
+                while (sm.find()) {
+                    String cn = pkg + sm.group(1).replace('.', '/');
+                    byte[] cb = files.get(cn + ".class");
+                    if (cb == null) continue;
+                    ClassNode c = new ClassNode();
+                    new ClassReader(cb).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+                    String whole = null;
+                    for (String d : dead) if (d.startsWith(cn + ": ")) { whole = d.substring(cn.length() + 2); break; }
+                    String shown = cn.substring(cn.lastIndexOf('/') + 1);
+                    for (MethodNode m : c.methods) {
+                        if (!is_hook(m)) continue;
+                        String why = whole;
+                        if (why == null) for (String d : dead) if (d.startsWith(cn + "." + m.name + ": ")) { why = d.substring(cn.length() + m.name.length() + 3); break; }
+                        hooks.add(new String[] { shown + "." + m.name, why, why == null ? maybe.get(cn + "." + m.name) : null });
+                    }
+                }
+            }
+        }
+    }
+    static boolean is_hook(MethodNode m) {
+        for (List<AnnotationNode> l : java.util.Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
+            if (l == null) continue;
+            for (AnnotationNode a : l) for (String h : HOOK_ANNS) if (a.desc.startsWith(h)) return true;
+        }
+        return false;
     }
 
     final Set<String> entry = new HashSet<>();
@@ -828,6 +889,7 @@ public class Vt {
         for (MethodNode m : c.methods) base0.put(m, m.maxLocals);
         for (MethodNode m : c.methods) {
             if (m.instructions == null) continue;
+            cur_hook = mixin ? c.name + "." + m.name : null;
             for (AbstractInsnNode in : m.instructions.toArray()) {
                 if (in instanceof MethodInsnNode) call(m, (MethodInsnNode) in, c.name);
                 else if (in instanceof FieldInsnNode) {
@@ -860,6 +922,8 @@ public class Vt {
                 else if (in instanceof InvokeDynamicInsnNode) lambda((InvokeDynamicInsnNode) in);
             }
         }
+        cur_hook = null;
+        if (mixin) stubbed_hooks(c);
         if (BACK) for (MethodNode m : c.methods) if (m.instructions != null && feature_wrap(m)) frames_needed = true;
 
         if (BACK) for (MethodNode m : c.methods) if (m.instructions != null && base0.containsKey(m)) Up.tidy(m, base0.get(m));
@@ -3626,6 +3690,7 @@ public class Vt {
 
     void guess(String kind, String from, String to, double score) {
         String s = kind + " " + from + " -> " + to + String.format(Locale.ROOT, " (%.2f)", score);
+        if (cur_hook != null) maybe.putIfAbsent(cur_hook, "guessed a " + kind.replaceAll(" \\(.*", "") + " it uses");
         if (guesses.contains(s)) return;
         guesses.add(s);
         Fuzzy.guessed(kind, from, to, score);
@@ -5704,7 +5769,7 @@ public class Vt {
                             }
                         }
 
-                        if (n7 == null) n7 = guess_selector(tgt, sel);
+                        if (n7 == null) { n7 = guess_selector(tgt, sel); if (n7 != null) maybe.putIfAbsent(c.name + "." + m.name, "where it hooks in was guessed"); }
                         if (n7 == null) continue;
                         sels.set(k, n7);
                         final_sels.add(n7);
