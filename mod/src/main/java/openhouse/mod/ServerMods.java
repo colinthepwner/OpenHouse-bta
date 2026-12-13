@@ -228,7 +228,7 @@ public final class ServerMods {
         Map<String, String> out = new LinkedHashMap<>();
         Properties p = new Properties();
         File f = memoryFile();
-        if (f.isFile()) {
+        if (f.isFile() && !ServerCopy.stale(f)) {
             try (InputStreamReader in = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) { p.load(in); } catch (IOException ignored) { }
         }
         for (String k : p.stringPropertyNames()) out.put(k, p.getProperty(k));
@@ -243,7 +243,7 @@ public final class ServerMods {
         try (OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
             w.write("# Mods that stopped the Open to Friends server from starting. OpenHouse leaves them out of\n"
                     + "# it (they still run in the game). mod id = version; a newer version gets tried again.\n"
-                    + "# Delete a line (or this file) to try a mod on the server again.\n");
+                    + "# Delete a line (or this file) to try a mod on the server again.\n" + ServerCopy.STAMP + openhouse.Version.VERSION + "\n");
             for (Map.Entry<String, String> e : all.entrySet()) w.write(e.getKey() + "=" + e.getValue() + "\n");
         } catch (IOException e) {
             OpenHouseMod.LOG.warn("can't save {}: {}", f, e.toString());

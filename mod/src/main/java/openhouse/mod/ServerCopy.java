@@ -171,10 +171,21 @@ public final class ServerCopy {
 
     public static Map<String, Set<String>> learned(File f) {
         Map<String, Set<String>> out = new LinkedHashMap<>();
+        if (stale(f)) return out;
         java.util.Properties p = new java.util.Properties();
         if (f != null && f.isFile()) try (java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8)) { p.load(r); } catch (IOException ignored) { }
         for (String k : p.stringPropertyNames()) out.put(k, new LinkedHashSet<>(java.util.Arrays.asList(p.getProperty(k).split(","))));
         return out;
+    }
+
+    static final String STAMP = "# learned by openhouse ";
+    public static boolean stale(File f) {
+        if (f == null || !f.isFile()) return false;
+        try {
+            for (String l : new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\\R"))
+                if (l.startsWith(STAMP)) return !l.substring(STAMP.length()).trim().equals(openhouse.Version.VERSION);
+        } catch (IOException ignored) { }
+        return true;
     }
 
     public static boolean learn(File f, String id, String version, Set<String> classes) {
@@ -197,7 +208,7 @@ public final class ServerCopy {
         try {
             f.getParentFile().mkdirs();
             StringBuilder b = new StringBuilder("# Startup parts of mods that can't load on a server: OpenHouse runs these mods on the server without them.\n"
-                    + "# mod@version = classes. Delete a line (or this file) to try that mod whole again.\n");
+                    + "# mod@version = classes. Delete a line (or this file) to try that mod whole again.\n" + STAMP + openhouse.Version.VERSION + "\n");
             for (Map.Entry<String, Set<String>> e : all.entrySet()) b.append(e.getKey()).append('=').append(String.join(",", e.getValue())).append('\n');
             java.nio.file.Files.write(f.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
         } catch (IOException ignored) { }

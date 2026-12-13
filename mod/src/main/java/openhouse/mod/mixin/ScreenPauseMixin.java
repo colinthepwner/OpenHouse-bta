@@ -32,7 +32,7 @@ public abstract class ScreenPauseMixin {
         Screen s = (Screen) (Object) this;
         I18n t = I18n.getInstance();
         int x = s.width / 2 - 100, y = s.height / 4 + 56;
-        if (!s.mc.isMultiplayerWorld() && s.mc.currentWorld != null) {
+        if ((!s.mc.isMultiplayerWorld() || LocalServer.solo_on()) && s.mc.currentWorld != null) {
             ButtonElement b = new ButtonElement(OPEN, x, y, 200, 20, t.translateKey("gui.openhouse.lan.button.open"));
             if (!LocalServer.supported()) {
 
@@ -52,7 +52,7 @@ public abstract class ScreenPauseMixin {
         }
         if (s.mc.currentWorld != null) s.buttons.add(new ButtonElement(VOICE, x - ICON - 2, y, ICON, 20, ""));
 
-        if (openhouse.mod.WorldGuard.visiting() && (!s.mc.isMultiplayerWorld() || LocalServer.hosting())) {
+        if (openhouse.mod.WorldGuard.visiting() && (!s.mc.isMultiplayerWorld() || LocalServer.ours())) {
             for (ButtonElement b : new java.util.ArrayList<>(s.buttons)) {
                 if (b.id != 1) continue;
                 b.width = 98;
@@ -211,7 +211,7 @@ public abstract class ScreenPauseMixin {
     private void openhouse$clicked(ButtonElement button, CallbackInfo ci) {
         Minecraft mc = ((Screen) (Object) this).mc;
         if ((button.id == TIMELINE || button.id == REPLACE) && openhouse.mod.WorldGuard.visiting()
-                && (!mc.isMultiplayerWorld() || LocalServer.hosting())) {
+                && (!mc.isMultiplayerWorld() || LocalServer.ours())) {
 
             ci.cancel();
             if (button.id == TIMELINE) openhouse.mod.ScreenRewind.leave(mc, false);
@@ -221,6 +221,11 @@ public abstract class ScreenPauseMixin {
         if (button.id == VOICE) {
             ci.cancel();
             mc.displayScreen(new openhouse.mod.voice.ScreenVoice((Screen) (Object) this));
+        } else if (button.id == OPEN && LocalServer.solo_on()) {
+
+            ci.cancel();
+            LocalServer.current().share();
+            mc.displayScreen(new net.minecraft.client.gui.ScreenPause());
         } else if (button.id == OPEN) {
             ci.cancel();
             String world = OpenHouseMod.worldFolder(mc);
@@ -259,7 +264,7 @@ public abstract class ScreenPauseMixin {
             openhouse.mod.PublicRooms.host_set(mc, openhouse.mod.OpenHouseDiscord.shareCode);
             mc.hudIngame.addChatMessage(I18n.getInstance().translateKey(openhouse.mod.OpenHouseDiscord.shareCode
                     ? "gui.openhouse.discord.public" : "gui.openhouse.discord.friends"));
-        } else if (button.id == 1 && LocalServer.hosting() && mc.isMultiplayerWorld()) {
+        } else if (button.id == 1 && LocalServer.ours() && mc.isMultiplayerWorld()) {
 
             ci.cancel();
             mc.statsCounter.add(StatList.leaveGameStat, 1);

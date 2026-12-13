@@ -34,11 +34,15 @@ public final class Relaunch {
     public static Process start(File packDir, String code, String name) throws IOException {
 
         PackRun.Run run = null;
+        long t0 = System.nanoTime(), t1 = t0, t2 = t0;
         if (packDir != null) {
             try { PackRun.tidy_all(packDir); } catch (RuntimeException e) { OpenHouseMod.LOG.warn("couldn't tidy the old mod packs: {}", e.toString()); }
+            t1 = System.nanoTime();
             run = PackRun.open(packDir);
+            t2 = System.nanoTime();
         }
         List<String> cmd = command(run != null ? run.dir : packDir, code, name);
+        long t3 = System.nanoTime();
         if (run != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.run=" + run.token);
 
         handoff = openhouse.gate.Speed.on("handoff") ? Handoff.make() : null;
@@ -58,6 +62,7 @@ public final class Relaunch {
             throw e;
         }
         if (run != null) run.started(p.pid());
+        OpenHouseMod.LOG.info("restart took {} ms here: old packs {}, run dir {}, command {}, start {}", (System.nanoTime() - t0) / 1_000_000, (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000, (t3 - t2) / 1_000_000, (System.nanoTime() - t3) / 1_000_000);
         stay_for(p);
         openhouse.OhCrash.note("restarting the game " + (name != null ? "into its " + name + " mods" : packDir == null ? "with its own mods for room " + code : "into room " + code + "'s mods"));
         if (name != null) OpenHouseMod.LOG.info("restarting with the {} mods from {}", name, packDir);
@@ -205,7 +210,8 @@ public final class Relaunch {
 
         if (!System.getProperty("java.vm.info", "").contains("sharing")) return;
 
-        for (String a : cmd) if (a.startsWith("-javaagent") || a.startsWith("-agentpath") || a.startsWith("-agentlib")) return;
+        boolean agent = false;
+        for (String a : cmd) if (a.startsWith("-javaagent") || a.startsWith("-agentpath") || a.startsWith("-agentlib")) { if (!Boolean.getBoolean("openhouse.archiveagent")) return; agent = true; }
 
         if (cp != null) for (String e : cp.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
             File f = new File(e);
@@ -217,13 +223,16 @@ public final class Relaunch {
         File dir = OpenHouseMod.dataDir();
         dir.mkdirs();
         List<String> add = new ArrayList<>(Arrays.asList("-XX:+IgnoreUnrecognizedVMOptions", "-Xlog:cds*=off"));
+        if (agent) add.addAll(Arrays.asList("-XX:+UnlockDiagnosticVMOptions", "-XX:+AllowArchivingWithJavaAgent"));
         if (v >= 19) {
             add.add("-XX:+AutoCreateSharedArchive");
 
             String name = ARCHIVE + "@" + Integer.toHexString(dir.getAbsolutePath().hashCode()) + ".jsa";
             File[] old = dir.listFiles((d, n) -> n.startsWith(ARCHIVE) && n.endsWith(".jsa") && !n.equals(name) && !n.startsWith(ARCHIVE + "-"));
             if (old != null) for (File o : old) { o.setWritable(true); o.delete(); }
-            add.add("-XX:SharedArchiveFile=" + new File(dir, name).getAbsolutePath());
+            File f = new File(dir, name);
+            if (!fresh(f, cp)) return;
+            add.add("-XX:SharedArchiveFile=" + f.getAbsolutePath());
         } else if (v >= 13) {
 
             StringBuilder k = new StringBuilder(System.getProperty("java.home", "")).append('|').append(System.getProperty("java.vm.version", "")).append('|').append(cp);
@@ -232,10 +241,31 @@ public final class Relaunch {
             File f = new File(dir, name);
             File[] old = dir.listFiles((d, n) -> n.startsWith(ARCHIVE + "-") && n.endsWith(".jsa") && !n.equals(name));
             if (old != null) for (File o : old) o.delete();
+            if (!fresh(f, cp)) return;
             add.add((f.isFile() ? "-XX:SharedArchiveFile=" : "-XX:ArchiveClassesAtExit=") + f.getAbsolutePath());
         } else return;
         add.removeIf(cmd::contains);
         cmd.addAll(1, add);
+    }
+
+    static boolean fresh(File f, String cp) {
+        StringBuilder b = new StringBuilder();
+        if (cp != null) for (String e : cp.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            File x = new File(e);
+            b.append(e).append(':').append(x.length()).append(':').append(x.lastModified()).append('\n');
+        }
+        File side = new File(f.getPath() + ".cp");
+        String now = b.toString();
+        try {
+            String was = side.isFile() ? new String(java.nio.file.Files.readAllBytes(side.toPath()), java.nio.charset.StandardCharsets.UTF_8) : null;
+            if (f.isFile() && !now.equals(was)) {
+                f.setWritable(true);
+                if (!f.delete()) { OpenHouseMod.LOG.info("class archive {} is stale and won't go: none this time", f.getName()); return false; }
+                OpenHouseMod.LOG.info("class archive was for another classpath: a new one is made when this game closes");
+            }
+            if (!now.equals(was)) java.nio.file.Files.write(side.toPath(), now.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException e) { return !f.isFile(); }
+        return true;
     }
 
     static File relaunchDir() {
@@ -291,8 +321,21 @@ public final class Relaunch {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
         File to = new File(dir, f.getName());
         if (to.isFile() && to.length() == f.length() && to.lastModified() == f.lastModified()) return to;
+
+        if (to.isFile() && to.length() == f.length() && f.getName().endsWith(".jar") && same_entries(f, to)) return to;
         java.nio.file.Files.copy(f.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
         return to;
+    }
+
+    static boolean same_entries(File a, File b) {
+        try (java.util.zip.ZipFile x = new java.util.zip.ZipFile(a); java.util.zip.ZipFile y = new java.util.zip.ZipFile(b)) {
+            if (x.size() != y.size()) return false;
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = x.entries(); en.hasMoreElements(); ) {
+                java.util.zip.ZipEntry p = en.nextElement(), q = y.getEntry(p.getName());
+                if (q == null || p.getCrc() != q.getCrc() || p.getSize() != q.getSize()) return false;
+            }
+            return true;
+        } catch (IOException e) { return false; }
     }
 
     static void copyTree(File from, File to) throws IOException {

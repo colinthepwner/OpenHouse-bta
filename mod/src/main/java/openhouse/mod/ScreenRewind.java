@@ -59,7 +59,7 @@ public final class ScreenRewind extends Screen {
         if (!mc.isMultiplayerWorld()) {
             mc.changeWorld(null);
             mc.displayScreen(leaveVisit(replace));
-        } else if (LocalServer.hosting()) {
+        } else if (LocalServer.ours()) {
             leave_replace = replace;
             mc.currentWorld.sendQuittingDisconnectingPacket();
             mc.changeWorld(null);

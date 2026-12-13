@@ -192,7 +192,12 @@ public final class Handoff {
         try { new File(FILE).delete(); new File(FILE + ".ready").delete(); new File(FILE + ".stage").delete(); new File(FILE + ".stuck").delete(); new File(FILE + ".closed").delete(); new File(FILE + ".splash").delete(); } catch (Exception ignored) { }
     }
 
+    static boolean window_up() {
+        try { return net.fabricmc.loader.impl.launch.FabricLauncherBase.getLauncher().isClassLoaded("net.minecraft.client.Minecraft"); }
+        catch (Throwable t) { return true; }
+    }
     static String state() {
+        if (!window_up()) return "-1 -1 -1 -1 0 0";
         int[] g = geometry();
         boolean fs = fullscreen();
         if (fs) { int[] w = windowed(); if (w != null) { g[0] = w[0]; g[1] = w[1]; g[2] = w[2]; g[3] = w[3]; } else { g[2] = -1; g[3] = -1; } g[4] = 0; }

@@ -23,7 +23,7 @@ public final class MoveToOpenHost {
         String v = LocalServer.gameVersion();
         if (openhouse.Bta.byName(v) == null) return "OpenHost doesn't know BTA " + v + " yet.";
         try { if (!openhouse.Rtc.self().isFile()) return "This game isn't running OpenHouse from a jar."; } catch (IOException e) { return e.getMessage(); }
-        if (LocalServer.hosting()) return "Close the world first.";
+        if (LocalServer.ours()) return "Close the world first.";
         return null;
     }
 

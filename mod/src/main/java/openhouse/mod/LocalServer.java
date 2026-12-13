@@ -40,6 +40,11 @@ public final class LocalServer {
     public volatile String steam;
 
     public volatile List<String> leftOut = new ArrayList<>();
+
+    public volatile boolean solo;
+
+    public volatile String no_solo;
+    private volatile Runnable share_files;
     private volatile boolean dying;
     volatile boolean announced;
 
@@ -91,8 +96,12 @@ public final class LocalServer {
 
     public static boolean hosting() {
         LocalServer s = current;
-        return s != null && (s.state == State.STARTING || s.state == State.READY);
+        return s != null && !s.solo && s.up();
     }
+
+    public static boolean ours() { LocalServer s = current; return s != null && s.up(); }
+    public static boolean solo_on() { LocalServer s = current; return s != null && s.solo && s.up(); }
+    boolean up() { return state == State.STARTING || state == State.READY; }
 
     public static boolean supported() {
         return Rtc.hasServer(gameVersion());
@@ -106,11 +115,14 @@ public final class LocalServer {
         }
     }
 
-    public static synchronized LocalServer start(Minecraft mc, String worldDir) {
-        if (hosting()) return current;
+    public static synchronized LocalServer start(Minecraft mc, String worldDir) { return start(mc, worldDir, false); }
+
+    public static synchronized LocalServer start(Minecraft mc, String worldDir, boolean solo) {
+        if (ours()) return current;
         String sid = mc.session.sessionId;
         boolean online = sid != null && !sid.isEmpty() && !sid.equals("-");
         LocalServer s = new LocalServer(worldDir, mc.session.username, mc.session.uuid, online);
+        s.solo = solo;
         current = s;
         OpenHouseDiscord.shareCode = false;
         Thread t = new Thread(s::run, "openhouse local server");
@@ -138,6 +150,7 @@ public final class LocalServer {
     private void set(State s, String d) {
         state = s;
         detail = d == null ? "" : d;
+        if ((s == State.STOPPED || s == State.FAILED) && solo) Solo.port = 0;
     }
 
     private final java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
@@ -212,8 +225,13 @@ public final class LocalServer {
             for (Map.Entry<String, String> c : crashers.entrySet())
                 OpenHouseMod.LOG.info("keeping {} out of the Open to Friends server: {} (it still runs in this game, and friends still get it)", c.getKey(), c.getValue());
             for (int attempt = 1; ; attempt++) {
+
+                if (solo && attempt > 1) { give_up_solo("a mod stopped the server from starting"); return; }
                 List<ServerMods.Entry> left = new ArrayList<>();
                 List<ServerMods.Entry> in = ServerMods.forServer(smods, ServerMods.remembered(), crashers, left);
+                if (solo && !left.isEmpty()) { give_up_solo(left.get(0).id + " can't run on a server"); return; }
+
+                if (solo) for (ServerMods.Entry e : in) if (e.plan != null && (!e.plan.drop_entry.isEmpty() || !e.plan.strip.isEmpty())) { give_up_solo(e.id + "'s startup can't run on a server"); return; }
                 List<String> leftNames = new ArrayList<>();
                 Set<String> leftIds = new LinkedHashSet<>();
                 for (ServerMods.Entry e : left) { leftNames.add(e.name); leftIds.add(e.id); }
@@ -278,9 +296,12 @@ public final class LocalServer {
                 return;
             }
 
-            if (state == State.STARTING) detail = "Backing up the world...";
-            WorldGuard.handingOver(world);
-            shareManifest(mods, plain, base, world);
+            if (solo) share_files = () -> shareManifest(mods, plain, base, world);
+            else {
+                if (state == State.STARTING) detail = "Backing up the world...";
+                WorldGuard.handingOver(world);
+                shareManifest(mods, plain, base, world);
+            }
             try {
                 java.nio.file.Files.write(gate.toPath(), new byte[0]);
             } catch (IOException e) {
@@ -382,7 +403,7 @@ public final class LocalServer {
             writeSettings(dir, world);
             List<String> cmd = new ArrayList<>();
             cmd.add(new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath());
-            cmd.add("-Xmx" + serverHeapMb() + "M");
+            cmd.add("-Xmx" + (solo ? SoloGame.heap_mb() : serverHeapMb()) + "M");
             OpenHost.no_b64(cmd);
             OpenHost.server_jvm(cmd, OpenHouseMod.dataDir());
 
@@ -392,6 +413,10 @@ public final class LocalServer {
             cmd.add("-Dopenhouse.shareManifest=" + share.getAbsolutePath());
             cmd.add("-Dopenhouse.worldGate=" + gate.getAbsolutePath());
             cmd.add("-Dopenhouse.lan=1");
+            if (solo) cmd.add("-Dopenhouse.solo=1");
+
+            String off = System.getProperty("openhouse.mixoff");
+            if (off != null && !off.isEmpty()) cmd.add("-Dopenhouse.mixoff=" + off);
 
             File codes = new File(OpenHouseMod.dataDir(), "world-codes");
             codes.mkdirs();
@@ -461,8 +486,10 @@ public final class LocalServer {
 
             if (gate.isFile()) {
                 fix.after(username, uuid);
-                if (state == State.STOPPING) detail = "Backing up the world...";
-                WorldGuard.backup(world, "after-friends");
+                if (!solo) {
+                    if (state == State.STOPPING) detail = "Backing up the world...";
+                    WorldGuard.backup(world, "after-friends");
+                } else WorldGuard.left(worldDir);
             }
             if (state == State.STOPPING) { set(State.STOPPED, ""); return null; }
             if (state == State.FAILED) return null;
@@ -771,7 +798,8 @@ public final class LocalServer {
         render = Math.max(3, Math.min(32, render));
         try (Writer w = new OutputStreamWriter(new FileOutputStream(new File(dir, "server.properties")), StandardCharsets.UTF_8)) {
             w.write("# Written by OpenHouse for \"Open to Friends\", rewritten each time a world is opened.\n");
-            w.write("server-ip=\n");
+
+            w.write("server-ip=" + (solo ? "127.0.0.1" : "") + "\n");
             w.write("server-port=" + port + "\n");
 
             w.write("level-name=" + dir.toPath().relativize(world.toPath()).toString().replace(File.separatorChar, '/') + "\n");
@@ -796,8 +824,42 @@ public final class LocalServer {
         String id = real ? uuid.toString() : username;
         File ops = new File(dir, "ops.txt");
         String have = ops.isFile() ? new String(java.nio.file.Files.readAllBytes(ops.toPath()), StandardCharsets.UTF_8) : "";
+
+        if (solo && !SoloGame.cheats(world)) {
+            StringBuilder keep = new StringBuilder();
+            for (String l : have.split("\\R")) if (!l.trim().isEmpty() && !l.trim().equalsIgnoreCase(id)) keep.append(l.trim()).append('\n');
+            java.nio.file.Files.write(ops.toPath(), keep.toString().getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         boolean listed = false;
         for (String l : have.split("\\R")) if (l.trim().equalsIgnoreCase(id)) listed = true;
         if (!listed) java.nio.file.Files.write(ops.toPath(), (have + (have.isEmpty() || have.endsWith("\n") ? "" : "\n") + id + "\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void give_up_solo(String why) {
+        no_solo = why;
+        SoloGame.skip_pack(why);
+        OpenHouseMod.LOG.info("single player on a background server: not for this world ({}), opening it the usual way", why);
+        set(State.FAILED, why);
+    }
+
+    void console(String line) {
+        OutputStream in = stdin;
+        if (in == null) return;
+        try { synchronized (in) { in.write((line + "\n").getBytes(StandardCharsets.UTF_8)); in.flush(); } } catch (IOException ignored) { }
+    }
+
+    public void share() {
+        if (!solo || state != State.READY) return;
+
+        solo = false;
+        Solo.port = 0;
+        Thread t = new Thread(() -> {
+            Runnable f = share_files;
+            if (f != null) try { f.run(); } catch (Throwable e) { OpenHouseMod.LOG.warn("Open to Friends: no share list ({})", e.toString()); }
+            console(Solo.CMD + " open");
+        }, "openhouse share solo");
+        t.setDaemon(true);
+        t.start();
     }
 }

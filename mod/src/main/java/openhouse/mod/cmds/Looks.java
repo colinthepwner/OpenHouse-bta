@@ -56,6 +56,11 @@ final class Looks {
 	static boolean own(CommandSource s) {
 		if (s == null) return false;
 		if (s.getClass().getName().endsWith("ClientCommandSource")) return true;
+
+		if (openhouse.mod.Solo.SERVER) {
+			try { net.minecraft.core.entity.player.Player p = s.getSender(); return p != null && openhouse.mod.server.ServerRoom.isLanHostName(p.username); }
+			catch (Throwable t) { return false; }
+		}
 		try { return java.lang.reflect.Proxy.isProxyClass(s.getClass()) && java.lang.reflect.Proxy.getInvocationHandler(s).getClass().getName().startsWith("openhouse.mod.cmds.client.Fix"); }
 		catch (Throwable t) { return false; }
 	}

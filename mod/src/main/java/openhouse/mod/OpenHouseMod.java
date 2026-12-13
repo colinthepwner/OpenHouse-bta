@@ -129,6 +129,7 @@ public final class OpenHouseMod implements ClientModInitializer {
         tex71_tick();
         try { CrashReports.tick(mc); } catch (Throwable ignored) { }
         try { ScreenReconnect.watch(mc); } catch (Throwable ignored) { }
+        try { SoloGame.tick(mc); } catch (Throwable ignored) { }
         try { Streamer.tick(); } catch (Throwable ignored) { }
         try { Handoff.tick(mc); } catch (Throwable ignored) { }
         if (!layer_done) { layer_done = true; layer_install(); }
@@ -481,9 +482,20 @@ public final class OpenHouseMod implements ClientModInitializer {
         }
     }
 
+    static final boolean FAR_PARKED = true;
+
+    private static volatile Boolean opt_on;
+    public static boolean opt_on() {
+        Boolean b = opt_on;
+        if (b == null) opt_on = b = "true".equals(setting("optimizations", "false"));
+        return b;
+    }
+    public static void set_opt(boolean on) { opt_on = on; put_setting("optimizations", on ? "true" : "false"); }
+
     private static volatile Boolean far_on;
 
     public static boolean far_on() {
+        if (FAR_PARKED) return false;
         Boolean b = far_on;
         if (b == null) far_on = b = "true".equals(settings().getProperty("far-terrain2", "false").trim());
         return b;

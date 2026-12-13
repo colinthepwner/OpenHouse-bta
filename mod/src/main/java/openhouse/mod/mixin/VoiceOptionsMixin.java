@@ -72,7 +72,7 @@ public abstract class VoiceOptionsMixin {
     @Inject(method = "init", at = @At("TAIL"), require = 0)
     private static void openhouse$farRow(CallbackInfo ci) {
         try {
-            if (!openhouse.mod.far.Far.ON || OptionsPages.VIDEO == null) return;
+            if (!openhouse.gate.Gate.copy().isEmpty() || OptionsPages.VIDEO == null) return;
             OptionsCategory first = null, perf = null;
             for (OptionsComponent c : OptionsPages.VIDEO.getComponents()) {
                 if (!(c instanceof OptionsCategory)) continue;
@@ -84,9 +84,9 @@ public abstract class VoiceOptionsMixin {
                 } catch (Throwable ignored) { }
             }
             OptionsCategory to = perf != null ? perf : first;
-            if (to != null) ((OptionsCategoryAccessor) to).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.FarOption.INSTANCE));
+            if (to != null) ((OptionsCategoryAccessor) to).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.OptimizeOption.INSTANCE));
         } catch (Throwable t) {
-            openhouse.mod.OpenHouseMod.LOG.info("couldn't add Far Terrain to Options: {}", t.toString());
+            openhouse.mod.OpenHouseMod.LOG.info("couldn't add OpenHouse Optimizations to Options: {}", t.toString());
         }
     }
 

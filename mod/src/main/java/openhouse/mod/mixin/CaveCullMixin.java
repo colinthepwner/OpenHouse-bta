@@ -19,8 +19,16 @@ public abstract class CaveCullMixin {
     @Inject(method = "cull", at = @At("HEAD"), require = 0)
     private void openhouse$walk(CameraFrustum frustum, float pt, CallbackInfo ci) {
         openhouse.mod.ChunkSettle.apply(Minecraft.getMinecraft().currentWorld);
-        ICamera cam = Minecraft.getMinecraft().activeCamera;
-        if (cam == null) { CaveCull.walk(null, 0, 0, 0); return; }
+        Minecraft mc = Minecraft.getMinecraft();
+        ICamera cam = mc.activeCamera;
+
+        if (cam == null || !plain_cam(cam) || mc.currentScreen != null && mc.currentScreen.getClass().getName().endsWith("ScreenPhotoMode")) { CaveCull.walk(null, 0, 0, 0); return; }
         CaveCull.walk(chunkRenderers, cam.getX(pt), cam.getY(pt), cam.getZ(pt));
+    }
+
+    private static boolean plain_cam(ICamera cam) {
+        String n = cam.getClass().getName();
+        return n.equals("net.minecraft.client.render.camera.EntityCameraFirstPerson") || n.equals("net.minecraft.client.render.camera.EntityCameraThirdPersonRear")
+            || n.equals("net.minecraft.client.render.camera.EntityCameraThirdPersonFront") || n.equals("net.minecraft.client.render.camera.EntityCameraSleeping");
     }
 }

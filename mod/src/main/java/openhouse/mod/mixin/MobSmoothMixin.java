@@ -29,7 +29,8 @@ public abstract class MobSmoothMixin {
     @Inject(method = "lerpTo", at = @At("HEAD"))
     private void openhouse$sample(double x, double y, double z, float yr, float xr, int steps, CallbackInfo ci) {
         Entity me = (Entity) (Object) this;
-        if (!MobSmooth.ON || me.world == null || !me.world.isClientSide) return;
+
+        if (!MobSmooth.ON || me.world == null || !me.world.isClientSide || openhouse.mod.Solo.client()) return;
         if (openhouse$sm == null) {
             openhouse$sm = new MobSmooth();
             if (!openhouse$said) { openhouse$said = true; openhouse.mod.OpenHouseMod.LOG.info("smoothing server mobs (MobSmooth; -Dopenhouse.mobsmooth=0 turns it off)"); }
@@ -37,6 +38,12 @@ public abstract class MobSmoothMixin {
         boolean has_rot = MobSmooth.take_rot();
         openhouse$sm.sample(x, y, z);
         if (has_rot) openhouse$sm.yaw(yr);
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "lerpTo", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
+    private int openhouse$solo_steps(int steps) {
+        Entity me = (Entity) (Object) this;
+        return openhouse.mod.Solo.client() && me.world != null && me.world.isClientSide && steps > 1 ? 1 : steps;
     }
 
     @Inject(method = "onLivingUpdate", at = @At("HEAD"))

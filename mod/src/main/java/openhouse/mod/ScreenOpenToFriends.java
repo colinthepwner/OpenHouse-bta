@@ -16,6 +16,8 @@ public final class ScreenOpenToFriends extends Screen {
     private final String[] lost;
     private boolean handedOver;
     private ButtonElement cancel;
+    boolean then_plain;
+    boolean handed_over() { return handedOver; }
 
     private final long opened_at = System.currentTimeMillis();
     public ScreenOpenToFriends(LocalServer server, boolean closing) {
@@ -44,13 +46,21 @@ public final class ScreenOpenToFriends extends Screen {
 
     @Override public void tick() {
         if (handedOver) return;
-        if (!fw_done) { fw_done = true; if (!closing && Firewall.cut_in(mc, this)) return; }
+        if (!fw_done) { fw_done = true; if (!closing && !server.solo && Firewall.cut_in(mc, this)) return; }
         LocalServer.State s = server.state;
+
+        if (!closing && server.solo && lost == null && (s == LocalServer.State.FAILED || crashed())) {
+            handedOver = true;
+            SoloGame.plain(mc, server);
+            return;
+        }
         if (!closing && s == LocalServer.State.READY && !crashed()) {
             handedOver = true;
+            if (server.solo) Solo.port = server.port;
             mc.displayScreen(new ScreenConnecting(mc, "127.0.0.1", server.port));
         } else if (closing && lost == null && (s == LocalServer.State.STOPPED || s == LocalServer.State.FAILED)) {
             handedOver = true;
+            if (then_plain) { SoloGame.plain(mc, server); return; }
             mc.displayScreen(ScreenRewind.afterHosting(server));
         }
 
@@ -126,7 +136,10 @@ public final class ScreenOpenToFriends extends Screen {
         boolean failed = server.state == LocalServer.State.FAILED;
         String line = server.detail;
         if (line.isEmpty()) line = closing ? t.translateKey("gui.openhouse.lan.saving") : t.translateKey("gui.openhouse.join.starting");
-        ScreenRoomCode.head(t.translateKey(closing ? "gui.openhouse.lan.closing" : "gui.openhouse.lan.opening"), cx, y, 0xFFFFFF, 36, line);
+
+        String head = server.solo ? t.translateKey(closing ? "gui.openhouse.solo.closing" : "gui.openhouse.solo.opening")
+                : t.translateKey(closing ? "gui.openhouse.lan.closing" : "gui.openhouse.lan.opening");
+        ScreenRoomCode.head(head, cx, y, 0xFFFFFF, 36, line);
         drawStringCenteredShadow(fontRenderer, line, cx, y + 22, failed ? 0xFF6060 : 0xA0A0A0);
         if (failed && CrashReports.caught_at >= opened_at) drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.tryagain"), cx, y + 36, 0xA0A0A0);
         super.render(mx, my, partialTick);

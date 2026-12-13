@@ -26,7 +26,7 @@ public final class WorldShots {
         openhouse.OpenHostList.Server oh = OpenHostWorlds.playing;
         if (oh != null && mc.currentWorld != null && mc.isMultiplayerWorld()) world = OH + oh.folder.getAbsolutePath();
 
-        else if (world == null || mc.currentWorld == null || (mc.currentWorld.isClientSide && !LocalServer.hosting())) { had_screen = mc.currentScreen != null; return; }
+        else if (world == null || mc.currentWorld == null || (mc.currentWorld.isClientSide && !LocalServer.ours())) { had_screen = mc.currentScreen != null; return; }
         boolean screen = mc.currentScreen != null;
         long now = System.currentTimeMillis();
         boolean menu_opened = screen && !had_screen;

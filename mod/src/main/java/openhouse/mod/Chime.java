@@ -88,7 +88,7 @@ public final class Chime {
         long now = System.currentTimeMillis();
         boolean mp = mc.currentWorld != null && mc.isMultiplayerWorld() && mc.thePlayer instanceof PlayerLocalMultiplayer;
 
-        if (mp && !was_mp) { mp_since = now; others = null; if (!LocalServer.hosting()) play("connected"); }
+        if (mp && !was_mp) { mp_since = now; others = null; if (!LocalServer.ours()) play("connected"); }
 
         if (mp && now - mp_since > 3000) {
             Set<String> s = new HashSet<>();

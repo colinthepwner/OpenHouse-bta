@@ -24,9 +24,25 @@ public abstract class MinecraftMixin {
         try { if (!((Minecraft) (Object) this).hasCrashed) openhouse.mod.CrashReports.crash(t.description, t.exception); } catch (Throwable ignored) { }
     }
 
-    @Inject(method = "startWorld", at = @At("HEAD"))
+    @Inject(method = "startWorld", at = @At("HEAD"), cancellable = true)
     private void openhouse$startWorld(String worldDirName, CallbackInfo ci) {
         OpenHouseMod.singlePlayerWorld = worldDirName;
+        if (openhouse.mod.SoloGame.held((Minecraft) (Object) this, worldDirName)) { ci.cancel(); return; }
+
+        if (openhouse.mod.SoloGame.wanted((Minecraft) (Object) this, worldDirName)) {
+            ci.cancel();
+            openhouse.mod.SoloGame.open((Minecraft) (Object) this, worldDirName);
+        }
+    }
+
+    @Inject(method = "createAndStartWorld", at = @At("RETURN"), require = 0)
+    private void openhouse$made(net.minecraft.core.world.settings.WorldConfiguration cfg, CallbackInfo ci) {
+        openhouse.mod.SoloGame.made((Minecraft) (Object) this);
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "displayScreen", at = @At("HEAD"), argsOnly = true, require = 0)
+    private net.minecraft.client.gui.Screen openhouse$keep_solo_screen(net.minecraft.client.gui.Screen s) {
+        return openhouse.mod.SoloGame.keep_screen((Minecraft) (Object) this, s);
     }
 
     @Inject(method = "startWorld", at = @At(value = "INVOKE", target = "Ljava/lang/System;gc()V"))

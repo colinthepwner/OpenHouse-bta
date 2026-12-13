@@ -43,9 +43,11 @@ public final class ScreenReconnect extends Screen {
         boolean fresh = now - inWorldAt < 15_000;
         boolean retrying = startedAt > 0 && now - startedAt < limit();
         if (!fresh && !retrying) return;
+        LocalServer ls = LocalServer.current();
+
+        if (ls != null && ls.solo && ls.port == port) { SoloGame.lost(mc, ls); return; }
 
         if (LocalServer.hostToken(host, port) != null) return;
-        LocalServer ls = LocalServer.current();
         if (ls != null && ls.crash != null) return;
         if (startedAt == 0) { startedAt = now; tries = 0; away = false; openhouse.OhCrash.note("connection lost (" + w[1] + "), reconnecting to " + (room != null ? "room " + room : host + ":" + port)); }
         why = w[1];

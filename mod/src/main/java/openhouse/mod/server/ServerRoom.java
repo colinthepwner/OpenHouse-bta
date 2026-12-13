@@ -319,6 +319,8 @@ public final class ServerRoom {
 
         String h = ip.isEmpty() || ip.equals("0.0.0.0") || ip.equals("::") ? "127.0.0.1" : ip;
         target = address.isEmpty() ? h + ":" + port : address;
+
+        if (openhouse.mod.Solo.SERVER) { LOG.info("single player on a background server"); return; }
         LanAnnounce.start_if_needed(server, port);
         save();
         if (!enabled) {
@@ -401,6 +403,13 @@ public final class ServerRoom {
         int dot = cls.lastIndexOf('.');
         cls = dot >= 0 ? cls.substring(dot + 1) : cls;
         return cls.length() > 60 ? cls.substring(0, 60) : cls;
+    }
+
+    public static void open_solo() {
+        ServerRoom r = INSTANCE;
+        r.save();
+        if (!r.enabled) { LOG.info("Room codes are off ({} or /oh on)", r.file.getPath()); return; }
+        r.startHost();
     }
 
     synchronized void startHost() {
