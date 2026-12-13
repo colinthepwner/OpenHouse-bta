@@ -40,10 +40,11 @@ public final class Mixins implements IMixinConfigPlugin {
         if (v7 && (mixin.endsWith(".AfkHold8Mixin") || mixin.endsWith(".AfkShadow8Mixin") || mixin.endsWith(".AfkLate8Mixin"))) return false;
         if (v7 && (mixin.endsWith(".Bucket7Mixin") || mixin.endsWith(".Bucket7KeepMixin"))) return false;
         if (v7 && mixin.endsWith(".ArmorSlotsMixin")) return false;
+        if (v7 && (mixin.endsWith(".FarDrawMixin") || mixin.endsWith(".FarFogMixin") || mixin.endsWith(".FarCullMixin") || mixin.contains(".FarGen"))) return false;
         if (v7 && mixin.endsWith(".BlockLogicKeepMixin")) return false;
         if (v7 && (mixin.endsWith(".BlockFlags7Mixin") || mixin.endsWith(".PistonFlag7Mixin") || mixin.endsWith(".DimOrderMixin"))) return false;
         if (v7 && mixin.endsWith(".Settings7EarlyMixin")) return false;
-        if (v7 && mixin.contains(".Splash")) return false;
+        if (v7 && mixin.contains(".Splash") && !Gate.glfw()) return false;
         if (v7 && mixin.endsWith(".DimGapMixin")) return false;
 
         if (!"71".equals(Gate.copy()) && (mixin.endsWith(".PaintingSheetMixin") || mixin.endsWith(".OptionsRegistry71Mixin")

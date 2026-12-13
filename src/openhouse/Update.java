@@ -213,6 +213,11 @@ public final class Update {
         return out;
     }
 
+    public static Release mod_upto(String v, String gameVersion) throws IOException {
+        for (Release r : mod_all(gameVersion)) if (Version.compare(r.version, v) <= 0 && Version.compare(r.version, Version.VERSION) > 0) return r;
+        return null;
+    }
+
     public static Release openhost_to_offer() throws IOException {
         Map<String, Object> r = held(null);
         if (r == null) return null;

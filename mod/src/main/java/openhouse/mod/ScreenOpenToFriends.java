@@ -17,6 +17,7 @@ public final class ScreenOpenToFriends extends Screen {
     private boolean handedOver;
     private ButtonElement cancel;
 
+    private final long opened_at = System.currentTimeMillis();
     public ScreenOpenToFriends(LocalServer server, boolean closing) {
         this.server = server;
         this.closing = closing;
@@ -101,6 +102,7 @@ public final class ScreenOpenToFriends extends Screen {
                 ly += 17;
             }
             drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.lan.crashed.details"), cx, ly + 6, 0xA0A0A0);
+            if (CrashReports.caught_at >= opened_at) { ly += 11; drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.tryagain"), cx, ly + 6, 0xA0A0A0); }
             below(ly + 6);
             super.render(mx, my, partialTick);
             return;
@@ -126,6 +128,7 @@ public final class ScreenOpenToFriends extends Screen {
         if (line.isEmpty()) line = closing ? t.translateKey("gui.openhouse.lan.saving") : t.translateKey("gui.openhouse.join.starting");
         ScreenRoomCode.head(t.translateKey(closing ? "gui.openhouse.lan.closing" : "gui.openhouse.lan.opening"), cx, y, 0xFFFFFF, 36, line);
         drawStringCenteredShadow(fontRenderer, line, cx, y + 22, failed ? 0xFF6060 : 0xA0A0A0);
+        if (failed && CrashReports.caught_at >= opened_at) drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.tryagain"), cx, y + 36, 0xA0A0A0);
         super.render(mx, my, partialTick);
     }
 

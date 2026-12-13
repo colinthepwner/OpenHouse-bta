@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = ChunkRendererMultiDraw.class, remap = false)
+@Mixin(value = ChunkRendererMultiDraw.class, remap = false, priority = 1100)
 public abstract class MeshRebuildMixin implements Mesh.Tr {
     @Shadow @Final private TerrainRendererMultiDraw terrainRenderer;
     @Override public TerrainRendererMultiDraw openhouse$tr() { return terrainRenderer; }
@@ -18,7 +18,7 @@ public abstract class MeshRebuildMixin implements Mesh.Tr {
     @Inject(method = "rebuild", at = @At("HEAD"), cancellable = true, require = 0)
     private void openhouse$mesh(boolean priority, CallbackInfoReturnable<Boolean> cir) {
         int r = Mesh.rebuild((ChunkRendererMultiDraw) (Object) this, priority);
-        if (r >= 0) cir.setReturnValue(r == 1);
+        if (r >= 0) { cir.setReturnValue(r == 1); Mesh.after((ChunkRendererMultiDraw) (Object) this, priority, r == 1); }
     }
 
     @Inject(method = "rebuild", at = @At("RETURN"), require = 0)

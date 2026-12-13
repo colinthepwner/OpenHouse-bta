@@ -145,6 +145,8 @@ public final class Updater {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("openhouse-(\\d+(?:\\.\\d+)+)").matcher(newJar.getName());
             jvm = new ArrayList<>(java.util.Arrays.asList("-Djava.awt.headless=false", "-Xmx192m", "-Dopenhouse.swap.splash=" + h.getAbsolutePath(), "-Dopenhouse.swap.ver=" + (m.find() ? m.group(1) : "")));
             cp = new ArrayList<>(java.util.Collections.singletonList(DropIn.game_jar().getAbsolutePath()));
+
+            try { String pl = Plink.handover(); if (!pl.isEmpty()) jvm.add("-Dopenhouse.plink=" + pl); } catch (Throwable ignored) { }
             splash_up = new File(h.getPath() + ".up");
         } catch (Throwable t) { jvm = null; cp = null; }
         swap = Update.startSwap(self, newJar, OpenHouseMod.dataDir(), folders, restart ? Relaunch.command(null, autojoin) : new ArrayList<>(),

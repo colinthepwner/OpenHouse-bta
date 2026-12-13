@@ -300,6 +300,7 @@ public final class Voice {
         if (d[0] == VoiceWire.ROOTS) { openhouse.mod.cmds.fuzz.ServerRoots.got(d); return; }
         if (d[0] == VoiceWire.DIG_SHOW) { openhouse.mod.Dig.got(d); return; }
         if (d[0] == VoiceWire.FX) { openhouse.mod.Fx.got(d); return; }
+        if (d[0] == VoiceWire.FAR_COLS) { openhouse.mod.far.Far.net_got(d); return; }
         if (d[0] == VoiceWire.HURT_CLIP) { HurtClip.got_clip(d); return; }
         if (d[0] == VoiceWire.HURT_PLAY) { HurtClip.got_play(d); return; }
         if (d[0] != VoiceWire.DOWN || d.length < 5) return;

@@ -79,11 +79,13 @@ final class DropEarly {
 
             UpdateSplash.put_here(h);
             UpdateSplash.let_front();
+            Plink.chime(Plink.DONE, System.currentTimeMillis());
             try { new File(h.getPath() + ".closed").createNewFile(); } catch (Exception ignored) { }
             for (int i = 0; i < 100 && h.isFile() && kid.isAlive(); i++) try { Thread.sleep(50); } catch (InterruptedException ignored) { }
         }
         try { Thread.sleep(150); } catch (InterruptedException ignored) { }
         UpdateSplash.hide();
+        Plink.drain(1500);
 
         System.exit(0);
     }

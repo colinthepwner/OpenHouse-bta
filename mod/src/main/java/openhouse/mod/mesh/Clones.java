@@ -125,8 +125,15 @@ final class Clones {
             Object m = BlockModelDispatcher.getInstance().getDispatch(b);
             if (m == null || !clean(m.getClass())) return false;
             Object col = BlockColorDispatcher.getInstance().getDispatch(b);
-            return col == null || clean(col.getClass());
+            return col == null || clean(col.getClass()) || col instanceof net.minecraft.client.render.block.color.BlockColor;
         } catch (Throwable t) { return false; }
+    }
+
+    static Object paint_of(Block<?> b) {
+        try {
+            Object col = BlockColorDispatcher.getInstance().getDispatch(b);
+            return col instanceof net.minecraft.client.render.block.color.BlockColor && !clean(col.getClass()) ? col : null;
+        } catch (Throwable t) { return null; }
     }
 
     static Object[] origs(int n) {

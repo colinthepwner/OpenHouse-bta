@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.Mixin;
         "net.minecraft.client.render.block.model.BlockModelWireRedstone",
         "net.minecraft.client.render.block.model.generic.BlockModelGenericPlanksPainted",
         "net.minecraft.client.render.block.model.generic.BlockModelGenericPortal",
-        "org.useless.dragonfly.models.block.mojang.StaticBlockModelMojang"
+        "org.useless.dragonfly.models.block.mojang.StaticBlockModelMojang",
+        "net.minecraft.client.render.block.model.RenderBlocks"
 }, remap = false)
 public abstract class MeshRewriteMixin { }

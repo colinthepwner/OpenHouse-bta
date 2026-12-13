@@ -25,6 +25,7 @@ public final class Hooks {
 		OpCmds.install(d);
 		Shared.fix(d);
 		Aliases.apply(d);
+		Looks.open(d);
 		Perms.lock(d);
 	}
 
@@ -48,8 +49,32 @@ public final class Hooks {
 		int sp = cmd.indexOf(' ');
 		String root = (sp < 0 ? cmd : cmd.substring(0, sp)).toLowerCase(java.util.Locale.ROOT);
 		com.mojang.brigadier.tree.CommandNode<CommandSource> r = d.getRoot().getChild(root);
-		if (r == null || r.canUse(src)) return;
-		boolean own = src.getClass().getName().endsWith("ClientCommandSource");
+		if (r == null) return;
+
+		if (r.canUse(src)) {
+			String[] w = cmd.toLowerCase(java.util.Locale.ROOT).split(" +");
+			boolean shut = false;
+			for (int i = 1; i < w.length && !shut; i++) {
+				com.mojang.brigadier.tree.CommandNode<CommandSource> k = r.getChild(w[i]);
+				if (!(k instanceof com.mojang.brigadier.tree.LiteralCommandNode)) {
+
+					boolean any = false, open = false;
+					for (com.mojang.brigadier.tree.CommandNode<CommandSource> a : r.getChildren()) {
+						if (a instanceof com.mojang.brigadier.tree.LiteralCommandNode) continue;
+						any = true;
+						open |= a.canUse(src);
+					}
+					if (!any || open) return;
+					shut = true;
+					break;
+				}
+				root += " " + w[i];
+				shut = !k.canUse(src);
+				r = k;
+			}
+			if (!shut) return;
+		}
+		boolean own = Looks.own(src);
 		String why = own ? "Cheats are off in this world, so /" + root + " won't work here." : "Only ops can use /" + root + ".";
 		throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(() -> why).create();
 	}

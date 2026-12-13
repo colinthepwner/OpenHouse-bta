@@ -14,7 +14,7 @@ import java.util.Properties;
 
 public final class Speed {
     public static final List<String> KEYS = Arrays.asList("zipshare", "quickwait", "biomelater", "earlyjoin", "steadygc", "classarchive", "handoff",
-            "dirtyfast", "nospin", "cavecull", "frustumfast", "rainfast", "chunksettle", "particlefast", "preload", "threadmesh", "lod");
+            "dirtyfast", "nospin", "cavecull", "frustumfast", "rainfast", "chunksettle", "particlefast", "preload", "threadmesh", "lod", "savelock", "meshbudget", "farlod", "decospread", "tickedge", "fargen");
 
     static final Map<String, String> MIXIN = new HashMap<>();
     static {
@@ -29,6 +29,12 @@ public final class Speed {
         MIXIN.put("ChunkSettleMixin", "chunksettle"); MIXIN.put("ChunkSettleMpMixin", "chunksettle");
         MIXIN.put("ParticleFastMixin", "particlefast");
         MIXIN.put("PreLoadMixin", "preload"); MIXIN.put("PreLoadKeepMixin", "preload");
+        for (String m : new String[] { "SaveLockMixin", "SaveLockThreadMixin", "SaveLockAccess" }) MIXIN.put(m, "savelock");
+        MIXIN.put("MeshBudgetMixin", "meshbudget"); MIXIN.put("MeshBudgetFrameMixin", "meshbudget");
+        MIXIN.put("DecoSpreadMixin", "decospread");
+        MIXIN.put("TickEdgeMixin", "tickedge"); MIXIN.put("TickEdgeValidMixin", "tickedge"); MIXIN.put("TickEdgeQueueMixin", "tickedge");
+        MIXIN.put("FarGenMixin", "fargen"); MIXIN.put("FarGenValidMixin", "fargen"); MIXIN.put("FarGenQueueMixin", "fargen");
+        MIXIN.put("FarDrawMixin", "farlod"); MIXIN.put("FarFogMixin", "farlod"); MIXIN.put("FarCullMixin", "farlod");
     }
 
     static final Map<String, String> NEEDS = new HashMap<>();
@@ -56,7 +62,7 @@ public final class Speed {
         try { v7 = Gate.v7(); } catch (Throwable t) { v7 = false; }
         for (String k : KEYS) {
 
-            boolean b = !(v7 && (k.equals("threadmesh") || k.equals("preload")));
+            boolean b = !(v7 && (k.equals("threadmesh") || k.equals("preload") || k.equals("savelock") || k.equals("meshbudget") || k.equals("farlod") || k.equals("decospread") || k.equals("tickedge") || k.equals("fargen")));
             String fv = f.getProperty(k);
             if (fv != null) { fv = fv.trim(); if (fv.equalsIgnoreCase("false")) b = false; else if (fv.equalsIgnoreCase("true")) b = true; }
             String sv = System.getProperty("openhouse." + k);

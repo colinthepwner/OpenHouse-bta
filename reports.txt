@@ -1,0 +1,2 @@
+# crash report switch for OpenHouse 1.1.39 and newer: "off" stops all reports, "min 1.1.40" stops reports from anything older than 1.1.40
+on

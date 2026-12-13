@@ -139,12 +139,15 @@ final class ModCrash {
         int root = 0;
         for (int i = 0; i < lines.size(); i++) if (lines.get(i).trim().startsWith("Caused by:")) root = i;
         Map<String, String> classToMod = null;
+        String above = "";
         for (int i = root; i < lines.size(); i++) {
             Matcher m = FRAME_METHOD.matcher(lines.get(i));
             if (!m.find()) continue;
-            String cls = m.group(1);
+            String cls = m.group(1), was = above;
+            above = m.group(2);
             Matcher h = HANDLER.matcher(m.group(2));
-            if (h.find() && ids.contains(h.group(1))) return h.group(1);
+
+            if (h.find() && ids.contains(h.group(1)) && !was.startsWith("mixinextras$bridge$")) return h.group(1);
             if (cls.startsWith("java.") || cls.startsWith("jdk.") || cls.startsWith("sun.") || cls.startsWith("net.minecraft.")
                     || cls.startsWith("net.fabricmc.") || cls.startsWith("org.spongepowered.") || cls.startsWith("com.llamalad7.")) continue;
             if (classToMod == null) classToMod = classIndex(jars);

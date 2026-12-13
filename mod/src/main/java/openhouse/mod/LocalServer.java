@@ -718,12 +718,20 @@ public final class LocalServer {
 
     static List<File> logging_for(File serverJar) {
         List<File> out = new ArrayList<>();
+        boolean has_log4j;
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(serverJar)) {
             if (z.getEntry("org/slf4j/LoggerFactory.class") != null) return out;
+            has_log4j = z.getEntry("org/apache/logging/log4j/LogManager.class") != null;
         } catch (IOException e) {
             return out;
         }
-        for (String name : new String[] { "org.slf4j.LoggerFactory", "org.apache.logging.slf4j.SLF4JServiceProvider", "org.apache.logging.slf4j.Log4jLoggerFactory" }) {
+
+        List<String> want = new ArrayList<>(List.of("org.slf4j.LoggerFactory"));
+        if (has_log4j || (where("org.apache.logging.log4j.Logger") != null && where("org.apache.logging.log4j.core.LoggerContext") != null)) {
+            want.add("org.apache.logging.slf4j.SLF4JServiceProvider"); want.add("org.apache.logging.slf4j.Log4jLoggerFactory");
+            if (!has_log4j) { want.add("org.apache.logging.log4j.Logger"); want.add("org.apache.logging.log4j.core.LoggerContext"); }
+        }
+        for (String name : want) {
             try {
                 Class<?> c = Class.forName(name, false, ClassLoader.getSystemClassLoader());
                 java.security.CodeSource cs = c.getProtectionDomain().getCodeSource();
@@ -733,6 +741,15 @@ public final class LocalServer {
             } catch (Throwable ignored) { }
         }
         return out;
+    }
+
+    static File where(String cls) {
+        try {
+            java.security.CodeSource cs = Class.forName(cls, false, ClassLoader.getSystemClassLoader()).getProtectionDomain().getCodeSource();
+            if (cs == null || cs.getLocation() == null || !"file".equals(cs.getLocation().getProtocol())) return null;
+            File f = new File(cs.getLocation().toURI());
+            return f.isFile() ? f : null;
+        } catch (Throwable t) { return null; }
     }
 
     static int freePort() throws IOException {

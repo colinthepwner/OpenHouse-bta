@@ -30,8 +30,12 @@ public final class Clash {
     static final Set<String> CALL_KINDS = new HashSet<>(Arrays.asList("Redirect", "WrapOperation", "ModifyArg", "ModifyArgs", "WrapWithCondition",
             "ModifyExpressionValue", "ModifyReceiver", "ModifyConstant", "ModifyVariable"));
 
-    static final class Hook {
+    static final int MESH_PRIO = 1100;
+    public static final List<Hook> replay = new ArrayList<>(), stand_in = new ArrayList<>();
+
+    public static final class Hook {
         String cls, m, kind, at, mod; boolean cancel;
+        public String spot, hname, hdesc, mixin; public int prio = 1000;
         public String toString() { return kind + " " + cls.substring(cls.lastIndexOf('.') + 1) + "." + m + (at == null ? "" : " @" + at); }
     }
 
@@ -58,12 +62,30 @@ public final class Clash {
                 List<Hook> l = by.get(o.cls);
                 if (l == null) continue;
                 for (Hook t : l) {
+                    if (k.equals("threadmesh") && rebuild_hook(o, t)) {
+                        if (!stand_in.contains(t)) { stand_in.add(t); if (!"HEAD".equals(t.spot)) replay.add(t); }
+                        continue;
+                    }
                     String w = clash(o, t);
                     if (w != null) { out.put(k, t.mod + " " + w + " (" + t + ")"); break outer; }
                 }
             }
         }
         return out;
+    }
+
+    static final String CIR = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;";
+
+    static boolean rebuild_hook(Hook o, Hook t) {
+        return o.cancel && o.m.equals("rebuild") && o.cls.equals("net.minecraft.client.render.terrain.ChunkRendererMultiDraw") && t.m.equals("rebuild")
+            && "Inject".equals(t.kind) && !t.cancel && t.at == null && t.prio < MESH_PRIO && t.mixin != null
+            && ("HEAD".equals(t.spot) || "RETURN".equals(t.spot) || "TAIL".equals(t.spot))
+            && (("(Z" + CIR + ")V").equals(t.hdesc) || ("(" + CIR + ")V").equals(t.hdesc));
+    }
+
+    public static boolean stood_in(String mixin, String handler) {
+        for (Hook h : stand_in) if (h.mixin.equals(mixin) && (handler.equals(h.hname) || handler.endsWith("$" + h.hname))) return true;
+        return false;
     }
 
     static String clash(Hook o, Hook t) {
@@ -100,9 +122,12 @@ public final class Clash {
         for (String cfg : configs(mc)) {
             Path p = find(mc, cfg);
             if (p == null) continue;
-            for (String cls : classes(new String(Files.readAllBytes(p), "UTF-8"))) {
+            String js = new String(Files.readAllBytes(p), "UTF-8");
+            Matcher mp = Pattern.compile("\"mixinPriority\"\\s*:\\s*(-?\\d+)").matcher(js);
+            int prio = mp.find() ? Integer.parseInt(mp.group(1)) : 1000;
+            for (String cls : classes(js)) {
                 Path q = find(mc, cls.replace('.', '/') + ".class");
-                if (q != null) r.addAll(read(Files.readAllBytes(q), mc.getMetadata().getId()));
+                if (q != null) for (Hook h : read(Files.readAllBytes(q), mc.getMetadata().getId())) { if (h.prio == Integer.MIN_VALUE) h.prio = prio; h.mixin = cls; r.add(h); }
             }
         }
         return r;
@@ -144,10 +169,12 @@ public final class Clash {
         ClassNode cn = new ClassNode();
         new ClassReader(b).accept(cn, ClassReader.SKIP_CODE);
         List<String> tg = new ArrayList<>();
+        int prio = Integer.MIN_VALUE;
         for (AnnotationNode n : anns(cn.invisibleAnnotations, cn.visibleAnnotations)) {
             if (!n.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") || n.values == null) continue;
             for (int i = 0; i < n.values.size(); i += 2) {
                 Object v = n.values.get(i + 1);
+                if (n.values.get(i).equals("priority")) prio = (Integer) v;
                 if (n.values.get(i).equals("value")) for (Object o : (List<?>) v) tg.add(((Type) o).getClassName());
                 if (n.values.get(i).equals("targets")) for (Object o : (List<?>) v) tg.add(String.valueOf(o).replace('/', '.'));
             }
@@ -159,16 +186,17 @@ public final class Clash {
                 String k = n.desc.substring(n.desc.lastIndexOf('/') + 1, n.desc.length() - 1);
                 if (!k.equals("Overwrite") && !k.equals("Inject") && !CALL_KINDS.contains(k) && !k.equals("ModifyReturnValue") && !k.equals("WrapMethod")) continue;
                 List<String> ms = new ArrayList<>();
-                String at = null; boolean cancel = k.equals("WrapMethod");
+                String at = null, spot = null; boolean cancel = k.equals("WrapMethod");
                 if (k.equals("Overwrite")) ms.add(m.name);
                 for (int i = 0; n.values != null && i < n.values.size(); i += 2) {
                     String key = (String) n.values.get(i); Object v = n.values.get(i + 1);
                     if (key.equals("method")) for (Object o : (List<?>) v) ms.add(mname(String.valueOf(o)));
-                    if (key.equals("at")) at = at(v);
+                    if (key.equals("at")) { at = at(v); spot = spot(v); }
                     if (key.equals("cancellable") && Boolean.TRUE.equals(v)) cancel = true;
                 }
                 for (String t : tg) for (String mm : ms) {
-                    Hook h = new Hook(); h.cls = t; h.m = mm; h.kind = k; h.at = at; h.mod = mod; h.cancel = cancel; r.add(h);
+                    Hook h = new Hook(); h.cls = t; h.m = mm; h.kind = k; h.at = at; h.mod = mod; h.cancel = cancel;
+                    h.spot = spot; h.hname = m.name; h.hdesc = m.desc; h.prio = prio; r.add(h);
                 }
             }
         }
@@ -189,6 +217,14 @@ public final class Clash {
         if (par >= 0) s = s.substring(0, par);
         int colon = s.indexOf(':');
         return colon >= 0 ? s.substring(0, colon) : s;
+    }
+
+    static String spot(Object v) {
+        Object o = v instanceof List ? (((List<?>) v).isEmpty() ? null : ((List<?>) v).get(0)) : v;
+        if (!(o instanceof AnnotationNode)) return null;
+        AnnotationNode n = (AnnotationNode) o;
+        for (int i = 0; n.values != null && i < n.values.size(); i += 2) if (n.values.get(i).equals("value")) return String.valueOf(n.values.get(i + 1));
+        return null;
     }
 
     static String at(Object v) {

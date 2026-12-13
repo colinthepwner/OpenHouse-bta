@@ -78,6 +78,7 @@ public final class VoiceRelay {
         if (d[0] == VoiceWire.NICK) { Nicks.got(from, d); return; }
         if (d[0] == VoiceWire.DIG) { DigShare.got(from, d); return; }
         if (d[0] == VoiceWire.FX_MUTE) { FxShare.got(from, d); return; }
+        if (d[0] == VoiceWire.FAR_WANT) { FarShare.got(from, d); return; }
         if (!on) return;
         if (d[0] == VoiceWire.HURT_SET) { hurt_set(srv, from, d); return; }
         if (d[0] == VoiceWire.HURT_ADD) { hurt_add(srv, from, d); return; }

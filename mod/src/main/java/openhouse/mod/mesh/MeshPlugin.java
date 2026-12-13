@@ -27,7 +27,7 @@ public final class MeshPlugin implements IMixinConfigPlugin {
             "net.minecraft.client.render.block.model.BlockModelStandard", "net.minecraft.client.render.block.model.BlockModelTrapDoor",
             "net.minecraft.client.render.block.model.BlockModelVeryRotatable", "net.minecraft.client.render.block.model.BlockModelWireRedstone",
             "net.minecraft.client.render.block.model.generic.BlockModelGenericPlanksPainted", "net.minecraft.client.render.block.model.generic.BlockModelGenericPortal",
-            "org.useless.dragonfly.models.block.mojang.StaticBlockModelMojang");
+            "org.useless.dragonfly.models.block.mojang.StaticBlockModelMojang", "net.minecraft.client.render.block.model.RenderBlocks");
     public static int rewrites;
 
     @Override public void onLoad(String pkg) {
@@ -58,15 +58,22 @@ public final class MeshPlugin implements IMixinConfigPlugin {
                     "getMaterial", "isEmittingDirectSignal", "isEmittingSignal", "isSignalSource", "isSolidRender", "renderAsNormalBlockOnCondition",
                     "getBrightness", "isLitInteriorSurface"),
             "net.minecraft.client.render.block.model.BlockModelDispatcher", Set.of("getInstance", "getDispatch", "getDefault"),
-            "net.minecraft.client.render.block.color.BlockColorDispatcher", Set.of("getInstance", "getDispatch", "getDefault"));
+            "net.minecraft.client.render.block.color.BlockColorDispatcher", Set.of("getInstance", "getDispatch", "getDefault"),
+
+            "net.minecraft.client.render.terrain.ChunkRendererMultiDraw", Set.of("rebuild", "renderBlock"));
+
+    static final java.util.Map<String, Set<String>> COLD = java.util.Map.of(
+            "net.minecraft.core.world.chunk.ChunkSection", Set.of("getBiome", "setBiome", "setSectionBiome", "makeBiomeIndex"));
     static final String MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
     static boolean hot(String cls, String method) {
         if (method.equals("<init>") || method.equals("<clinit>")) return false;
+        Set<String> c = COLD.get(cls);
+        if (c != null && c.contains(method)) return false;
         Set<String> h = HOT.get(cls);
         return h == null || h.contains(method);
     }
     static void watch(String target, ClassNode n) {
-        Set<String> own = new java.util.HashSet<>(), foreign = new java.util.HashSet<>();
+        Set<String> own = new java.util.HashSet<>(), foreign = new java.util.HashSet<>(), stood = new java.util.HashSet<>();
         try (java.io.InputStream in = MeshPlugin.class.getClassLoader().getResourceAsStream(n.name + ".class")) {
             if (in == null) { watched.put(target, "no class file"); return; }
             new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(new org.objectweb.asm.ClassVisitor(Opcodes.ASM9) {
@@ -83,12 +90,13 @@ public final class MeshPlugin implements IMixinConfigPlugin {
                 String k = m.name + m.desc;
                 if (own.contains(k) && hot(target, m.name)) { watched.put(target, "overwrite " + m.name + " (" + mix + ")"); return; }
                 foreign.add(k);
+                if (mix != null && openhouse.gate.Clash.stood_in(mix, m.name)) stood.add(k);
             }
         }
         for (MethodNode m : n.methods) {
             if (!hot(target, m.name) || foreign.contains(m.name + m.desc)) continue;
             for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext())
-                if (in instanceof MethodInsnNode mi && mi.owner.equals(n.name) && foreign.contains(mi.name + mi.desc)) {
+                if (in instanceof MethodInsnNode mi && mi.owner.equals(n.name) && foreign.contains(mi.name + mi.desc) && !(m.name.equals("rebuild") && stood.contains(mi.name + mi.desc))) {
                     watched.put(target, "hook in " + m.name + " -> " + mi.name);
                     return;
                 }
@@ -96,7 +104,7 @@ public final class MeshPlugin implements IMixinConfigPlugin {
         watched.put(target, "");
     }
 
-    static final String TL = "openhouse/mod/mesh/MeshTL";
+    static final String TL = "openhouse/mod/mesh/MeshTL", BC = "net/minecraft/client/render/block/color/BlockColor";
     static final String RB = "Lnet/minecraft/client/render/block/model/RenderBlocks;", LC = "Lnet/minecraft/client/render/LightingCache;", TP = "Lnet/minecraft/core/world/pos/TilePos;";
     static void rewrite(ClassNode n) {
         for (MethodNode m : n.methods) {
@@ -117,6 +125,15 @@ public final class MeshPlugin implements IMixinConfigPlugin {
                         mi.owner = TL; mi.name = "vec3"; rewrites++;
                     } else if (mi.owner.equals("net/minecraft/client/render/texture/stitcher/TextureRegistry") && mi.name.equals("getTexture") && mi.desc.equals("(Ljava/lang/String;)Lnet/minecraft/client/render/texture/stitcher/IconCoordinate;")) {
                         mi.owner = TL; mi.name = "tex"; rewrites++;
+                    }
+                } else if (in instanceof MethodInsnNode mi && in.getOpcode() == Opcodes.INVOKEVIRTUAL && mi.owner.equals(BC)) {
+
+                    if (mi.name.equals("getWorldColor") && mi.desc.equals("(Lnet/minecraft/core/world/WorldSource;Lnet/minecraft/core/world/pos/TilePosc;I)I")) {
+                        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, TL, "color", "(L" + BC + ";Lnet/minecraft/core/world/WorldSource;Lnet/minecraft/core/world/pos/TilePosc;I)I", false);
+                        m.instructions.set(in, call); in = call; rewrites++;
+                    } else if (mi.name.equals("getFallbackColor") && mi.desc.equals("(II)I")) {
+                        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, TL, "fallback", "(L" + BC + ";II)I", false);
+                        m.instructions.set(in, call); in = call; rewrites++;
                     }
                 }
             }

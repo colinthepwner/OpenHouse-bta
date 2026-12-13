@@ -28,13 +28,22 @@ public final class ModIcons {
         try {
             ModContainer c = FabricLoader.getInstance().getModContainer(id).orElse(null);
             if (c != null && !has_own(c, md)) {
-                if (id.startsWith("openhouse_")) {
-                    try (InputStream in = ModIcons.class.getResourceAsStream("/icon.png")) { if (in != null) out = javax.imageio.ImageIO.read(in); }
-                } else out = pick(c, id);
+                if (id.startsWith("openhouse_")) out = ours(id);
+                else out = pick(c, id);
             }
         } catch (Throwable ignored) { }
         made.put(id, out);
         return out;
+    }
+
+    static BufferedImage ours(String id) {
+        try {
+            ModContainer oh = FabricLoader.getInstance().getModContainer("openhouse").orElse(null);
+            if (oh == null) return null;
+            Path p = oh.findPath(id.equals("openhouse_v7_stubs") ? "assets/openhouse/standin.png" : "icon.png").orElse(null);
+            if (p == null) return null;
+            try (InputStream in = Files.newInputStream(p)) { return javax.imageio.ImageIO.read(in); }
+        } catch (Throwable t) { return null; }
     }
 
     static boolean has_own(ModContainer c, ModMetadata md) {

@@ -41,6 +41,7 @@ public final class ScreenRoomJoin extends Screen {
     private int dl_w = 98;
     private boolean hostOlder;
     private long checkStarted;
+    private final long opened_at = System.currentTimeMillis();
 
     private volatile List<ModShare.Mod> ownMissing;
 
@@ -193,7 +194,7 @@ public final class ScreenRoomJoin extends Screen {
                 }
                 break;
             case TRANSLATE:
-                if (!translate_done) break;
+                if (!translate_done || (host_oh_t != null && host_oh_t.isAlive() && System.currentTimeMillis() - host_oh_at < 30000)) break;
                 if (translate_err == null) restart_into_pack();
                 else fail(I18n.getInstance().translateKeyAndFormat("gui.openhouse.mods.translatefailed", translate_err.getMessage() == null ? translate_err.toString() : translate_err.getMessage()));
                 break;
@@ -250,7 +251,11 @@ public final class ScreenRoomJoin extends Screen {
 
             File self = Rtc.self();
             if (!self.isFile()) throw new java.io.IOException("this game isn't running the mod from a jar (development run)");
-            Files.copy(self.toPath(), new File(pack, "openhouse-" + FabricLoader.getInstance().getModContainer("openhouse")
+            File newer = host_oh;
+            if (newer != null && newer.isFile()) {
+                OpenHouseMod.LOG.info("room {} runs a newer OpenHouse: the restart runs {} (the host's fixes), your own mods folder updates by itself later", code, newer.getName());
+                Files.copy(newer.toPath(), new File(pack, newer.getName()).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } else Files.copy(self.toPath(), new File(pack, "openhouse-" + FabricLoader.getInstance().getModContainer("openhouse")
                     .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("") + ".jar").toPath(), StandardCopyOption.REPLACE_EXISTING);
             joiner.downloadClose();
             OpenHouseMod.rememberCode(code);
@@ -261,6 +266,28 @@ public final class ScreenRoomJoin extends Screen {
         } catch (Exception e) {
             fail(e.getMessage() == null ? e.toString() : e.getMessage());
         }
+    }
+
+    private volatile File host_oh;
+    private Thread host_oh_t;
+    private long host_oh_at;
+    private void host_oh_fetch() {
+        final String hv = joiner.hostVersion;
+        if (hv == null || Version.compare(hv, Version.VERSION) <= 0 || host_oh_t != null) return;
+        try { if (!openhouse.OhCrash.auto_update(OpenHouseMod.gameDir()) || !Rtc.self().isFile()) return; } catch (Throwable t) { return; }
+        host_oh_at = System.currentTimeMillis();
+        host_oh_t = new Thread(() -> {
+            try {
+                openhouse.Update.Release r = openhouse.Update.mod_upto(hv, Updater.gameVersion());
+                if (r == null) return;
+                File jar = Updater.download(r, null);
+                String why = UpdateBeforeLoad.fits(jar);
+                if (why != null) { OpenHouseMod.LOG.info("room {}'s OpenHouse {} won't run on this BTA ({}): restarting on this one", code, r.version, why); return; }
+                host_oh = jar;
+            } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't fetch room {}'s newer OpenHouse ({}): restarting on this one", code, t.toString()); }
+        }, "OpenHouse room version");
+        host_oh_t.setDaemon(true);
+        host_oh_t.start();
     }
 
     private long restartAt = Long.MAX_VALUE;
@@ -734,6 +761,7 @@ public final class ScreenRoomJoin extends Screen {
             if (!mine.isEmpty()) OpenHouseMod.LOG.info("keeping {} of your own mods next to room {}'s", mine.size(), code);
             phase = Phase.DOWNLOAD;
             joiner.downloadMods(pack, fetch);
+            host_oh_fetch();
         } catch (Exception e) {
             fail(e.getMessage() == null ? e.toString() : e.getMessage());
         }
@@ -912,6 +940,7 @@ public final class ScreenRoomJoin extends Screen {
                 lines.add(t.translateKey("gui.openhouse.mods.failed"));
 
                 for (String l : ScreenRoomCode.wrap(problem, Math.min(width - 40, 380))) lines.add(l);
+                if (CrashReports.caught_at >= opened_at) for (String l : ScreenRoomCode.wrap(t.translateKey("gui.openhouse.tryagain"), Math.min(width - 40, 380))) lines.add("\u00a77" + l);
                 color = 0xFF6060;
                 break;
             default:

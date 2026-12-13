@@ -9,7 +9,7 @@ public final class VoiceWire {
 
     public static final String CHANNEL = "openhouse:voice";
     public static final int PROTO = 1;
-    public static final byte HELLO = 0, UP = 1, DOWN = 2, STATE = 3, HURT_SET = 4, HURT_CLIP = 5, HURT_PLAY = 6, HURT_ADD = 7, MSG_KEYS = 8, DEATH_SET = 9, AFK = 10, AFK_LIST = 11, DIAG = 12, BEAT = 13, NICK = 14, DIG = 15, DIG_SHOW = 16, FX = 17, FX_MUTE = 18, SUN = 19, MARKS = 20, ROOTS = 21;
+    public static final byte HELLO = 0, UP = 1, DOWN = 2, STATE = 3, HURT_SET = 4, HURT_CLIP = 5, HURT_PLAY = 6, HURT_ADD = 7, MSG_KEYS = 8, DEATH_SET = 9, AFK = 10, AFK_LIST = 11, DIAG = 12, BEAT = 13, NICK = 14, DIG = 15, DIG_SHOW = 16, FX = 17, FX_MUTE = 18, SUN = 19, MARKS = 20, ROOTS = 21, FAR_WANT = 22, FAR_COLS = 23;
     public static final int HURT_MAX = 3;
     public static final int CLIP_MAX = 12000;
     public static final int CLIP_FRAMES = 60;

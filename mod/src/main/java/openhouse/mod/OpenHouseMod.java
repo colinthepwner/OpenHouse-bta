@@ -481,6 +481,28 @@ public final class OpenHouseMod implements ClientModInitializer {
         }
     }
 
+    private static volatile Boolean far_on;
+
+    public static boolean far_on() {
+        Boolean b = far_on;
+        if (b == null) far_on = b = "true".equals(settings().getProperty("far-terrain2", "false").trim());
+        return b;
+    }
+
+    public static void set_far(boolean on) {
+        far_on = on;
+        Properties p = settings();
+        p.remove("far-terrain");
+        p.setProperty("far-terrain2", on ? "true" : "false");
+        File d = dataDir();
+        d.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(d, "openhouse.properties"))) {
+            p.store(out, "OpenHouse");
+        } catch (Exception e) {
+            LOG.warn("can't save far-terrain: {}", e.toString());
+        }
+    }
+
     static void rememberCode(String code) {
         Properties p = settings();
         if (code.equals(p.getProperty("lastCode"))) return;

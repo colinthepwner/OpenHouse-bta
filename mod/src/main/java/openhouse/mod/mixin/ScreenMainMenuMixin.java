@@ -32,6 +32,8 @@ public abstract class ScreenMainMenuMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.Unique private static boolean openhouse$crash_seen;
+
     @Inject(method = "render", at = @At("TAIL"))
     private void openhouse$quiet(int mx, int my, float pt, CallbackInfo ci) {
         Screen me = (Screen) (Object) this;
@@ -40,6 +42,16 @@ public abstract class ScreenMainMenuMixin {
         String s = openhouse$quiet_text();
 
         if (bs != null) me.drawStringShadow(me.fontRenderer, bs, 2, s == null ? 12 : me.height - 10, 0xA0A0A0);
+
+        if (openhouse.mod.CrashReports.crashed_last) {
+            if (!openhouse$crash_seen) { openhouse$crash_seen = true; openhouse.mod.CrashReports.crash_seen(); }
+            net.minecraft.core.lang.I18n t = net.minecraft.core.lang.I18n.getInstance();
+            java.util.List<String> ls = new java.util.ArrayList<>();
+            ls.add(t.translateKey("gui.openhouse.crashedlast"));
+            ls.addAll(java.util.Arrays.asList(openhouse.mod.ScreenRoomCode.wrap(t.translateKey("gui.openhouse.tryagain"), Math.min(me.width - 20, 330))));
+            int y = s == null ? 11 : 21;
+            for (String l : ls) { me.drawStringCenteredShadow(me.fontRenderer, l, me.width / 2, y, 0xE08060); y += 9; }
+        }
         if (s == null) return;
         int w = openhouse.mod.Txt.width(s);
         openhouse.mod.Updater.Bg st = openhouse.mod.Updater.bg;

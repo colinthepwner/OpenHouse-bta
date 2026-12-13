@@ -25,9 +25,10 @@ public final class Splash {
     static boolean ready, vsync_off;
     static Thread main;
     static long last;
-    static int steps;
+    static int steps, frames;
     static long t_start, est = -1;
     static String what = "Starting up", key;
+    static boolean sounds, dinged;
 
     static final long FLY = 900, PULSE = 380;
 
@@ -94,8 +95,11 @@ public final class Splash {
         if (done) return;
         done = true;
         in_frame = false;
+
+        if (sounds && !dinged && launched > 0) { dinged = true; Plink.hush(); Plink.chime(Plink.DONE, System.currentTimeMillis()); }
         if (main == null) return;
-        try { if (vsync_off) Minecraft.getMinecraft().gameWindow.setVsync((Boolean) net.minecraft.client.option.GameSettings.ENABLE_VSYNC.value); } catch (Throwable ignored) { }
+        OpenHouseMod.LOG.info("loading screen: {} frames, {} ms", frames, System.currentTimeMillis() - t_start);
+        try { if (vsync_off) { Boolean v = vsync_pref(Minecraft.getMinecraft()); if (v != null) Minecraft.getMinecraft().gameWindow.setVsync(v); } } catch (Throwable ignored) { }
         try {
             if (ready) { GL41.glDeleteBuffers(vbo); GL41.glDeleteVertexArrays(vao); GL41.glDeleteProgram(prog); }
         } catch (Throwable ignored) { }
@@ -109,6 +113,12 @@ public final class Splash {
                 try (java.io.OutputStream o = new java.io.FileOutputStream(f)) { p.store(o, null); }
             } catch (Throwable ignored) { }
         }
+    }
+
+    static Boolean vsync_pref(Minecraft mc) {
+        try { Object o = Class.forName("net.minecraft.client.option.GameSettings").getField("ENABLE_VSYNC").get(null); return (Boolean) o.getClass().getField("value").get(o); } catch (Throwable ignored) { }
+        try { Object gs = mc.getClass().getField("gameSettings").get(mc); Object o = gs.getClass().getField("enableVsync").get(gs); return (Boolean) o.getClass().getField("value").get(o); } catch (Throwable ignored) { }
+        return null;
     }
 
     public static void step(String w) {
@@ -146,10 +156,11 @@ public final class Splash {
         try {
             if (!ready) init(mc);
             paint(mc, now);
+            frames++;
         } catch (Throwable e) {
 
             broke = true;
-            OpenHouseMod.LOG.debug("no loading screen: {}", e.toString());
+            OpenHouseMod.LOG.info("no loading screen: {}", e.toString());
         }
     }
 
@@ -183,14 +194,16 @@ public final class Splash {
 
         long few = FabricLoader.getInstance().getAllMods().stream().filter(c -> c.getOrigin().getKind() == net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH
                 && c.getContainingMod().isEmpty() && !c.getMetadata().getId().matches("minecraft|java|fabricloader|openhouse|mixinextras")).count();
+        sounds = Handoff.FILE.isEmpty();
         if (few <= 4 || (est > 0 && est < 1500)) {
+            sounds = false;
             long t = System.currentTimeMillis() - FLY - PULSE - 1;
             for (Shard sd : shards) sd.at = t;
             launched = shards.size();
         }
         gl_init();
 
-        try { mc.gameWindow.setVsync(false); vsync_off = true; } catch (Throwable ignored) { }
+        try { if (vsync_pref(mc) != null) { mc.gameWindow.setVsync(false); vsync_off = true; } } catch (Throwable ignored) { }
         ready = true;
     }
 
@@ -312,6 +325,12 @@ public final class Splash {
             s.sx = (float) Math.cos(a) * d; s.sy = (float) Math.sin(a) * d;
             s.rot0 = (rnd.nextBoolean() ? 1 : -1) * (float) Math.toRadians(25 + rnd.nextInt(50));
             s.wob = (rnd.nextFloat() - 0.5f) * px * 6;
+            if (sounds) {
+
+                long land = s.at + FLY;
+                if (land > now - 150) Plink.plink(s.xs.length, land);
+                if (launched == n_all && !dinged) { dinged = true; Plink.chime(Plink.DONE, Math.max(land, now) + 150); }
+            }
         }
 
         nv = 0;

@@ -24,6 +24,21 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
 
     @Unique private volatile String openhouse$proof;
 
+    @Unique private static final long LOGIN_MS = 60000;
+    @Unique private final long openhouse$born = System.currentTimeMillis();
+    @Unique private volatile boolean openhouse$asked, openhouse$booted;
+
+    @Inject(method = "handleLogin", at = @At("HEAD"), require = 0)
+    private void openhouse$asked(PacketLogin packet, CallbackInfo ci) { openhouse$asked = true; }
+
+    @Inject(method = "tryLogin", at = @At("HEAD"), cancellable = true, require = 0)
+    private void openhouse$tooSlow(CallbackInfo ci) {
+        if (openhouse$asked || openhouse$booted || System.currentTimeMillis() - openhouse$born < LOGIN_MS) return;
+        openhouse$booted = true;
+        try { ((PacketHandlerLogin) (Object) this).kickUser("Took too long to log in"); } catch (Throwable ignored) { }
+        ci.cancel();
+    }
+
     @Override public boolean openhouse$isHost() { return openhouse$host; }
     @Override public boolean openhouse$noAccount() { return openhouse$noAccount; }
 

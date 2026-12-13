@@ -14,6 +14,13 @@ public final class CrashReports {
     private CrashReports() { }
 
     static volatile boolean reported;
+
+    public static volatile long caught_at;
+
+    public static volatile boolean crashed_last;
+    static File crash_mark() { return new File(game(), "openhouse/crashed-last"); }
+    public static void crash_seen() { try { crash_mark().delete(); } catch (Throwable ignored) { } }
+    static void mark_crash() { try { File f = crash_mark(); f.getParentFile().mkdirs(); f.createNewFile(); } catch (Throwable ignored) { } }
     static volatile String gpu;
 
     static File game() { return FabricLoader.getInstance().getGameDir().toFile(); }
@@ -36,6 +43,8 @@ public final class CrashReports {
         OhCrash.journalDir(g);
         openhouse.OpenHostList.game(g);
         OhCrash.enabled(g);
+
+        try { crashed_last = crash_mark().isFile(); } catch (Throwable ignored) { }
         OhCrash.note("game start: OH " + openhouse.Version.VERSION + ", BTA " + bta() + (OpenHouseMod.PACK.isEmpty() ? "" : ", restarted into room " + OpenHouseMod.PACK + "'s mods"));
         swap_said();
         OhCrash.sendPending(g);
@@ -59,6 +68,8 @@ public final class CrashReports {
     public static void crash(String desc, Throwable t) {
         try {
             reported = true;
+            caught_at = System.currentTimeMillis();
+            mark_crash();
             OhCrash.note("CRASH: " + desc + ": " + t);
             List<String> lines = new ArrayList<>();
             if (t != null) for (String l : stack(t).split("\r?\n")) lines.add(l);
@@ -77,6 +88,7 @@ public final class CrashReports {
 
     public static void problem(String what, String detail, List<String> lines) {
         try {
+            caught_at = System.currentTimeMillis();
             OhCrash.note("PROBLEM: " + what + (detail == null ? "" : ": " + detail));
             OhCrash.Report r = new OhCrash.Report("Game", what).bta(bta()).mods(mods()).info("Shown", detail)
                     .logFile(new File(game(), "logs/latest.log"), 300);
@@ -116,6 +128,7 @@ public final class CrashReports {
             catch (Exception e) { lines = java.util.Arrays.asList(new String(Files.readAllBytes(log.toPath()), StandardCharsets.ISO_8859_1).split("\r?\n")); }
             int at = died_at(lines);
             if (at < 0) return;
+            mark_crash();
             List<String> from = lines.subList(Math.max(0, at - 5), lines.size());
             String who = blame(lines);
             OhCrash.Report r = new OhCrash.Report("Game", "The game closed after an error while starting").bta(bta()).mods(mods())

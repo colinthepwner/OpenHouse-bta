@@ -137,6 +137,7 @@ final class UpdateSplash {
 
     static void hide() {
         gone = true;
+        Plink.hush();
         SwingUtilities.invokeLater(() -> {
             if (tick != null) { tick.stop(); tick = null; }
             if (win != null) { win.dispose(); win = null; }
@@ -203,6 +204,7 @@ final class UpdateSplash {
             double a = Math.atan2(cy[i] - ih / 2f, cx[i] - iw / 2f) + Math.toRadians(rnd.nextInt(41) - 20);
             float d = Math.max(w, h) * 0.7f;
             from[i] = new float[] { (float) Math.cos(a) * d, (float) Math.sin(a) * d, (rnd.nextBoolean() ? 1 : -1) * (float) Math.toRadians(25 + rnd.nextInt(50)) };
+            Plink.plink(shards.get(i).length, at[i] + FLY);
         }
 
         for (int pass = 0; pass < 3; pass++) {
@@ -259,8 +261,19 @@ final class UpdateSplash {
         if (glyph == null) return;
         String t = what, v = ver == null ? "" : ver;
         float tw = (width(t) + width(v)) * ui, tx = w / 2f - tw / 2f, ty = h - 18f * ui;
-        text(g, t, tx, ty, ui, Splash.TXT);
+        text_rube(g, t, tx, ty, ui, Splash.TXT);
         text(g, v, tx + width(t) * ui, ty, ui, 0xCF4729);
+    }
+
+    static final int BETA_BLUE = 0x7C9BE6;
+    static void text_rube(Graphics2D g, String s, float x, float y, int ui, int c) {
+        int at = s.indexOf("RUBE (Beta)");
+        if (at < 0) { text(g, s, x, y, ui, c); return; }
+        at += 5;
+        String a = s.substring(0, at), b = s.substring(at + 6);
+        text(g, a, x, y, ui, c);
+        text(g, "(Beta)", x + width(a) * ui, y, ui, BETA_BLUE);
+        text(g, b, x + width(a + "(Beta)") * ui, y, ui, c);
     }
 
     static void rect(Graphics2D g, float x, float y, float w, float h, int c) {
@@ -327,11 +340,13 @@ final class UpdateSplash {
             frac = 1;
             put_here(h);
             let_front();
+            if (ok) Plink.chime(Plink.DONE, System.currentTimeMillis());
             try { new File(h.getPath() + ".closed").createNewFile(); } catch (Exception ignored) { }
             for (int i = 0; i < 100 && h.isFile() && p.isAlive(); i++) try { Thread.sleep(50); } catch (InterruptedException ignored) { }
             try { Thread.sleep(150); } catch (InterruptedException ignored) { }
         }
         hide();
+        Plink.drain(1500);
         return ok;
     }
 

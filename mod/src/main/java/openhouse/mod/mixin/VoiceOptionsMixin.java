@@ -70,6 +70,27 @@ public abstract class VoiceOptionsMixin {
     }
 
     @Inject(method = "init", at = @At("TAIL"), require = 0)
+    private static void openhouse$farRow(CallbackInfo ci) {
+        try {
+            if (!openhouse.mod.far.Far.ON || OptionsPages.VIDEO == null) return;
+            OptionsCategory first = null, perf = null;
+            for (OptionsComponent c : OptionsPages.VIDEO.getComponents()) {
+                if (!(c instanceof OptionsCategory)) continue;
+                if (first == null) first = (OptionsCategory) c;
+                try {
+                    java.lang.reflect.Field f = OptionsCategory.class.getDeclaredField("translationKey");
+                    f.setAccessible(true);
+                    if (String.valueOf(f.get(c)).endsWith(".category.performance")) { perf = (OptionsCategory) c; break; }
+                } catch (Throwable ignored) { }
+            }
+            OptionsCategory to = perf != null ? perf : first;
+            if (to != null) ((OptionsCategoryAccessor) to).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.FarOption.INSTANCE));
+        } catch (Throwable t) {
+            openhouse.mod.OpenHouseMod.LOG.info("couldn't add Far Terrain to Options: {}", t.toString());
+        }
+    }
+
+    @Inject(method = "init", at = @At("TAIL"), require = 0)
     private static void openhouse$voiceSlider(CallbackInfo ci) {
         try {
             if (OptionsPages.AUDIO == null) return;

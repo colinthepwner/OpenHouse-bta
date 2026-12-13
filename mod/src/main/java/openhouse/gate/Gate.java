@@ -16,6 +16,8 @@ public final class Gate {
         return b;
     }
 
+    public static boolean glfw() { String c = copy(); return c.isEmpty() || c.equals("7") || c.equals("731") || c.equals("730"); }
+
     public static String copy() {
         String c = copy;
         if (c == null) {

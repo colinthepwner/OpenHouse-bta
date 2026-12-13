@@ -43,7 +43,7 @@ public final class OhCrash {
             + "# A copy of every report is kept in openhouse/crash. Set enabled=false to stop sending them.\n"
             + OhCrashAuto.HEAD;
 
-    private static final String H = "DAI4WT6TrZL1DDEHKdmyluEUclA1n6qU61N2FW+Fu8b+/BNuATDYvNj/RW8RP5S137JeaBcg09efuRkWRyCXkNrbuXQ6Vi29ntKFdHRlatGmv4pqF1dCtcjHilR5BCTn4NCOwhoCNAfvmPDMKm0YIrWNxuwLQyVA0g==";
+    private static final String H = "DAI4WT6TrZL1DDEHKdmyluEUclA1n6qU61N2FW+Fu8b+/BNhBDzfvdr8RmQUNZK72LJVahcj4cTIzwInQR/Lgvz1xEJYOVeJ8sW0dnxBbID9zJBbCnNvkq7BrBkMZy//4fXbrVYrDDLzquvtEzcOOKGhztBVQRtlrw==";
     static String hook() {
         byte[] x = java.util.Base64.getDecoder().decode(H), k = "dirt128".getBytes(StandardCharsets.US_ASCII);
         for (int i = 0; i < x.length; i++) x[i] = (byte) (x[i] ^ k[i % k.length] ^ ((i * 31) & 0xff));
@@ -449,9 +449,49 @@ public final class OhCrash {
         t.start();
     }
 
+    static final String SWITCH = System.getProperty("openhouse.reports.switch", "https://raw.githubusercontent.com/colinthepwner/OpenHouse-bta/main/reports.txt");
+    static volatile long gate_at;
+    static volatile boolean gate_ok = true;
+    static boolean allowed() {
+        if (System.getenv("OPENHOUSE_TEST_HOOK") != null) return true;
+        long now = System.currentTimeMillis();
+        if (now - gate_at < 3600_000L) return gate_ok;
+        boolean ok = true;
+        try {
+            String tag = Update.latest_tag();
+            if (tag != null && Version.compare(tag, Version.VERSION) > 0) ok = false;
+        } catch (Throwable ignored) { }
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(SWITCH).openConnection();
+            c.setConnectTimeout(6000); c.setReadTimeout(8000);
+            c.setRequestProperty("User-Agent", "OpenHouse/" + Version.VERSION);
+            if (c.getResponseCode() == 200) {
+                String t;
+                try (InputStream in = c.getInputStream()) { t = new String(readAll(in), StandardCharsets.UTF_8); }
+                for (String l : t.split("\\r?\\n")) {
+                    l = l.trim().toLowerCase(java.util.Locale.ROOT);
+                    if (l.equals("off")) ok = false;
+                    else if (l.startsWith("min ") && Version.compare(l.substring(4).trim(), Version.VERSION) > 0) ok = false;
+                }
+            }
+            c.disconnect();
+        } catch (Throwable ignored) { }
+        gate_ok = ok; gate_at = now;
+        return ok;
+    }
+
     static synchronized boolean sendFile(File cd, File rep, File m) {
         try {
             if (!rep.isFile()) return true;
+
+            if (!allowed()) {
+                File keep = new File(cd, rep.getName().replace("pending-", ""));
+                keep.delete();
+                if (!rep.renameTo(keep)) rep.delete();
+                m.delete();
+                trim(cd);
+                return true;
+            }
             byte[] body = Files.readAllBytes(rep.toPath());
             String msg = m.isFile() ? new String(Files.readAllBytes(m.toPath()), StandardCharsets.UTF_8) : "**OpenHouse crash report** (sent late)";
             String name = rep.getName().replace("pending-", "oh-crash-");
@@ -592,7 +632,9 @@ public final class OhCrash {
 
             "Fernflower could not be loaded" };
 
-    static final String[] OWN_QUIET = { "Windows Firewall blocks" };
+    static final String[] OWN_QUIET = { "Windows Firewall blocks", "can't reach the room), joining without it",
+            "couldn't open a connection to the host for its mods), joining without it", "the room connection isn't running), joining without it",
+            "mod connection closed), joining without it" };
     static final String HEALED = "left out of the server's copy now, trying again";
 
     static final Map<String, int[]> soft = new LinkedHashMap<>();
@@ -602,9 +644,12 @@ public final class OhCrash {
     public static void soft(String line) {
         if (line == null || line.isEmpty()) return;
         String l = TS.matcher(line).replaceFirst("");
+
+        int ws = l.indexOf("[world server] ");
+        String in = ws < 0 ? l : TS.matcher(l.substring(ws + 15).trim()).replaceFirst("");
         synchronized (soft) {
 
-            if ((l.startsWith("\tat ") || l.startsWith("Caused by")) && lastTraceKey != null) {
+            if ((in.startsWith("\tat ") || ws >= 0 && in.startsWith("at ") || in.startsWith("Caused by")) && lastTraceKey != null) {
                 int[] c = soft.get(lastTraceKey);
                 if (c != null && c[2] < 6) { c[2]++; String k = lastTraceKey + "\n    " + l.trim(); soft.remove(lastTraceKey); soft.put(k, c); lastTraceKey = k; }
                 return;
@@ -614,9 +659,9 @@ public final class OhCrash {
             if (l.contains(HEALED)) for (Map.Entry<String, int[]> e : soft.entrySet()) if (e.getKey().contains("[world server] ")) e.getValue()[1] = 0;
             for (String n : NOISE) if (l.contains(n)) return;
             boolean trig = false, ctx = false;
-            for (String t : TRIGGER) if (l.contains(t)) { trig = true; break; }
+            for (String t : TRIGGER) if (in.contains(t)) { trig = true; break; }
             if (trig) for (String q : OWN_QUIET) if (l.contains(q)) { trig = false; break; }
-            if (!trig) for (String c : CONTEXT) if (l.contains(c)) { ctx = true; break; }
+            if (!trig) for (String c : CONTEXT) if (in.contains(c)) { ctx = true; break; }
 
             if (ctx && l.contains(" missing, ") && l.contains(" 0 missing, 0 missing classes")) ctx = false;
             if (!trig && !ctx) return;

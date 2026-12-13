@@ -269,7 +269,7 @@ public final class ScreenRoomCode extends Screen {
         return l;
     }
 
-    static String[] wrap(String s, int w) {
+    public static String[] wrap(String s, int w) {
         java.util.List<String> out = new java.util.ArrayList<>();
         String cur = "";
         for (String word : s.split(" ")) {

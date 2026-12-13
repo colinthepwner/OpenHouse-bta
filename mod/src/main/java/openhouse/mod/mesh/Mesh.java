@@ -83,6 +83,7 @@ public final class Mesh {
         volatile Clones.Set set;
         String why;
         int te_id = -1;
+        Job cur;
         Worker(int i) { super("OpenHouse mesh " + i); setDaemon(true); setPriority(Thread.NORM_PRIORITY - 1); }
         @Override public void run() {
             for (;;) {
@@ -114,6 +115,7 @@ public final class Mesh {
         Object[] orig; boolean[] safe;
         long t0 = System.nanoTime();
         boolean near, check, shared_buf;
+        int[] pc; long[] pm;
         final TessellatorTerrainImpl[] tess = new TessellatorTerrainImpl[2];
         final boolean[] rendered = new boolean[2];
         int passes, bail_id = -1;
@@ -164,6 +166,7 @@ public final class Mesh {
 
     static void work(Job j, Worker w) {
         long t0 = System.nanoTime();
+        w.cur = j;
         try { mesh(j, w); }
         catch (Bail b) { j.bail = true; j.why = w.why; w.why = null; j.te_id = w.te_id; w.te_id = -1; }
         catch (Throwable t) { j.err = t; }
@@ -232,6 +235,7 @@ public final class Mesh {
         inited = true;
         try {
             String bad = env_check();
+            if (bad == null) bad = find_after();
             if (bad != null) { why_off = bad; System.out.println("[OpenHouse] threaded meshing off: " + bad); return false; }
             Clones.game_src = BlockModel.class.getProtectionDomain().getCodeSource();
             workers = new Worker[WORKERS];
@@ -266,7 +270,11 @@ public final class Mesh {
             Object[] og = Clones.origs(n);
             if (te_reader.length != n) te_reader = new boolean[n];
 
-            if (orig == null || !java.util.Arrays.equals(sf, safe) || !same(og, orig)) { safe = sf; orig = og; set_gen++; }
+            Object[] pt = new Object[n];
+            java.util.Set<Object> ps = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (int id = 0; id < n; id++) if (sf[id]) { Object c = Clones.paint_of(Blocks.getBlock(id)); if (c != null) { pt[id] = c; ps.add(c); } }
+            if (orig == null || !java.util.Arrays.equals(sf, safe) || !same(og, orig) || !same(pt, paint)) { safe = sf; orig = og; set_gen++; }
+            paint = pt; paints = ps;
             if (refresh_logged++ < 2) {
                 int ok = 0; for (boolean b : sf) if (b) ok++;
                 System.out.println("[OpenHouse] threaded meshing: " + ok + " of " + n + " block ids on workers" + (Clones.last_foreign != null ? " (last held back: " + Clones.last_foreign + ")" : ""));
@@ -279,11 +287,68 @@ public final class Mesh {
     }
 
     static int refresh_logged;
+
+    static Object[] paint = new Object[0];
+    static volatile java.util.Set<Object> paints = java.util.Collections.emptySet();
+    static int[] j_pc; static long[] j_pm;
+
+    static void paint_cells(ChunkCache cache, short[] bl, TilePos pos) {
+        j_pc = null; j_pm = null;
+        if (bl == null) return;
+        Object[] pt = paint;
+        TilePos tp = new TilePos(0, 0, 0);
+        for (int i = 0; i < 4096; i++) {
+            int bid = Blocks.getBlock(bl[i] & 16383).id();
+            if (bid >= pt.length || pt[bid] == null) continue;
+            if (j_pc == null) { j_pc = new int[4096]; j_pm = new long[64]; }
+            tp.set(pos.x + (i & 15), pos.y + (i >> 8), pos.z + (i >> 4 & 15));
+            j_pc[i] = ((net.minecraft.client.render.block.color.BlockColor) pt[bid]).getWorldColor(cache, tp, 0);
+            j_pm[i >> 6] |= 1L << (i & 63);
+            painted++;
+        }
+    }
+    public static long painted;
+
     static boolean same(Object[] a, Object[] b) {
         if (a.length != b.length) return false;
         for (int i = 0; i < a.length; i++) if (a[i] != b[i]) return false;
         return true;
     }
+
+    static java.lang.reflect.Method[] after = new java.lang.reflect.Method[0];
+    static String find_after() {
+        java.util.List<openhouse.gate.Clash.Hook> l = new java.util.ArrayList<>(openhouse.gate.Clash.replay);
+        l.sort((x, y) -> Integer.compare(x.prio, y.prio));
+        java.lang.reflect.Method[] r = new java.lang.reflect.Method[l.size()];
+        for (int i = 0; i < r.length; i++) {
+            openhouse.gate.Clash.Hook h = l.get(i);
+            java.lang.reflect.Method hit = null; int n = 0;
+            for (java.lang.reflect.Method m : ChunkRendererMultiDraw.class.getDeclaredMethods()) {
+                org.spongepowered.asm.mixin.transformer.meta.MixinMerged mm = m.getAnnotation(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class);
+                if (mm == null || !mm.mixin().equals(h.mixin)) continue;
+                if (!(m.getName().equals(h.hname) || m.getName().endsWith("$" + h.hname))) continue;
+                if (!org.objectweb.asm.Type.getMethodDescriptor(m).equals(h.hdesc)) continue;
+                hit = m; n++;
+            }
+            if (n != 1) return "can't stand in for " + h.mixin + "." + h.hname + " on rebuild (" + n + " found)";
+            hit.setAccessible(true);
+            r[i] = hit;
+        }
+        after = r;
+        return null;
+    }
+    public static void after(ChunkRendererMultiDraw cr, boolean priority, boolean ret) {
+        for (java.lang.reflect.Method m : after) {
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> c = new org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<>("rebuild", false, ret);
+            Object self = java.lang.reflect.Modifier.isStatic(m.getModifiers()) ? null : cr;
+            try {
+                if (m.getParameterCount() == 2) m.invoke(self, priority, c); else m.invoke(self, c);
+            } catch (java.lang.reflect.InvocationTargetException e) { throw sneaky(e.getCause()); }
+            catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+        }
+    }
+    @SuppressWarnings("unchecked")
+    static <T extends Throwable> RuntimeException sneaky(Throwable t) throws T { throw (T) t; }
 
     static boolean safe_id(int id) { boolean[] s = safe; return s != null && id < s.length && s[id]; }
 
@@ -503,9 +568,12 @@ public final class Mesh {
         }
         if (!bad) bad = !border_ok(s, pos.x, pos.y, pos.z);
         if (bad) { if (shared == null) buf_give(b); last_take = UNSAFE; return null; }
+        paint_cells(cache, bl, pos);
         columns(s, w, pos.x, pos.z);
         RenderRegion<?> region = ((Tr) cr).openhouse$tr().getRenderRegionAtBlockPos(pos.x, pos.z);
-        return new Job(cr, ((Slot) cr).openhouse$gen(), pos.x, pos.y, pos.z, -(region.posX << 9), -(region.posZ << 9), s, chunks, te, te_n);
+        Job nj = new Job(cr, ((Slot) cr).openhouse$gen(), pos.x, pos.y, pos.z, -(region.posX << 9), -(region.posZ << 9), s, chunks, te, te_n);
+        nj.pc = j_pc; nj.pm = j_pm; j_pc = null; j_pm = null;
+        return nj;
     }
 
     static boolean evict() {
@@ -691,7 +759,7 @@ public final class Mesh {
         for (int i = 0; i < WORKERS; i++) {
             Job j = i == 0 ? first : new Job(cr, first.gen, first.x0, first.y0, first.z0, first.tx, first.tz,
                     new Snap(b, first.snap.cx0, first.snap.cz0, first.snap.sy0, cr.getWorld(), first.snap.season), first.chunks, first.te_cells, first.te_n);
-            j.set_epoch = set_gen; j.orig = orig; j.safe = safe; j.check = true; j.shared_buf = true;
+            j.set_epoch = set_gen; j.orig = orig; j.safe = safe; j.check = true; j.shared_buf = true; j.pc = first.pc; j.pm = first.pm;
             check_jobs[i] = j;
             all.add(j); alive++;
             j.seq = seq++;
