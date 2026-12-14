@@ -125,6 +125,7 @@ public final class ClientCode {
     static final class Pool {
         byte[] tag;
         int[] a;
+        int[] b2;
         String[] utf8;
         int body;
     }
@@ -135,6 +136,7 @@ public final class ClientCode {
         Pool p = new Pool();
         p.tag = new byte[n];
         p.a = new int[n];
+        p.b2 = new int[n];
         p.utf8 = new String[n];
         int i = 10;
         for (int k = 1; k < n; k++) {
@@ -157,6 +159,7 @@ public final class ClientCode {
                     break;
                 case 9: case 10: case 11: case 12: case 17: case 18:
                     p.a[k] = u2(b, i);
+                    p.b2[k] = u2(b, i + 2);
                     i += 4;
                     break;
                 case 3: case 4:
@@ -173,6 +176,14 @@ public final class ClientCode {
         }
         p.body = i;
         return p;
+    }
+
+    static String memberName(Pool p, int idx) {
+        if (idx <= 0 || idx >= p.tag.length || p.tag[idx] < 9 || p.tag[idx] > 11) return null;
+        int nt = p.b2[idx];
+        if (nt <= 0 || nt >= p.tag.length || p.tag[nt] != 12) return null;
+        int n = p.a[nt];
+        return n > 0 && n < p.utf8.length ? p.utf8[n] : null;
     }
 
     static String className(Pool p, int idx) {

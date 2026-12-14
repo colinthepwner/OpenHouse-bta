@@ -22,7 +22,9 @@ public final class DecoSpread {
 
     public static boolean go(Chunk c) {
         if (Thread.currentThread() != main || done == 0) return true;
-        if (depth == 0 && spent < (backlog > 48 ? BUDGET_NS * 2 : BUDGET_NS)) return true;
+
+        long b = WorldThread.here() ? BUDGET_NS * 4 : BUDGET_NS;
+        if (depth == 0 && spent < (backlog > 48 ? b * 2 : b)) return true;
         try {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc.thePlayer == null || mc.currentScreen instanceof PreLoad.Hold || mc.currentScreen instanceof ScreenDownloadTerrain) return true;

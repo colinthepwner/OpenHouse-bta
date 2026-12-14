@@ -51,6 +51,12 @@ public final class Voice {
         VoiceWire.local_hurt = (p, pitch, death) -> {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || p != mc.thePlayer || mc.isMultiplayerWorld()) return false;
+
+            if (openhouse.mod.WorldThread.here()) {
+                if (!VoiceCfg.hurt_custom || (death ? HurtClip.mine_death_pcm() : HurtClip.mine_pcm()) == null) return false;
+                openhouse.mod.WorldThread.soon(() -> play_mine(pitch, death));
+                return true;
+            }
             return play_mine(pitch, death);
         };
         VoiceWire.client = Voice::got;

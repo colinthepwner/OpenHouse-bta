@@ -48,6 +48,10 @@ public final class ServerCopy {
         try (ZipFile z = new ZipFile(jar)) {
             Map<String, Object> eps = openhouse.Json.obj(openhouse.Json.obj(openhouse.Json.parse(ClientCode.text(z, "fabric.mod.json"))).get("entrypoints"));
             for (String l : learned) {
+
+                int h = l.indexOf('#');
+                if (h > 0 && l.endsWith("!")) { q.drop_entry.add(l.substring(0, h)); continue; }
+                if (h > 0) { if (!learned.contains(l + "!")) q.strip.computeIfAbsent(l.substring(0, h).replace('.', '/') + ".class", k -> new LinkedHashSet<>()).add(l.substring(h + 1)); continue; }
                 if (l.endsWith("!")) { q.drop_entry.add(l.substring(0, l.length() - 1)); continue; }
                 if (!l.startsWith("stage:")) {
                     if (learned.contains(l + "!")) continue;
@@ -169,6 +173,26 @@ public final class ServerCopy {
         return out;
     }
 
+    static final java.util.regex.Pattern NO_CLIENT = java.util.regex.Pattern.compile("(?:NoClassDefFoundError|ClassNotFoundException): (net[/.]minecraft[/.]client[/.]\\S+)");
+    static final java.util.regex.Pattern FRAME = java.util.regex.Pattern.compile("^\\s*at ([\\w$.]+)\\.([\\w$<>]+)\\(");
+    public static Map<String, Set<String>> client_frames(List<String> lines, Map<String, String> classes) {
+        Map<String, Set<String>> out = new LinkedHashMap<>();
+        boolean in = false;
+        for (String raw : lines) {
+            int ws = raw.indexOf("[world server] ");
+            String l = ws >= 0 ? raw.substring(ws + 15) : raw;
+            if (NO_CLIENT.matcher(l).find()) { in = true; continue; }
+            if (!in) continue;
+            java.util.regex.Matcher m = FRAME.matcher(l);
+            if (!m.find()) { String t = l.trim(); if (!t.startsWith("at ") && !t.startsWith("...") && !t.isEmpty()) in = false; continue; }
+            String cls = m.group(1), id = classes.get(cls.replace('.', '/'));
+            if (id == null || "openhouse".equals(id)) continue;
+            out.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(cls + "#" + m.group(2));
+            in = false;
+        }
+        return out;
+    }
+
     public static Map<String, Set<String>> learned(File f) {
         Map<String, Set<String>> out = new LinkedHashMap<>();
         if (stale(f)) return out;
@@ -222,12 +246,15 @@ public final class ServerCopy {
             Map<String, List<String>> mx = ClientCode.clientMixins(jar);
             if (mx != null) p.mixins.putAll(mx);
             Map<String, Object> eps = openhouse.Json.obj(fmj.get("entrypoints"));
+            Set<String> startups = new LinkedHashSet<>();
             if (eps != null) for (Map.Entry<String, Object> st : eps.entrySet()) for (Object e : CLIENT_STAGES.contains(st.getKey()) ? java.util.Collections.emptyList() : ClientCode.list(st.getValue())) {
                 String cls = entry_class(e);
                 if (cls == null || p.drop_entry.contains(cls)) continue;
                 byte[] b = ClientCode.bytes(z, cls.replace('.', '/') + ".class");
                 if (b != null && cant_load(b)) p.drop_entry.add(cls);
+                else if (b != null) startups.add(cls);
             }
+            for (String cls : startups) if (!p.drop_entry.contains(cls)) dead_ends(z, cls, p);
             poisoned(z, p);
 
             for (java.util.Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
@@ -307,28 +334,7 @@ public final class ServerCopy {
         for (int i = 0; i < c.length; ) {
             int op = c[i] & 0xFF, len;
             if (!whole && (op >= 0x99 && op <= 0xa8 || op == 0xaa || op == 0xab || op >= 0xac && op <= 0xb1 || op == 0xbf || op == 0xc6 || op == 0xc7 || op == 0xc8 || op == 0xc9)) return false;
-            switch (op) {
-                case 0x10: case 0x12: case 0xbc: case 0xa9: len = 2; break;
-                case 0x11: case 0x13: case 0x14: case 0x84: len = 3; break;
-                case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x36: case 0x37: case 0x38: case 0x39: case 0x3a: len = 2; break;
-
-                case 0x99: case 0x9a: case 0x9b: case 0x9c: case 0x9d: case 0x9e: case 0x9f: case 0xa0: case 0xa1: case 0xa2:
-                case 0xa3: case 0xa4: case 0xa5: case 0xa6: case 0xa7: case 0xa8: case 0xc6: case 0xc7: len = 3; break;
-                case 0xc8: case 0xc9: len = 5; break;
-                case 0xaa: case 0xab: {
-                    int q = (i + 4) & ~3;
-                    if (q + 12 > c.length) return false;
-                    if (op == 0xaa) { long lo = ClientCode.u4(c, q + 4), hi = ClientCode.u4(c, q + 8); len = q - i + 12 + (int) (((int) hi - (int) lo + 1) * 4L); }
-                    else len = q - i + 8 + (int) ClientCode.u4(c, q + 4) * 8;
-                    if (len <= 0) return false;
-                    break;
-                }
-                case 0xb2: case 0xb3: case 0xb4: case 0xb5: case 0xb6: case 0xb7: case 0xb8: case 0xbb: case 0xbd: case 0xc0: case 0xc1: len = 3; break;
-                case 0xb9: case 0xba: len = 5; break;
-                case 0xc5: len = 4; break;
-                case 0xc4: len = i + 1 < c.length && (c[i + 1] & 0xFF) == 0x84 ? 6 : 4; break;
-                default: len = 1;
-            }
+            if ((len = op_len(c, i)) <= 0) return false;
 
             if (op == 0x12 || op == 0x13 || op >= 0xb2 && op <= 0xb9 || op == 0xbb || op == 0xbd || op == 0xc0 || op == 0xc1 || op == 0xc5) {
                 if (i + 2 >= c.length + (op == 0x12 ? 1 : 0)) return false;
@@ -339,6 +345,82 @@ public final class ServerCopy {
             i += len;
         }
         return false;
+    }
+
+    static int op_len(byte[] c, int i) {
+        int op = c[i] & 0xFF;
+        switch (op) {
+            case 0x10: case 0x12: case 0xbc: case 0xa9: return 2;
+            case 0x11: case 0x13: case 0x14: case 0x84: return 3;
+            case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x36: case 0x37: case 0x38: case 0x39: case 0x3a: return 2;
+
+            case 0x99: case 0x9a: case 0x9b: case 0x9c: case 0x9d: case 0x9e: case 0x9f: case 0xa0: case 0xa1: case 0xa2:
+            case 0xa3: case 0xa4: case 0xa5: case 0xa6: case 0xa7: case 0xa8: case 0xc6: case 0xc7: return 3;
+            case 0xc8: case 0xc9: return 5;
+            case 0xaa: case 0xab: {
+                int q = (i + 4) & ~3;
+                if (q + 12 > c.length) return 0;
+                int len;
+                if (op == 0xaa) { long lo = ClientCode.u4(c, q + 4), hi = ClientCode.u4(c, q + 8); len = q - i + 12 + (int) (((int) hi - (int) lo + 1) * 4L); }
+                else len = q - i + 8 + (int) ClientCode.u4(c, q + 4) * 8;
+                return Math.max(len, 0);
+            }
+            case 0xb2: case 0xb3: case 0xb4: case 0xb5: case 0xb6: case 0xb7: case 0xb8: case 0xbb: case 0xbd: case 0xc0: case 0xc1: return 3;
+            case 0xb9: case 0xba: return 5;
+            case 0xc5: return 4;
+            case 0xc4: return i + 1 < c.length && (c[i + 1] & 0xFF) == 0x84 ? 6 : 4;
+            default: return 1;
+        }
+    }
+
+    static boolean first_client(ClientCode.Pool p, byte[] c) {
+        for (int i = 0; i < c.length; ) {
+            int op = c[i] & 0xFF, len = op_len(c, i);
+            if (len <= 0 || op >= 0x99 && op <= 0xb1 || op == 0xbf || op >= 0xc6 && op <= 0xc9 || op == 0xba) return false;
+            if (op == 0x12 || op == 0x13 || op >= 0xb2 && op <= 0xb9 || op == 0xbb || op == 0xbd || op == 0xc0 || op == 0xc1 || op == 0xc5) {
+                if (i + 2 >= c.length + (op == 0x12 ? 1 : 0)) return false;
+                String o = ClientCode.className(p, op == 0x12 ? c[i + 1] & 0xFF : ClientCode.u2(c, i + 1));
+                if (o != null) return o.startsWith(CLIENT);
+            }
+            i += len;
+        }
+        return false;
+    }
+
+    static void dead_ends(ZipFile z, String cls, Plan plan) throws IOException {
+        byte[] b = ClientCode.bytes(z, cls.replace('.', '/') + ".class");
+        ClientCode.Pool p = b == null ? null : ClientCode.pool(b);
+        if (p == null) return;
+        Set<String> calls = new LinkedHashSet<>();
+        methods(p, b, (name, desc, acc, at) -> {
+            byte[] c = code_at(p, b, at);
+            for (int i = 0; c != null && i < c.length; ) {
+                int len = op_len(c, i);
+                if (len <= 0) break;
+                if ((c[i] & 0xFF) == 0xb8 && i + 2 < c.length) {
+                    int idx = ClientCode.u2(c, i + 1);
+                    String o = ClientCode.className(p, idx), n = ClientCode.memberName(p, idx);
+                    if (o != null && n != null && !o.startsWith("net/minecraft/") && !o.startsWith("java")) calls.add(o + " " + n);
+                }
+                i += len;
+            }
+            return false;
+        });
+        for (String call : calls) {
+            String owner = call.substring(0, call.indexOf(' ')), name = call.substring(call.indexOf(' ') + 1);
+            byte[] tb = ClientCode.bytes(z, owner + ".class");
+            ClientCode.Pool tp = tb == null ? null : ClientCode.pool(tb);
+            if (tp == null || name.startsWith("<")) continue;
+
+            boolean[] all = { true, false };
+            methods(tp, tb, (n, d, acc, at) -> {
+                if (!n.equals(name)) return false;
+                byte[] c = code_at(tp, tb, at);
+                if (c == null || !first_client(tp, c)) all[0] = false; else all[1] = true;
+                return false;
+            });
+            if (all[0] && all[1]) plan.strip.computeIfAbsent(owner + ".class", k -> new LinkedHashSet<>()).add(name);
+        }
     }
 
     static boolean client_refs(ClientCode.Pool p) {

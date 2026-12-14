@@ -4,6 +4,7 @@ import net.minecraft.client.option.OptionBoolean;
 
 public final class OptimizeOption extends OptionBoolean {
     public static final OptimizeOption INSTANCE = new OptimizeOption();
+    public static final boolean SHOWN = true;
 
     private OptimizeOption() {
         super("openhouse.optimize", OpenHouseMod.opt_on());

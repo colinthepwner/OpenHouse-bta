@@ -14,6 +14,7 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -303,6 +304,9 @@ public final class Up {
                 if (sim >= 0.55 || nm >= 0.5) { out.append("M ").append(o.name).append(' ').append(a.name).append(' ').append(a.desc).append(' ').append(c.name).append('\n'); named.add(a); }
             }
 
+            Map<MethodNode, Object[]> picks = new LinkedHashMap<>();
+
+            Map<MethodNode, Object[]> ren_best = new HashMap<>();
             for (List<MethodNode> l : leftold.values()) for (MethodNode a : l) {
                 if (named.contains(a)) continue;
                 Type[] oa = Type.getArgumentTypes(rm.mapMethodDesc(a.desc));
@@ -320,7 +324,33 @@ public final class Up {
                     if (extra < fewest) { fewest = extra; n = 1; hit = c; hmap = mp; }
                     else if (extra == fewest) n++;
                 }
-                if (n != 1) continue;
+                if (n == 1) { picks.put(a, new Object[] { hit, hmap }); continue; }
+                if (n != 0) continue;
+                for (MethodNode c : t.methods) {
+                    if (c.name.equals(a.name) || c.name.startsWith("<") || om.contains(c.name + c.desc) || (c.access & Opcodes.ACC_STATIC) != (a.access & Opcodes.ACC_STATIC) || (c.access & (Opcodes.ACC_SYNTHETIC | Opcodes.ACC_BRIDGE)) != 0) continue;
+                    if (!Type.getReturnType(c.desc).equals(or) || Type.getArgumentTypes(c.desc).length - oa.length > 2) continue;
+
+                    if (!a.name.replaceFirst("^[a-z]+", "").equalsIgnoreCase(c.name)) continue;
+                    double nm = Fuzzy.name(a.name, c.name);
+                    int[] mp = place(oa, Type.getArgumentTypes(c.desc), pnames(a), pnames(c));
+                    if (mp == null) continue;
+                    Object[] was = ren_best.get(c);
+                    if (was == null || nm > (Double) was[2]) ren_best.put(c, new Object[] { a, mp, nm, false });
+                    else if (nm == (Double) was[2]) was[3] = true;
+                }
+            }
+            for (Map.Entry<MethodNode, Object[]> e : ren_best.entrySet()) {
+                Object[] v = e.getValue();
+                MethodNode a = (MethodNode) v[0];
+                if ((Boolean) v[3] || picks.containsKey(a)) continue;
+
+                boolean best = true;
+                for (Map.Entry<MethodNode, Object[]> f : ren_best.entrySet()) if (f != e && f.getValue()[0] == a && (Double) f.getValue()[2] >= (Double) v[2]) best = false;
+                if (best) picks.put(a, new Object[] { e.getKey(), v[1] });
+            }
+            for (Map.Entry<MethodNode, Object[]> pe : picks.entrySet()) {
+                MethodNode a = pe.getKey(), hit = (MethodNode) pe.getValue()[0];
+                int[] hmap = (int[]) pe.getValue()[1];
 
                 Type[] na = Type.getArgumentTypes(hit.desc), ao = Type.getArgumentTypes(a.desc);
                 StringBuilder nd = new StringBuilder("(");
@@ -917,11 +947,12 @@ public final class Up {
                     if (!mine.containsKey(mi.owner)) init(c, m, mi, sup_call);
                     continue;
                 }
-                if (halp(m, mi)) continue;
+                if (halp(m, mi) || grid(c, m, mi)) continue;
                 statics(mi);
                 if (f != null) call(c, m, mi, f);
             } else if (x instanceof FieldInsnNode) {
                 FieldInsnNode fi = (FieldInsnNode) x;
+                if (grid_f(m, fi)) continue;
                 statics(fi);
                 if (f != null) field(m, fi, f);
             } else if (x instanceof TypeInsnNode) {
@@ -1102,6 +1133,7 @@ public final class Up {
     }
 
     void other_init(MethodNode m, MethodInsnNode mi) {
+        if (old_ctor(m, mi)) return;
         String o73 = up_type(mi.owner);
         List<String> have = ctors73().get(o73);
         if (have == null || have.contains(up_desc(mi.desc))) return;
@@ -1125,6 +1157,32 @@ public final class Up {
         m.instructions.insertBefore(mi, pre);
         mi.desc = (String) e[3];
         fixed++;
+    }
+
+    static final String[][] OLD_CTORS = {
+        {"net/minecraft/core/world/generate/feature/WorldFeatureOre (IIZ)V", "openhouse/v8/Ore71", "map", "(IZ)Ljava/lang/Object;",
+         "net/minecraft/core/world/generate/feature/WorldFeatureOre$OreMap", "(Lnet/minecraft/core/world/generate/feature/WorldFeatureOre$OreMap;I)V", "0 2", "1"},
+    };
+    boolean old_ctor(MethodNode m, MethodInsnNode mi) {
+        String key = up_type(mi.owner) + " " + mi.desc;
+        for (String[] r : OLD_CTORS) {
+            if (!r[0].equals(key)) continue;
+            List<String> have = ctors73().get(up_type(mi.owner));
+            if (have == null || !have.contains(r[5])) return false;
+            Type[] a = Type.getArgumentTypes(mi.desc);
+            InsnList pre = new InsnList();
+            int[] loc = spill(m, pre, a);
+            for (String s : r[6].split(" ")) { int k = Integer.parseInt(s); pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k])); }
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, r[1], r[2], r[3], false));
+            pre.add(new TypeInsnNode(Opcodes.CHECKCAST, r[4]));
+            for (String s : r[7].split(" ")) { int k = Integer.parseInt(s); pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k])); }
+            m.instructions.insertBefore(mi, pre);
+            mi.desc = r[5];
+            log.accept("  older BTA: " + key + " -> " + r[1] + "." + r[2]);
+            fixed++;
+            return true;
+        }
+        return false;
     }
 
     boolean packs(Type a, Type b) {
@@ -1385,6 +1443,44 @@ public final class Up {
             return true;
         }
         return false;
+    }
+
+    static final String GRID = "openhouse/v8/Grid7";
+    boolean grid(ClassNode c, MethodNode m, MethodInsnNode mi) {
+        if (mi.name.equals("getBlockTextureFromSideAndMetadata") && mi.desc.equals("(L" + SIDE + ";I)I") && mi.getOpcode() != Opcodes.INVOKESTATIC
+                && (mi.owner.equals(BLK) || blocky(mi.owner)) && !own_tex(mi.owner, mi.name, mi.desc) && !m73(up_type(mi.owner), mi.name, mi.desc)) {
+            m.instructions.set(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, GRID, "block", "(Ljava/lang/Object;L" + SIDE + ";I)I", false));
+            fixed++;
+            return true;
+        }
+
+        AbstractInsnNode p = mi.getPrevious();
+        if (mi.getOpcode() != Opcodes.INVOKESTATIC && p instanceof LdcInsnNode l && "/terrain.png".equals(l.cst)
+                && (mi.desc.equals("(Ljava/lang/String;)V") || mi.desc.equals("(Ljava/lang/String;)I"))) {
+            InsnList r = new InsnList();
+            r.add(new InsnNode(Opcodes.POP)); r.add(new InsnNode(Opcodes.POP));
+            r.add(new MethodInsnNode(Opcodes.INVOKESTATIC, GRID, mi.desc.endsWith("V") ? "bind" : "id", "()" + Type.getReturnType(mi.desc).getDescriptor(), false));
+            m.instructions.insert(mi, r);
+            m.instructions.remove(mi);
+            fixed++;
+            return true;
+        }
+        return false;
+    }
+
+    boolean own_tex(String owner, String name, String desc) {
+        for (String o = owner; o != null && mine.containsKey(o); o = mine.get(o).superName)
+            for (MethodNode x : mine.get(o).methods) if (x.name.equals(name) && x.desc.equals(desc)) return true;
+        return false;
+    }
+    boolean grid_f(MethodNode m, FieldInsnNode fi) {
+        if (fi.getOpcode() != Opcodes.GETSTATIC || !fi.desc.equals("I")) return false;
+        boolean w = fi.owner.equals("net/minecraft/core/Global") && fi.name.equals("TEXTURE_ATLAS_WIDTH_TILES"),
+                t = fi.owner.equals("net/minecraft/client/render/TextureFX") && (fi.name.equals("tileWidthTerrain") || fi.name.equals("tileWidthItems"));
+        if (!w && !t) return false;
+        m.instructions.set(fi, new IntInsnNode(Opcodes.SIPUSH, w ? 1024 : 16));
+        fixed++;
+        return true;
     }
 
     void new_to_factory(MethodNode m, TypeInsnNode t, String fac_owner, String fac) {

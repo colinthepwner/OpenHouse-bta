@@ -9,8 +9,10 @@ public final class ParticleFast {
     static List<Particle> cur;
     static int w, r;
     static boolean slow;
+    static Thread owner;
 
     public static void tick(List<Particle>[] lists) {
+        owner = Thread.currentThread();
         for (List<Particle> l : lists) {
             cur = l; w = 0; r = 0; slow = false;
             try {
@@ -40,7 +42,7 @@ public final class ParticleFast {
     }
 
     public static void adding() {
-        if (cur == null || slow) return;
+        if (cur == null || slow || Thread.currentThread() != owner) return;
         close();
         slow = true;
     }

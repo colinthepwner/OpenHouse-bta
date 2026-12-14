@@ -1,0 +1,221 @@
+package openhouse.mod;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.locks.ReentrantLock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.render.camera.EntityCamera;
+import net.minecraft.client.world.chunk.provider.ChunkProviderThreadedClient;
+import net.minecraft.core.entity.Entity;
+import net.minecraft.core.world.World;
+
+public final class WorldThread {
+    private WorldThread() { }
+
+    static final long LIGHT_NS = 35_000_000L;
+    static final ConcurrentLinkedQueue<Runnable> later = new ConcurrentLinkedQueue<>();
+    public static final ReentrantLock light = new ReentrantLock();
+    static volatile Thread thread;
+    static volatile Future<?> job;
+    static volatile World on;
+    static volatile boolean hurry;
+
+    static volatile boolean ticking;
+    public static int owed;
+    static final int OWE_MAX = 20;
+    static World gave_up;
+    static ExecutorService exec;
+    public static long jobs, waited_ns, queued;
+    static World said;
+    static long j0, w0;
+
+    static final ConcurrentLinkedQueue<Runnable> soon = new ConcurrentLinkedQueue<>();
+    public static final ReentrantLock ents = new ReentrantLock();
+    static boolean armed;
+    public static volatile boolean passing;
+    static volatile boolean in_pass;
+    static boolean inline;
+    public static volatile int etick;
+    public static volatile Object cur;
+    static final ArrayDeque<Object> cur_up = new ArrayDeque<>();
+    static Entity root, player, cam;
+    public static final List<Entity> buf = new ArrayList<>();
+    public static final List<Object> boxes = new ArrayList<>();
+    public static long pass_ns;
+
+    public static boolean here() { return Thread.currentThread() == thread; }
+    public static boolean busy() { Future<?> f = job; return f != null && !f.isDone(); }
+
+    public static boolean on(World w) { return w != null && w == on; }
+
+    public static boolean use(Minecraft mc, World w) {
+        if (w == null || w == gave_up || mc.isMultiplayerWorld() || !OpenHouseMod.opt_on()) return false;
+        if (!openhouse.gate.Gate.copy().isEmpty()) return false;
+        return w.getChunkProvider() instanceof ChunkProviderThreadedClient;
+    }
+
+    public static void later(Runnable r) { queued++; later.add(r); }
+
+    public static boolean owe(World w) {
+        if (w == null || w != on) { owed = 0; return false; }
+        if (!ticking && owed == 0) return false;
+        if (owed < OWE_MAX) { owed++; deferred++; }
+        return true;
+    }
+
+    public static boolean pay(World w) {
+        if (w == null || w != on) { owed = 0; return false; }
+        if (owed == 0 || ticking) return false;
+        owed--;
+        return true;
+    }
+    public static long deferred;
+    static long d0;
+    public static void soon(Runnable r) { soon.add(r); }
+    public static void drain_soon() { Runnable r; while ((r = soon.poll()) != null) r.run(); }
+
+    public static boolean apart(World w) { return w == on && !here() && busy(); }
+
+    public static boolean locks(World w) { return w == on && busy(); }
+
+    public static boolean pass_now() { return in_pass && here(); }
+    public static boolean skip(Entity e) { return (in_pass && here() || inline) && e != null && (e == root || e == player || e == cam); }
+
+    public static void unarm(World w) {
+        if (!armed) return;
+        armed = false;
+        inline = true;
+        try { w.updateEntities(); } finally { inline = false; }
+    }
+
+    public static void arm(Minecraft mc, World w) {
+        etick++;
+        split(w);
+        player = mc.thePlayer;
+        cam = mc.activeCamera instanceof EntityCamera ec && ec.mob != player ? ec.mob : null;
+        root = tick_root(w, player);
+        Entity r2 = tick_root(w, cam);
+        if (root == null) root = r2;
+        else if (r2 != null && r2 != root) cam = r2;
+        armed = true;
+    }
+
+    static Entity tick_root(World w, Entity e) {
+        if (e == null || e.world != w) return null;
+        Entity r = e;
+        while (r.vehicle instanceof Entity v && !v.isRemoved() && v.getPassenger() == r) r = v;
+        if (!w.entities.contains(r)) return null;
+        if (r.vehicle != null) {
+            if (!r.vehicle.isRemoved() && r.vehicle.getPassenger() == r) return r;
+            r.vehicle.setPassenger(null);
+            r.vehicle = null;
+        }
+        if (!r.removed) w.updateEntity(r);
+        return r;
+    }
+
+    static void split(World w) {
+        if (!(w.entities instanceof SplitList)) {
+            openhouse.mod.mixin.WorldThreadListAccess a = (openhouse.mod.mixin.WorldThreadListAccess) w;
+            a.openhouse$wt_entities(new SplitList<>(w, w.entities));
+            a.openhouse$wt_weather(new SplitList<>(w, w.weatherEffects));
+            a.openhouse$wt_tiles(new SplitList<>(w, w.tileEntityList));
+        }
+    }
+
+    static void publish(World w) {
+        if (w.entities instanceof SplitList<?> s) s.publish();
+        if (w.weatherEffects instanceof SplitList<?> s) s.publish();
+        if (w.tileEntityList instanceof SplitList<?> s) s.publish();
+    }
+
+    static void pass(World w) {
+        long t0 = System.nanoTime();
+        in_pass = true;
+        try { w.updateEntities(); }
+        finally {
+            in_pass = false; cur = null; cur_up.clear();
+            publish(w);
+            passing = false;
+            pass_ns += System.nanoTime() - t0;
+        }
+    }
+
+    public static void enter(Object o) { if (here()) { cur_up.push(cur == null ? cur_up : cur); cur = o; } }
+    public static void leave(Object o) {
+        ((Stamped) o).openhouse$stamp(etick);
+        if (here()) { Object p = cur_up.poll(); cur = p == cur_up ? null : p; }
+    }
+
+    public static float pt(Object o, float pt) {
+        if (!passing || !(o instanceof Stamped s)) return pt;
+        if (cur == o) { long t = System.nanoTime(); while (cur == o && System.nanoTime() - t < 2_000_000L) Thread.onSpinWait(); }
+        return passing && s.openhouse$stamp() != etick ? 1f : pt;
+    }
+
+    public static void submit(World w, Runnable tick) {
+        if (exec == null) exec = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "OpenHouse world"); t.setDaemon(true); thread = t; return t; });
+        if (on != w && w != said) { said = w; j0 = jobs; w0 = waited_ns; d0 = deferred; OpenHouseMod.LOG.info("single player: the world ticks on its own thread"); }
+        on = w;
+        jobs++;
+        boolean p = armed;
+        armed = false;
+        publish(w);
+        passing = p;
+        ticking = true;
+        job = exec.submit(() -> {
+            long t0 = System.nanoTime();
+            try { if (p) pass(w); tick.run(); } finally { ticking = false; }
+
+            while (!hurry && System.nanoTime() - t0 < LIGHT_NS && w.updatingLighting()) if (light.hasQueuedThreads()) Thread.yield();
+        });
+    }
+
+    public static void await() {
+        if (here()) return;
+        Future<?> f = job;
+        if (f != null) {
+            long t0 = System.nanoTime();
+            hurry = true;
+            try {
+
+                try { f.get(10, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (java.util.concurrent.TimeoutException te) {
+                    Thread t = thread;
+                    Throwable where = new Throwable("the world thread is here");
+                    if (t != null) where.setStackTrace(t.getStackTrace());
+                    OpenHouseMod.LOG.warn("single player: the world tick has been going 10 s", where);
+                    f.get();
+                }
+            }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            catch (ExecutionException e) { gave_up(e.getCause()); }
+            finally { hurry = false; if (job == f) job = null; waited_ns += System.nanoTime() - t0; passing = false; ticking = false; }
+        }
+        drain_soon();
+        Runnable r;
+        while ((r = later.poll()) != null) r.run();
+    }
+
+    static void gave_up(Throwable t) {
+        gave_up = on;
+        on = null;
+        passing = false;
+        OpenHouseMod.LOG.warn("single player: the world tick hit something on its own thread, so this world ticks on the game thread from here on", t);
+    }
+
+    public static void left() {
+        await();
+        if (on != null && jobs > j0) OpenHouseMod.LOG.info(String.format("single player: %d world ticks on its own thread, the game waited %.2f ms a tick on average, %d ticks drawn past", jobs - j0, (waited_ns - w0) / 1e6 / (jobs - j0), deferred - d0));
+        on = null;
+        owed = 0;
+        armed = false;
+        root = player = cam = null;
+    }
+}

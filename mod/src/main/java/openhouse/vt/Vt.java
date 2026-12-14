@@ -1302,13 +1302,21 @@ public class Vt {
             AbstractInsnNode nx = x.getNext();
             while (nx != null && nx.getOpcode() < 0) nx = nx.getNext();
             Type rt = Type.getReturnType(in_m.desc);
-            if (nx == null || nx.getOpcode() != Opcodes.ARETURN || rt.getSort() != Type.OBJECT) return false;
-            String want = rt.getInternalName();
-            boolean ok = want.equals("java/lang/Object");
-            for (String up = b; up != null && !ok; ) {
-                ok = up.equals(want);
-                ClassNode kn = shim.containsKey(up) ? shim.get(up) : g7.get(up);
-                up = kn == null ? null : kn.superName;
+            boolean ok = false;
+            if (nx != null && nx.getOpcode() == Opcodes.ARETURN && rt.getSort() == Type.OBJECT) {
+                String want = rt.getInternalName();
+                ok = want.equals("java/lang/Object") || under_shim(b, want);
+            }
+
+            if (!ok && !names_it(in_m, x)) {
+                ok = true;
+                ClassNode up = g7.get(x.owner);
+                for (String s = up == null ? null : up.superName; s != null && ok; ) {
+                    ok = s.equals("java/lang/Object") || under_shim(b, s);
+                    ClassNode kn = g7.get(s);
+                    s = kn == null ? null : kn.superName;
+                }
+                if (up != null) for (String it : up.interfaces) ok &= under_shim(b, it);
             }
             if (!ok) return false;
         }
@@ -1321,6 +1329,32 @@ public class Vt {
         x.owner = b;
         rewired++;
         return true;
+    }
+
+    boolean under_shim(String b, String want) {
+        for (String up = b; up != null; ) {
+            if (up.equals(want)) return true;
+            ClassNode kn = shim.containsKey(up) ? shim.get(up) : g7.get(up);
+            if (kn == null) return false;
+            for (String it : kn.interfaces) if (it.equals(want) || under_shim(it, want)) return true;
+            up = kn.superName;
+        }
+        return false;
+    }
+
+    boolean names_it(MethodNode m, MethodInsnNode x) {
+        String o = x.owner, d = "L" + o + ";";
+        if (m.desc.contains(d)) return true;
+        AbstractInsnNode[] nd = new_dup(m, x);
+        for (AbstractInsnNode y : m.instructions) {
+            if (y == x || nd != null && (y == nd[0])) continue;
+            if (y instanceof MethodInsnNode mi && (mi.owner.equals(o) || mi.desc.contains(d))) return true;
+            if (y instanceof FieldInsnNode fi && (fi.owner.equals(o) || fi.desc.contains(d))) return true;
+            if (y instanceof TypeInsnNode ti && ti.desc.equals(o)) return true;
+            if (y instanceof InvokeDynamicInsnNode di && di.desc.contains(d)) return true;
+            if (y instanceof MultiANewArrayInsnNode ma && ma.desc.contains(d)) return true;
+        }
+        return false;
     }
 
     static final String WF = "net/minecraft/core/world/generate/feature/WorldFeature", WFI = "net/minecraft/core/world/generate/feature/WorldFeatureInterface";

@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.world.save.LevelData;
 
 public final class SoloGame {
+    static final boolean PARKED = true;
     private SoloGame() { }
 
     static final String KEY = "background-server";
@@ -21,7 +22,7 @@ public final class SoloGame {
         if (folder != null && folder.equals(bypass)) { bypass = null; return false; }
         try {
 
-            if (!OpenHouseMod.opt_on() && !Boolean.getBoolean("openhouse.solo.on")) return false;
+            if (PARKED && !Boolean.getBoolean("openhouse.solo.on")) return false;
             String how = OpenHouseMod.setting(KEY, "auto").toLowerCase();
             if (how.equals("off") || Boolean.getBoolean("openhouse.solo.off")) return false;
 
@@ -140,10 +141,14 @@ public final class SoloGame {
     }
 
     private static boolean was_paused;
+    private static int alive;
     static void tick(Minecraft mc) {
         LocalServer ls = LocalServer.current();
         if (ls == null || !ls.solo || ls.state != LocalServer.State.READY || !Solo.client()) { was_paused = false; return; }
         boolean p = mc.isGamePaused && mc.currentWorld != null;
+
+        if (p && ++alive % 20 == 0 && mc.thePlayer instanceof net.minecraft.client.entity.player.PlayerLocalMultiplayer pm)
+            try { pm.sendQueue.addToSendQueue(new net.minecraft.core.net.packet.PacketKeepAlive()); } catch (Throwable ignored) { }
         if (p == was_paused) return;
         was_paused = p;
         ls.console(Solo.CMD + " pause " + (p ? 1 : 0));

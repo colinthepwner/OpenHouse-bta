@@ -262,7 +262,7 @@ public final class LocalServer {
                 bad.remove("openhouse");
 
                 List<String> relearned = new ArrayList<>();
-                Map<String, Set<String>> lf = ServerCopy.load_failures(lines);
+                Map<String, Set<String>> lf = lessons(lines, in);
                 for (ServerMods.Entry e : in) if (bad.contains(e.id) && lf.containsKey(e.id) && ServerMods.learn(e, lf.get(e.id))) { bad.remove(e.id); relearned.add(e.name); }
                 if (!relearned.isEmpty()) OpenHouseMod.LOG.info("{}: parts that only players' games can run are left out of the server's copy now, trying again", relearned);
                 if (bad.isEmpty() && !relearned.isEmpty()) { set(State.STARTING, "Readying " + String.join(", ", relearned) + " for the server. Starting again..."); continue; }
@@ -286,6 +286,23 @@ public final class LocalServer {
             if (state != State.STOPPING) set(State.FAILED, e.getMessage() == null ? e.toString() : e.getMessage());
             else set(State.STOPPED, "");
         }
+    }
+
+    static Map<String, Set<String>> lessons(List<String> lines, List<ServerMods.Entry> in) {
+        Map<String, Set<String>> lf = ServerCopy.load_failures(lines);
+        for (Map.Entry<String, Set<String>> cf : ServerCopy.client_frames(lines, ServerMods.classIndex(in)).entrySet())
+            lf.computeIfAbsent(cf.getKey(), k -> new LinkedHashSet<>()).addAll(cf.getValue());
+        return lf;
+    }
+
+    private void learn_quietly(List<String> lines) {
+        List<ServerMods.Entry> in = serverMods;
+        if (in == null || lines == null) return;
+        try {
+            Map<String, Set<String>> lf = lessons(lines, in);
+            for (ServerMods.Entry e : in) if (lf.containsKey(e.id) && ServerMods.learn(e, lf.get(e.id)))
+                OpenHouseMod.LOG.info("{}: its server copy leaves out what can only run in a game from now on", e.name);
+        } catch (RuntimeException ignored) { }
     }
 
     private void handOver(List<ServerMods.Entry> mods, List<File> plain, File base, File world, File gate) {
@@ -491,6 +508,8 @@ public final class LocalServer {
                     WorldGuard.backup(world, "after-friends");
                 } else WorldGuard.left(worldDir);
             }
+
+            if (state == State.STOPPING && exit != 0) learn_quietly(lines);
             if (state == State.STOPPING) { set(State.STOPPED, ""); return null; }
             if (state == State.FAILED) return null;
             if (state == State.STARTING) return lines;
@@ -634,7 +653,8 @@ public final class LocalServer {
         if (state != State.STOPPING) set(State.STOPPING, "Saving the world...");
         try {
             OutputStream in = stdin;
-            if (in != null) { in.write("stop\n".getBytes(StandardCharsets.UTF_8)); in.flush(); }
+
+            if (in != null) { in.write(((solo ? Solo.CMD + " pause 0\n" : "") + "stop\n").getBytes(StandardCharsets.UTF_8)); in.flush(); }
         } catch (IOException ignored) { }
         try {
             if (p.waitFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS) || !may_kill) return;

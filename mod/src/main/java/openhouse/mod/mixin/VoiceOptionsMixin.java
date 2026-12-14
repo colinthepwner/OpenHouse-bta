@@ -72,7 +72,8 @@ public abstract class VoiceOptionsMixin {
     @Inject(method = "init", at = @At("TAIL"), require = 0)
     private static void openhouse$farRow(CallbackInfo ci) {
         try {
-            if (!openhouse.gate.Gate.copy().isEmpty() || OptionsPages.VIDEO == null) return;
+
+            if (!openhouse.mod.OptimizeOption.SHOWN || !openhouse.gate.Gate.copy().isEmpty() || OptionsPages.VIDEO == null) return;
             OptionsCategory first = null, perf = null;
             for (OptionsComponent c : OptionsPages.VIDEO.getComponents()) {
                 if (!(c instanceof OptionsCategory)) continue;
