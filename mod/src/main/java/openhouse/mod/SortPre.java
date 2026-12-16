@@ -41,7 +41,8 @@ final class SortPre {
 
     static void sort(File mods, File ov, File data, String copy, Properties notes, List<File> aside) {
         finish(mods, ov, notes);
-        File[] f = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (takes_beta(copy)) { libs(mods, ov); zips(ov); }
+        File[] f = mods.listFiles((d, n) -> { String l = n.toLowerCase(java.util.Locale.ROOT); return l.endsWith(".jar") || l.endsWith(".zip") && (LIBS.contains(new File(d, n)) || beta(new File(d, n))); });
         if (f == null) return;
         java.util.Arrays.sort(f);
         File self = null;
@@ -63,7 +64,7 @@ final class SortPre {
             String sz = String.valueOf(x.length());
 
             if (running != null && !running.contains(x.toPath().toAbsolutePath().normalize().toFile())) {
-                try { ov.mkdirs(); Files.move(x.toPath(), new File(ov, x.getName()).toPath()); moved(notes, x.getName(), sz, e.getValue()); continue; }
+                try { ov.mkdirs(); Files.move(x.toPath(), new File(ov, ov_name(x.getName())).toPath()); moved(notes, x.getName(), sz, e.getValue()); continue; }
                 catch (Exception busy) { }
             }
             held.add(x);
@@ -98,7 +99,8 @@ final class SortPre {
                 continue;
             }
 
-            if (new File(ov, n).exists() || new File(x.getPath() + ".disabled").exists()) continue;
+            if (new File(ov, ov_name(n)).exists() || new File(x.getPath() + ".disabled").exists()) continue;
+            if (LIBS.contains(x)) { out.put(x, "b1.7.3"); continue; }
             String k = "v|" + pre + n + "|" + sz + "|" + x.lastModified(), v = notes.getProperty(k);
             if (v == null) {
                 if (!asked) { asked = true; g = game.get(); }
@@ -128,9 +130,12 @@ final class SortPre {
 
     static String verdict(File x, String copy, G g) {
         try {
+
+            if (beta(x)) return takes_beta(copy) ? "b1.7.3" : "";
             String id = DropIn.mod_id(x);
 
             if (id == null || OWN.equals(id) || openhouse.vt.Live.is_lib(x)) return "";
+            if (copy.isEmpty() && DropIn.rubeb(x)) return "";
             String up = openhouse.vt.Up.source(Files.readAllBytes(x.toPath()), g::has);
             if (up != null) return up.equals("71") ? "7.1" : "7.2";
             if (copy.isEmpty()) return DropIn.why_old(x, g.jars, g.no_srv, g.newer) != null ? "7.3" : "";
@@ -140,6 +145,39 @@ final class SortPre {
         } catch (Throwable t) {
             LOG.info("couldn't tell which BTA {} is for: {}", x.getName(), t.toString());
             return null;
+        }
+    }
+
+    static boolean takes_beta(String copy) { return copy.isEmpty() || copy.equals("7"); }
+    static boolean beta(File x) {
+        try { return x.isFile() && x.length() < 64L << 20 && openhouse.vt.BetaIn.is_beta(Files.readAllBytes(x.toPath())); }
+        catch (Throwable t) { return false; }
+    }
+
+    static final Set<File> LIBS = new HashSet<>();
+    static void libs(File mods, File ov) {
+        LIBS.clear();
+        List<File> odd = new ArrayList<>(), all = new ArrayList<>();
+        for (File d : new File[]{ mods, ov }) {
+            File[] f = d.listFiles((x, n) -> { String l = n.toLowerCase(java.util.Locale.ROOT); return l.endsWith(".zip") || l.endsWith(".jar"); });
+            if (f != null) for (File x : f) {
+                if (beta(x)) all.add(x);
+                else if (x.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) odd.add(x);
+            }
+        }
+        if (odd.isEmpty() || all.isEmpty()) return;
+        all.addAll(odd);
+        LIBS.addAll(openhouse.vt.BetaSet.lib_files(all));
+    }
+    static String ov_name(String n) { return n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? n.substring(0, n.length() - 4) + ".jar" : n; }
+
+    static void zips(File ov) {
+        File[] z = ov.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
+        if (z != null) for (File x : z) {
+            File to = new File(ov, ov_name(x.getName()));
+            if (to.exists() || !LIBS.contains(x) && !beta(x)) continue;
+            try { Files.move(x.toPath(), to.toPath()); LOG.info("{} is a Beta 1.7.3 mod: it runs as {}", x.getName(), to.getName()); }
+            catch (Exception e) { LOG.info("couldn't take {} in: {}", x.getName(), e.toString()); }
         }
     }
 
@@ -212,7 +250,7 @@ final class SortPre {
             String n = k.substring(8);
             String[] p = notes.getProperty(k).split("\\|");
             if (p.length < 3) { notes.remove(k); continue; }
-            File off = new File(mods, n + ".disabled"), x = new File(mods, n), to = new File(ov, n);
+            File off = new File(mods, n + ".disabled"), x = new File(mods, n), to = new File(ov, ov_name(n));
             if (off.isFile() && String.valueOf(off.length()).equals(p[0])) {
                 notes.remove(k);
                 if (to.exists()) { LOG.info("{} is in mods/{} already: the copy from mods/ stays set aside as {}", n, DropIn.FOLDER, off.getName()); continue; }
@@ -267,7 +305,7 @@ final class SortPre {
             List<String> n = new ArrayList<>(), bta = new ArrayList<>();
             for (String k : p.stringPropertyNames()) if (k.startsWith("tell|")) { n.add(k.substring(5)); bta.add(p.getProperty(k)); }
             if (n.isEmpty() || BackupSpace.notice != null) return;
-            BackupSpace.notice = n.size() == 1 ? "Moved " + n.get(0) + " (a mod for BTA " + bta.get(0) + ") to mods/" + DropIn.FOLDER + ": it runs translated"
+            BackupSpace.notice = n.size() == 1 ? "Moved " + n.get(0) + (bta.get(0).startsWith("b") ? " (a Beta 1.7.3 mod)" : " (a mod for BTA " + bta.get(0) + ")") + " to mods/" + DropIn.FOLDER + ": it runs translated"
                     : "Moved " + n.size() + " mods made for other BTA versions to mods/" + DropIn.FOLDER + ": they run translated";
             p.keySet().removeIf(k -> ((String) k).startsWith("tell|"));
             save(nf, p);

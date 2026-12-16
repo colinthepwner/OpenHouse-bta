@@ -1,0 +1,174 @@
+I	net/minecraft/client/entity/player/PlayerLocal	openhouse/mod/beta/ml/Papi$Me
+F	net/minecraft/client/entity/player/PlayerLocal	papi$bases	Ljava/lang/Object;
+N	net/minecraft/client/entity/player/PlayerLocal	openhouse/mod/beta/ml/Papi	made	(Lnet/minecraft/core/entity/player/Player;)V
+O	net/minecraft/client/entity/player/PlayerLocal	hurt	(Lnet/minecraft/core/entity/Entity;ILnet/minecraft/core/util/helper/DamageType;)Z	openhouse/mod/beta/ml/Papi	hurt	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;ILnet/minecraft/core/util/helper/DamageType;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$hurt	hurt	(Lnet/minecraft/core/entity/Entity;ILnet/minecraft/core/util/helper/DamageType;)Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	onDeath	(Lnet/minecraft/core/entity/Entity;)V	openhouse/mod/beta/ml/Papi	onDeath	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$onDeath	onDeath	(Lnet/minecraft/core/entity/Entity;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	heal	(I)V	openhouse/mod/beta/ml/Papi	heal	(Lnet/minecraft/core/entity/player/Player;I)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$heal	heal	(I)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	damageEntity	(ILnet/minecraft/core/util/helper/DamageType;)V	openhouse/mod/beta/ml/Papi	damageEntity	(Lnet/minecraft/core/entity/player/Player;ILnet/minecraft/core/util/helper/DamageType;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$damageEntity	damageEntity	(ILnet/minecraft/core/util/helper/DamageType;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	causeFallDamage	(F)V	openhouse/mod/beta/ml/Papi	causeFallDamage	(Lnet/minecraft/core/entity/player/Player;F)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$causeFallDamage	causeFallDamage	(F)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	remove	()V	openhouse/mod/beta/ml/Papi	remove	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$remove	remove	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	setupScale	()V	openhouse/mod/beta/ml/Papi	setupScale	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$setupScale	setupScale	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	getHeadHeight	()F	openhouse/mod/beta/ml/Papi	getHeadHeight	(Lnet/minecraft/core/entity/player/Player;)F
+S	net/minecraft/client/entity/player/PlayerLocal	papi$getHeadHeight	getHeadHeight	()F	own
+O	net/minecraft/client/entity/player/PlayerLocal	onLivingUpdate	()V	openhouse/mod/beta/ml/Papi	onLivingUpdate	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$onLivingUpdate	onLivingUpdate	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	addAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	openhouse/mod/beta/ml/Papi	addAdditionalSaveData	(Lnet/minecraft/core/entity/player/Player;Lcom/mojang/nbt/tags/CompoundTag;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$addAdditionalSaveData	addAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	readAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	openhouse/mod/beta/ml/Papi	readAdditionalSaveData	(Lnet/minecraft/core/entity/player/Player;Lcom/mojang/nbt/tags/CompoundTag;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$readAdditionalSaveData	readAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	getPlayerProtectionAmount	()I	openhouse/mod/beta/ml/Papi	getPlayerProtectionAmount	(Lnet/minecraft/core/entity/player/Player;)I
+S	net/minecraft/client/entity/player/PlayerLocal	papi$getPlayerProtectionAmount	getPlayerProtectionAmount	()I	own
+O	net/minecraft/client/entity/player/PlayerLocal	getCurrentPlayerStrVsBlock	(Lnet/minecraft/core/block/Block;)F	openhouse/mod/beta/ml/Papi	getCurrentPlayerStrVsBlock	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/Block;)F
+S	net/minecraft/client/entity/player/PlayerLocal	papi$getCurrentPlayerStrVsBlock	getCurrentPlayerStrVsBlock	(Lnet/minecraft/core/block/Block;)F	own
+O	net/minecraft/client/entity/player/PlayerLocal	canHarvestBlock	(Lnet/minecraft/core/block/Block;)Z	openhouse/mod/beta/ml/Papi	canHarvestBlock	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/Block;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$canHarvestBlock	canHarvestBlock	(Lnet/minecraft/core/block/Block;)Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	attackTargetEntityWithCurrentItem	(Lnet/minecraft/core/entity/Entity;)V	openhouse/mod/beta/ml/Papi	attackTargetEntityWithCurrentItem	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$attackTargetEntityWithCurrentItem	attackTargetEntityWithCurrentItem	(Lnet/minecraft/core/entity/Entity;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	dropPlayerItem	(Lnet/minecraft/core/item/ItemStack;)V	openhouse/mod/beta/ml/Papi	dropPlayerItem	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/item/ItemStack;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$dropPlayerItem	dropPlayerItem	(Lnet/minecraft/core/item/ItemStack;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	dropItem	(Lnet/minecraft/core/item/ItemStack;Z)V	openhouse/mod/beta/ml/Papi	dropItem	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/item/ItemStack;Z)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$dropItem	dropItem	(Lnet/minecraft/core/item/ItemStack;Z)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	dropCurrentItem	(Z)V	openhouse/mod/beta/ml/Papi	dropCurrentItem	(Lnet/minecraft/core/entity/player/Player;Z)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$dropCurrentItem	dropCurrentItem	(Z)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	sleepInBedAt	(III)Lnet/minecraft/core/enums/EnumSleepStatus;	openhouse/mod/beta/ml/Papi	sleepInBedAt	(Lnet/minecraft/core/entity/player/Player;III)Lnet/minecraft/core/enums/EnumSleepStatus;
+S	net/minecraft/client/entity/player/PlayerLocal	papi$sleepInBedAt	sleepInBedAt	(III)Lnet/minecraft/core/enums/EnumSleepStatus;	own
+O	net/minecraft/client/entity/player/PlayerLocal	getHurtSound	()Ljava/lang/String;	openhouse/mod/beta/ml/Papi	getHurtSound	(Lnet/minecraft/core/entity/player/Player;)Ljava/lang/String;
+S	net/minecraft/client/entity/player/PlayerLocal	papi$getHurtSound	getHurtSound	()Ljava/lang/String;	own
+O	net/minecraft/client/entity/player/PlayerLocal	isInLava	()Z	openhouse/mod/beta/ml/Papi	isInLava	(Lnet/minecraft/core/entity/player/Player;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$isInLava	isInLava	()Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	checkAndHandleWater	(Z)Z	openhouse/mod/beta/ml/Papi	checkAndHandleWater	(Lnet/minecraft/core/entity/player/Player;Z)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$checkAndHandleWater	checkAndHandleWater	(Z)Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	displayContainerScreen	(Lnet/minecraft/core/player/inventory/container/Container;)V	openhouse/mod/beta/ml/Papi	displayContainerScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/player/inventory/container/Container;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$displayContainerScreen	displayContainerScreen	(Lnet/minecraft/core/player/inventory/container/Container;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	displayWorkbenchScreen	(Lnet/minecraft/core/world/pos/TilePosc;)V	openhouse/mod/beta/ml/Papi	displayWorkbenchScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/world/pos/TilePosc;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$displayWorkbenchScreen	displayWorkbenchScreen	(Lnet/minecraft/core/world/pos/TilePosc;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	displayFurnaceScreen	(Lnet/minecraft/core/block/entity/TileEntityFurnace;)V	openhouse/mod/beta/ml/Papi	displayFurnaceScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/entity/TileEntityFurnace;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$displayFurnaceScreen	displayFurnaceScreen	(Lnet/minecraft/core/block/entity/TileEntityFurnace;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	displayDispenserScreen	(Lnet/minecraft/core/block/entity/TileEntityDispenser;)V	openhouse/mod/beta/ml/Papi	displayDispenserScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/entity/TileEntityDispenser;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$displayDispenserScreen	displayDispenserScreen	(Lnet/minecraft/core/block/entity/TileEntityDispenser;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	displaySignEditorScreen	(Lnet/minecraft/core/block/entity/TileEntitySign;)V	openhouse/mod/beta/ml/Papi	displaySignEditorScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/entity/TileEntitySign;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$displaySignEditorScreen	displaySignEditorScreen	(Lnet/minecraft/core/block/entity/TileEntitySign;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	tick	()V	openhouse/mod/beta/ml/Papi	tick	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$tick	tick	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	respawnPlayer	()V	openhouse/mod/beta/ml/Papi	respawnPlayer	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$respawnPlayer	respawnPlayer	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	closeScreen	()V	openhouse/mod/beta/ml/Papi	closeScreen	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$closeScreen	closeScreen	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	sendChatMessage	(Ljava/lang/String;)V	openhouse/mod/beta/ml/Papi	sendChatMessage	(Lnet/minecraft/core/entity/player/Player;Ljava/lang/String;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$sendChatMessage	sendChatMessage	(Ljava/lang/String;)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	updateAI	()V	openhouse/mod/beta/ml/Papi	updateAI	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$updateAI	updateAI	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	wantSneak	()Z	openhouse/mod/beta/ml/Papi	wantSneak	(Lnet/minecraft/core/entity/player/Player;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$wantSneak	wantSneak	()Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	move	(DDD)V	openhouse/mod/beta/ml/Papi	move	(Lnet/minecraft/core/entity/player/Player;DDD)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$move	move	(DDD)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	moveRelative	(FFF)V	openhouse/mod/beta/ml/Papi	moveRelative	(Lnet/minecraft/core/entity/player/Player;FFF)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$moveRelative	moveRelative	(FFF)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	moveEntityWithHeading	(FF)V	openhouse/mod/beta/ml/Papi	moveEntityWithHeading	(Lnet/minecraft/core/entity/player/Player;FF)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$moveEntityWithHeading	moveEntityWithHeading	(FF)V	own
+O	net/minecraft/client/entity/player/PlayerLocal	jump	()V	openhouse/mod/beta/ml/Papi	jump	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerLocal	papi$jump	jump	()V	own
+O	net/minecraft/client/entity/player/PlayerLocal	canClimb	()Z	openhouse/mod/beta/ml/Papi	canClimb	(Lnet/minecraft/core/entity/player/Player;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$canClimb	canClimb	()Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	makeStepSound	()Z	openhouse/mod/beta/ml/Papi	makeStepSound	(Lnet/minecraft/core/entity/player/Player;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$makeStepSound	makeStepSound	()Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	isInWater	()Z	openhouse/mod/beta/ml/Papi	isInWater	(Lnet/minecraft/core/entity/player/Player;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$isInWater	isInWater	()Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	isUnderLiquid	(Lnet/minecraft/core/block/material/Material;)Z	openhouse/mod/beta/ml/Papi	isUnderLiquid	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/material/Material;)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$isUnderLiquid	isUnderLiquid	(Lnet/minecraft/core/block/material/Material;)Z	own
+O	net/minecraft/client/entity/player/PlayerLocal	calcBrightness	(F)F	openhouse/mod/beta/ml/Papi	calcBrightness	(Lnet/minecraft/core/entity/player/Player;F)F
+S	net/minecraft/client/entity/player/PlayerLocal	papi$calcBrightness	calcBrightness	(F)F	own
+O	net/minecraft/client/entity/player/PlayerLocal	distanceToSqr	(DDD)D	openhouse/mod/beta/ml/Papi	distanceToSqr	(Lnet/minecraft/core/entity/player/Player;DDD)D
+S	net/minecraft/client/entity/player/PlayerLocal	papi$distanceToSqr	distanceToSqr	(DDD)D	own
+O	net/minecraft/client/entity/player/PlayerLocal	distanceToSqr	(Lnet/minecraft/core/entity/Entity;)D	openhouse/mod/beta/ml/Papi	distanceToSqr	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;)D
+S	net/minecraft/client/entity/player/PlayerLocal	papi$distanceToSqr	distanceToSqr	(Lnet/minecraft/core/entity/Entity;)D	own
+O	net/minecraft/client/entity/player/PlayerLocal	checkAndPushInTile	(DDD)Z	openhouse/mod/beta/ml/Papi	checkAndPushInTile	(Lnet/minecraft/core/entity/player/Player;DDD)Z
+S	net/minecraft/client/entity/player/PlayerLocal	papi$checkAndPushInTile	checkAndPushInTile	(DDD)Z	own
+S	net/minecraft/client/entity/player/PlayerLocal	papi$up_updateAI	updateAI	()V	up
+S	net/minecraft/client/entity/player/PlayerLocal	papi$up_onLivingUpdate	onLivingUpdate	()V	up
+S	net/minecraft/client/entity/player/PlayerLocal	papi$up_tick	tick	()V	up
+I	net/minecraft/server/entity/player/PlayerServer	openhouse/mod/beta/ml/Papi$Me
+F	net/minecraft/server/entity/player/PlayerServer	papi$bases	Ljava/lang/Object;
+N	net/minecraft/server/entity/player/PlayerServer	openhouse/mod/beta/ml/Papi	made	(Lnet/minecraft/core/entity/player/Player;)V
+O	net/minecraft/server/entity/player/PlayerServer	hurt	(Lnet/minecraft/core/entity/Entity;ILnet/minecraft/core/util/helper/DamageType;)Z	openhouse/mod/beta/ml/Papi	hurt	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;ILnet/minecraft/core/util/helper/DamageType;)Z
+S	net/minecraft/server/entity/player/PlayerServer	papi$hurt	hurt	(Lnet/minecraft/core/entity/Entity;ILnet/minecraft/core/util/helper/DamageType;)Z	own
+O	net/minecraft/server/entity/player/PlayerServer	onDeath	(Lnet/minecraft/core/entity/Entity;)V	openhouse/mod/beta/ml/Papi	onDeath	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$onDeath	onDeath	(Lnet/minecraft/core/entity/Entity;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	heal	(I)V	openhouse/mod/beta/ml/Papi	heal	(Lnet/minecraft/core/entity/player/Player;I)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$heal	heal	(I)V	own
+O	net/minecraft/server/entity/player/PlayerServer	damageEntity	(ILnet/minecraft/core/util/helper/DamageType;)V	openhouse/mod/beta/ml/Papi	damageEntity	(Lnet/minecraft/core/entity/player/Player;ILnet/minecraft/core/util/helper/DamageType;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$damageEntity	damageEntity	(ILnet/minecraft/core/util/helper/DamageType;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	causeFallDamage	(F)V	openhouse/mod/beta/ml/Papi	causeFallDamage	(Lnet/minecraft/core/entity/player/Player;F)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$causeFallDamage	causeFallDamage	(F)V	own
+O	net/minecraft/server/entity/player/PlayerServer	remove	()V	openhouse/mod/beta/ml/Papi	remove	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$remove	remove	()V	own
+O	net/minecraft/server/entity/player/PlayerServer	setupScale	()V	openhouse/mod/beta/ml/Papi	setupScale	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$setupScale	setupScale	()V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$getHeadHeight	getHeadHeight	()F	own
+O	net/minecraft/server/entity/player/PlayerServer	onLivingUpdate	()V	openhouse/mod/beta/ml/Papi	onLivingUpdate	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$onLivingUpdate	onLivingUpdate	()V	own
+O	net/minecraft/server/entity/player/PlayerServer	addAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	openhouse/mod/beta/ml/Papi	addAdditionalSaveData	(Lnet/minecraft/core/entity/player/Player;Lcom/mojang/nbt/tags/CompoundTag;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$addAdditionalSaveData	addAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	readAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	openhouse/mod/beta/ml/Papi	readAdditionalSaveData	(Lnet/minecraft/core/entity/player/Player;Lcom/mojang/nbt/tags/CompoundTag;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$readAdditionalSaveData	readAdditionalSaveData	(Lcom/mojang/nbt/tags/CompoundTag;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	getCurrentPlayerStrVsBlock	(Lnet/minecraft/core/block/Block;)F	openhouse/mod/beta/ml/Papi	getCurrentPlayerStrVsBlock	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/Block;)F
+S	net/minecraft/server/entity/player/PlayerServer	papi$getCurrentPlayerStrVsBlock	getCurrentPlayerStrVsBlock	(Lnet/minecraft/core/block/Block;)F	own
+O	net/minecraft/server/entity/player/PlayerServer	canHarvestBlock	(Lnet/minecraft/core/block/Block;)Z	openhouse/mod/beta/ml/Papi	canHarvestBlock	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/Block;)Z
+S	net/minecraft/server/entity/player/PlayerServer	papi$canHarvestBlock	canHarvestBlock	(Lnet/minecraft/core/block/Block;)Z	own
+O	net/minecraft/server/entity/player/PlayerServer	attackTargetEntityWithCurrentItem	(Lnet/minecraft/core/entity/Entity;)V	openhouse/mod/beta/ml/Papi	attackTargetEntityWithCurrentItem	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/entity/Entity;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$attackTargetEntityWithCurrentItem	attackTargetEntityWithCurrentItem	(Lnet/minecraft/core/entity/Entity;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	dropPlayerItem	(Lnet/minecraft/core/item/ItemStack;)V	openhouse/mod/beta/ml/Papi	dropPlayerItem	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/item/ItemStack;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$dropPlayerItem	dropPlayerItem	(Lnet/minecraft/core/item/ItemStack;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	dropItem	(Lnet/minecraft/core/item/ItemStack;Z)V	openhouse/mod/beta/ml/Papi	dropItem	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/item/ItemStack;Z)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$dropItem	dropItem	(Lnet/minecraft/core/item/ItemStack;Z)V	own
+O	net/minecraft/server/entity/player/PlayerServer	dropCurrentItem	(Z)V	openhouse/mod/beta/ml/Papi	dropCurrentItem	(Lnet/minecraft/core/entity/player/Player;Z)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$dropCurrentItem	dropCurrentItem	(Z)V	own
+O	net/minecraft/server/entity/player/PlayerServer	sleepInBedAt	(III)Lnet/minecraft/core/enums/EnumSleepStatus;	openhouse/mod/beta/ml/Papi	sleepInBedAt	(Lnet/minecraft/core/entity/player/Player;III)Lnet/minecraft/core/enums/EnumSleepStatus;
+S	net/minecraft/server/entity/player/PlayerServer	papi$sleepInBedAt	sleepInBedAt	(III)Lnet/minecraft/core/enums/EnumSleepStatus;	own
+O	net/minecraft/server/entity/player/PlayerServer	getHurtSound	()Ljava/lang/String;	openhouse/mod/beta/ml/Papi	getHurtSound	(Lnet/minecraft/core/entity/player/Player;)Ljava/lang/String;
+S	net/minecraft/server/entity/player/PlayerServer	papi$getHurtSound	getHurtSound	()Ljava/lang/String;	own
+O	net/minecraft/server/entity/player/PlayerServer	isInLava	()Z	openhouse/mod/beta/ml/Papi	isInLava	(Lnet/minecraft/core/entity/player/Player;)Z
+S	net/minecraft/server/entity/player/PlayerServer	papi$isInLava	isInLava	()Z	own
+O	net/minecraft/server/entity/player/PlayerServer	checkAndHandleWater	(Z)Z	openhouse/mod/beta/ml/Papi	checkAndHandleWater	(Lnet/minecraft/core/entity/player/Player;Z)Z
+S	net/minecraft/server/entity/player/PlayerServer	papi$checkAndHandleWater	checkAndHandleWater	(Z)Z	own
+O	net/minecraft/server/entity/player/PlayerServer	displayContainerScreen	(Lnet/minecraft/core/player/inventory/container/Container;)V	openhouse/mod/beta/ml/Papi	displayContainerScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/player/inventory/container/Container;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$displayContainerScreen	displayContainerScreen	(Lnet/minecraft/core/player/inventory/container/Container;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	displayWorkbenchScreen	(Lnet/minecraft/core/world/pos/TilePosc;)V	openhouse/mod/beta/ml/Papi	displayWorkbenchScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/world/pos/TilePosc;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$displayWorkbenchScreen	displayWorkbenchScreen	(Lnet/minecraft/core/world/pos/TilePosc;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	displayFurnaceScreen	(Lnet/minecraft/core/block/entity/TileEntityFurnace;)V	openhouse/mod/beta/ml/Papi	displayFurnaceScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/entity/TileEntityFurnace;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$displayFurnaceScreen	displayFurnaceScreen	(Lnet/minecraft/core/block/entity/TileEntityFurnace;)V	own
+O	net/minecraft/server/entity/player/PlayerServer	displayDispenserScreen	(Lnet/minecraft/core/block/entity/TileEntityDispenser;)V	openhouse/mod/beta/ml/Papi	displayDispenserScreen	(Lnet/minecraft/core/entity/player/Player;Lnet/minecraft/core/block/entity/TileEntityDispenser;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$displayDispenserScreen	displayDispenserScreen	(Lnet/minecraft/core/block/entity/TileEntityDispenser;)V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$displaySignEditorScreen	displaySignEditorScreen	(Lnet/minecraft/core/block/entity/TileEntitySign;)V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$tick	tick	()V	own
+O	net/minecraft/server/entity/player/PlayerServer	onUpdateEntity	()V	openhouse/mod/beta/ml/Papi	onUpdateEntity	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/server/entity/player/PlayerServer	papi$onUpdateEntity	onUpdateEntity	()V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$respawnPlayer	respawnPlayer	()V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$closeScreen	closeScreen	()V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$updateAI	updateAI	()V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$wantSneak	wantSneak	()Z	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$move	move	(DDD)V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$moveRelative	moveRelative	(FFF)V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$moveEntityWithHeading	moveEntityWithHeading	(FF)V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$jump	jump	()V	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$canClimb	canClimb	()Z	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$makeStepSound	makeStepSound	()Z	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$isInWater	isInWater	()Z	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$isUnderLiquid	isUnderLiquid	(Lnet/minecraft/core/block/material/Material;)Z	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$calcBrightness	calcBrightness	(F)F	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$distanceToSqr	distanceToSqr	(DDD)D	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$distanceToSqr	distanceToSqr	(Lnet/minecraft/core/entity/Entity;)D	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$checkAndPushInTile	checkAndPushInTile	(DDD)Z	own
+S	net/minecraft/server/entity/player/PlayerServer	papi$up_updateAI	updateAI	()V	up
+S	net/minecraft/server/entity/player/PlayerServer	papi$up_onLivingUpdate	onLivingUpdate	()V	up
+S	net/minecraft/server/entity/player/PlayerServer	papi$up_tick	tick	()V	up
+I	net/minecraft/client/entity/player/PlayerRemote	openhouse/mod/beta/ml/Papi$Me
+O	net/minecraft/client/entity/player/PlayerRemote	setupScale	()V	openhouse/mod/beta/ml/Papi	setupScale	(Lnet/minecraft/core/entity/player/Player;)V
+S	net/minecraft/client/entity/player/PlayerRemote	papi$setupScale	setupScale	()V	own

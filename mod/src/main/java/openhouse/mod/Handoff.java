@@ -85,6 +85,7 @@ public final class Handoff {
             org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, OFF, OFF);
         } catch (Throwable ignored) { }
     }
+    public static boolean waiting() { return held && window != 0; }
     public static void keep_hidden() {
         long w = window;
         if (!held || w == 0) return;
@@ -178,8 +179,12 @@ public final class Handoff {
 
                 if (ww > 0 && hh > 0) { if (!max) org.lwjgl.glfw.GLFW.glfwSetWindowSize(w, ww, hh); org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, x, y); }
                 else if (held_at != null) org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, held_at[0], held_at[1]);
-                org.lwjgl.glfw.GLFW.glfwShowWindow(w);
-                if (max) org.lwjgl.glfw.GLFW.glfwMaximizeWindow(w);
+
+                if (fs || wants_fullscreen()) go_fullscreen();
+                else {
+                    org.lwjgl.glfw.GLFW.glfwShowWindow(w);
+                    if (max) org.lwjgl.glfw.GLFW.glfwMaximizeWindow(w);
+                }
                 org.lwjgl.glfw.GLFW.glfwFocusWindow(w);
             } catch (Throwable t) {
                 try { org.lwjgl.glfw.GLFW.glfwShowWindow(w); } catch (Throwable ignored) { }
@@ -231,11 +236,23 @@ public final class Handoff {
         }
         return null;
     }
+    static void set(Object o, String n, int v) throws Exception {
+        java.lang.reflect.Field f = o.getClass().getDeclaredField(n);
+        f.setAccessible(true);
+        f.setInt(o, v);
+    }
+
+    static boolean wants_fullscreen() {
+        try {
+            Object o = Class.forName("net.minecraft.client.option.GameSettings").getField("FULLSCREEN").get(null);
+            return Boolean.TRUE.equals(field(o, "value"));
+        } catch (Throwable t) { return false; }
+    }
     static void go_fullscreen() {
         try {
             if (fullscreen()) return;
             Object w = Minecraft.getMinecraft().gameWindow;
-            w.getClass().getMethod("toggleFullscreen").invoke(w);
+            w.getClass().getMethod(wants_fullscreen() ? "updateWindowState" : "toggleFullscreen").invoke(w);
         } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't put the window back in fullscreen: {}", t.toString()); }
     }
 
@@ -250,7 +267,14 @@ public final class Handoff {
 
             if (gw != null && gw.getClass().getName().endsWith("GLFW") && ww > 0) {
                 long w = (Long) gw.getClass().getMethod("getHandle").invoke(gw);
-                if (w != 0) {
+                if (w != 0 && fullscreen()) {
+
+                    set(gw, "windowPosX", x); set(gw, "windowPosY", y); set(gw, "windowWidth", ww); set(gw, "windowHeight", hh);
+                    int[] a = new int[1], b = new int[1], c = new int[1], d = new int[1];
+                    org.lwjgl.glfw.GLFW.glfwGetWindowPos(w, a, b); org.lwjgl.glfw.GLFW.glfwGetWindowSize(w, c, d);
+                    int mx = x + ww / 2, my = y + hh / 2;
+                    if (mx < a[0] || my < b[0] || mx >= a[0] + c[0] || my >= b[0] + d[0]) gw.getClass().getMethod("updateWindowState").invoke(gw);
+                } else if (w != 0) {
                     if (!max) { org.lwjgl.glfw.GLFW.glfwSetWindowSize(w, ww, hh); org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, x, y); }
                     else org.lwjgl.glfw.GLFW.glfwMaximizeWindow(w);
                 }

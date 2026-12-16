@@ -183,7 +183,10 @@ final class ModTranslate {
         String[] libs = back ? new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS7 } : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART };
         for (ModShare.Mod m : mods) { outs.add(PackRun.sealed(pack, m.file).getName()); outs.add(mark(pack, m.file).getName()); }
         for (String x : libs) outs.add(PackRun.sealed(pack, x).getName());
-        String ck = ModCache.key(mods, Version.VERSION + " " + vt_print() + " " + install() + (back ? " back" : ""));
+
+        StringBuilder with = new StringBuilder();
+        if (back) for (File f : back_libs(pack, mods)) with.append(' ').append(f.getName()).append(':').append(f.length());
+        String ck = ModCache.key(mods, Version.VERSION + " " + vt_print() + " " + install() + (back ? " back" + with : ""));
         if (ModCache.fill_pack(pack, ck, outs)) { drop_plain(pack, mods); OpenHouseMod.LOG.info("room's mods were translated before: used those"); return; }
         step = 0; steps = mods.size() + (back ? 0 : 3); HookFeed.clear();
         openhouse.vt.Live.copy(back ? "8" : openhouse.gate.Gate.copy());
@@ -193,6 +196,7 @@ final class ModTranslate {
 
         boolean sealed = false;
         try {
+        if (!back) for (File o : origs) if (SortPre.beta(o)) { now = "BTA 8.0.1"; openhouse.vt.BetaIn.game8(game8(new File(OpenHouseMod.dataDir(), "lib"))); break; }
         openhouse.vt.Live.begin(origs);
         try {
             for (ModShare.Mod m : mods) {
@@ -281,6 +285,28 @@ final class ModTranslate {
         step++;
     }
 
+    static File game8(File lib) throws java.io.IOException {
+        File f = Rtc.btaClientIfThere(lib), g = new File(lib, "bta-8.0.1-classes.jar");
+        if (f != null) return f;
+        if (g.isFile()) return g;
+        File part = new File(lib, g.getName() + "." + ProcessHandle.current().pid() + ".part");
+        try {
+            openhouse.vt.Live.Src s = client_src(lib);
+            List<String> want = new ArrayList<>();
+            for (String n : s.names()) if (n.startsWith("net/minecraft/") && n.endsWith(".class")) want.add(n);
+            java.util.Map<String, byte[]> got = s.read(want);
+            if (want.isEmpty() || got.size() < want.size()) throw new java.io.IOException(got.size() + " of " + want.size() + " classes");
+            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(part))) {
+                for (java.util.Map.Entry<String, byte[]> e : got.entrySet()) { z.putNextEntry(new java.util.zip.ZipEntry(e.getKey())); z.write(e.getValue()); z.closeEntry(); }
+            }
+            Files.move(part.toPath(), g.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return g;
+        } catch (Exception e) {
+            OpenHouseMod.LOG.info("BTA 8.0.1's classes in parts failed ({}), getting the whole jar", e.toString());
+            return Rtc.btaClient(lib, s -> now = s);
+        } finally { part.delete(); }
+    }
+
     static openhouse.vt.Live.Src client_src(File lib) throws java.io.IOException {
         File f = Rtc.btaClientIfThere(lib);
         if (f != null) return openhouse.vt.Live.zip_src(f);
@@ -300,13 +326,18 @@ final class ModTranslate {
 
     static List<File> back_jars(File pack, List<ModShare.Mod> mods) throws Exception {
         List<File> l = game_jars();
+        l.addAll(back_libs(pack, mods));
+        return l;
+    }
+    static List<File> back_libs(File pack, List<ModShare.Mod> mods) {
+        List<File> l = new ArrayList<>();
         File[] in_pack = pack.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         if (in_pack != null) for (File f : in_pack) {
             boolean one = false;
             for (ModShare.Mod m : mods) one |= f.getName().equals(m.file);
-            if (!one && openhouse.vt.Live.is_lib(f)) l.add(f);
+            if (!one) l.add(f);
         }
-        return l;
+        return openhouse.vt.Live.own_libs(l, new File(OpenHouseMod.dataDir(), "cache/libs"));
     }
 
     static List<File> game_jars() throws Exception {

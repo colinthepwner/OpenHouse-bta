@@ -49,7 +49,7 @@ public final class FairReach {
         int ms = rtt(p);
         ms = ms < 0 ? UNKNOWN_MS : ms + 150;
         int back = Math.max(2, Math.min(t.n - 1, (ms + 49) / 50));
-        double reach = p.getGamemode().getEntityReachDistance() + SLACK;
+        double reach = openhouse.mod.beta.ml.SAPI.reach(p, false, p.getGamemode().getEntityReachDistance()) + SLACK;
         try { reach += target.getPickRadius(); } catch (Throwable ignored) { }
         double ex = p.x, ey = p.y + p.getHeadHeight(), ez = p.z;
         double bx0 = target.bb.minX, by0 = target.bb.minY, bz0 = target.bb.minZ, bx1 = target.bb.maxX, by1 = target.bb.maxY, bz1 = target.bb.maxZ;

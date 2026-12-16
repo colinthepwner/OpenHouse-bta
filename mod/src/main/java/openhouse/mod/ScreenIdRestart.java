@@ -7,22 +7,34 @@ import org.jetbrains.annotations.NotNull;
 
 public final class ScreenIdRestart extends Screen {
     final String code;
+    final File numbers;
     Process kid;
     long quit_at = Long.MAX_VALUE;
     String err;
     private ButtonElement back;
 
-    ScreenIdRestart(String code) { super(null); this.code = code; }
+    private boolean begun;
+    ScreenIdRestart(String code) { this(code, BetaIds.DIR.isEmpty() ? null : new File(BetaIds.DIR)); }
+    ScreenIdRestart(String code, File numbers) { super(null); this.code = code; this.numbers = numbers; }
 
     @Override public void init() {
         buttons.clear();
         back = add(new ButtonElement(0, width / 2 - 100, height / 4 + 120, 200, 20, "Back"));
         back.visible = err != null;
-        if (kid != null || err != null) return;
-        try {
+    }
 
-            File pack = OpenHouseMod.PACK.isEmpty() ? null : new File(new File(OpenHouseMod.dataDir(), "packs"), OpenHouseMod.PACK);
-            kid = Relaunch.start(pack != null && pack.isDirectory() ? pack : null, code);
+    private File pack() {
+        if (OpenHouseMod.PACK.isEmpty() || code.equals("worlds") && !OpenHouseMod.PACK.equals(DropIn.NAME)) return null;
+        File p = new File(new File(OpenHouseMod.dataDir(), "packs"), OpenHouseMod.PACK);
+        return p.isDirectory() ? p : null;
+    }
+
+    private void begin() {
+        try {
+            leave();
+            Relaunch.numbers = numbers;
+            File pack = pack();
+            kid = Relaunch.start(pack, code, pack != null ? OpenHouseMod.PACK : null);
             quit_at = System.currentTimeMillis() + 4000;
         } catch (Exception e) {
             err = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -30,15 +42,23 @@ public final class ScreenIdRestart extends Screen {
         }
     }
 
+    private void leave() {
+        if (mc.currentWorld == null) return;
+        if (mc.isMultiplayerWorld()) mc.currentWorld.sendQuittingDisconnectingPacket();
+        net.minecraft.core.data.registry.Registries.RECIPES = net.minecraft.core.data.registry.Registries.RECIPES_LOCAL_COPY;
+        mc.changeWorld(null);
+    }
+
     @Override protected void buttonClicked(@NotNull ButtonElement b) {
         if (b == back) mc.displayScreen(new net.minecraft.client.gui.ScreenMainMenu());
     }
 
     @Override public void tick() {
+        if (!begun) { begun = true; begin(); }
         if (kid == null || quit_at == Long.MAX_VALUE) return;
         if (!kid.isAlive()) {
-            File pack = OpenHouseMod.PACK.isEmpty() ? null : new File(new File(OpenHouseMod.dataDir(), "packs"), OpenHouseMod.PACK);
-            Process again = Relaunch.plain_again(kid, pack != null && pack.isDirectory() ? pack : null, code, null);
+            File pack = pack();
+            Process again = Relaunch.plain_again(kid, pack, code, pack != null ? OpenHouseMod.PACK : null);
             if (again != null) { kid = again; quit_at = System.currentTimeMillis() + 4000; return; }
             quit_at = Long.MAX_VALUE;
             err = "The game didn't start again (" + kid.exitValue() + "). Start BTA again to join with the room's block numbers.";
@@ -54,9 +74,12 @@ public final class ScreenIdRestart extends Screen {
         renderBackground();
         int cx = width / 2, y = height / 4 + 20;
         String dots = "...".substring(0, (int) (System.currentTimeMillis() / 400 % 4));
-        ScreenRoomCode.head("Room " + Streamer.hide(code), cx, y, 0xFFFFFF, 44, "This room numbers its blocks differently.", err == null ? "Restarting with its numbers..." : err);
-        drawStringCenteredShadow(fontRenderer, "This room numbers its blocks differently.", cx, y + 18, 0xE0E0E0);
-        if (err == null) drawStringCenteredShadow(fontRenderer, "Restarting with its numbers" + dots, cx, y + 30, 0xA0A0A0);
+        boolean room = !code.startsWith("server:") && !code.equals("worlds");
+        String why = code.equals("worlds") ? "The blocks still have the last server's numbers." : "This " + (room ? "room" : "server") + " numbers its blocks differently.";
+        String now = code.equals("worlds") ? "Restarting with your own" : "Restarting with its numbers";
+        ScreenRoomCode.head(room ? "Room " + Streamer.hide(code) : "One moment", cx, y, 0xFFFFFF, 44, why, err == null ? now + "..." : err);
+        drawStringCenteredShadow(fontRenderer, why, cx, y + 18, 0xE0E0E0);
+        if (err == null) drawStringCenteredShadow(fontRenderer, now + dots, cx, y + 30, 0xA0A0A0);
         else drawStringCenteredShadow(fontRenderer, err, cx, y + 30, 0xFF8080);
         super.render(mx, my, pt);
     }

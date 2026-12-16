@@ -197,10 +197,16 @@ final class DropIn {
     }
 
     static String why_old(File x, List<File> game, boolean no_srv, boolean newer) throws Exception {
+        if (rubeb(x)) return null;
         String why = openhouse.vt.Live.is_lib(x) ? null : openhouse.vt.Live.why_foreign(x, game);
         if (why != null && no_srv && why.startsWith("net/minecraft/server/")) why = null;
         if (why != null && newer && says_8(x)) { OpenHouseMod.LOG.info("{} is an 8.0 mod using {}, which this newer BTA changed: left as it is", x.getName(), why); why = null; }
         return why;
+    }
+
+    static boolean rubeb(File jar) {
+        String s = mod_json(jar);
+        return s != null && java.util.regex.Pattern.compile("\"rubeb\"\\s*:").matcher(s).find();
     }
 
     static boolean says_8(File jar) {
@@ -412,7 +418,7 @@ final class DropIn {
             File f = new File(pack, m.file);
 
             if (openhouse.vt.Live.is_lib(f) && !openhouse.vt.Live.is_kept_lib(f)) continue;
-            String why = openhouse.vt.Live.why_foreign(f, game);
+            String why = SortPre.beta(f) ? "Beta 1.7.3's ModLoader" : openhouse.vt.Live.why_foreign(f, game);
             if (why != null) OpenHouseMod.LOG.info("the room's {} is an older BTA's mod (it uses {}): translating it", m.file, why);
             (why != null ? old : fits).add(m);
         }

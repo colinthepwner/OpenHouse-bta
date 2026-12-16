@@ -337,6 +337,19 @@ public final class Bridge {
                 send(out, srv_lock, b, true);
                 return;
             }
+
+            if (id == 250) {
+                w.writeByte(250);
+                utf8(w, rd_utf8(in, 128));
+                int len = in.readInt();
+                if (len < 0 || len >= 32768) throw new IOException("a " + len + " byte payload");
+                byte[] d = new byte[len];
+                in.readFully(d);
+                w.writeInt(len);
+                w.write(d);
+                send(out, srv_lock, b, true);
+                continue;
+            }
             if (id == 1) {
                 int proto = in.readInt();
                 dbg("login says " + proto);

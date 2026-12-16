@@ -582,7 +582,7 @@ public final class Up {
         for (ClassNode c : mine.values()) u.bridges(c);
         u.narrowed();
         for (ClassNode c : mine.values()) for (MethodNode m : c.methods) { int base = m.maxLocals; u.code(c, m); tidy(m, base); }
-        for (ClassNode c : mine.values()) { u.redirects(c); u.mixin_strings(c); }
+        for (ClassNode c : mine.values()) { u.redirects(c); u.terrain_api(c); u.mixin_strings(c); }
 
         for (ClassNode c : mine.values()) if (BLK.equals(c.superName) && !u.mix.containsKey(c.name)) c.superName = BL;
         Remapper rm = u.remapper();
@@ -1627,6 +1627,46 @@ public final class Up {
                     g.add(go);
                     m.instructions.insert(g);
                     fixed++;
+                }
+            }
+        }
+    }
+
+    static final String TER = "openhouse/mod/Terrain71", TAPI = "useless/terrainapi/";
+    void terrain_api(ClassNode c) {
+        if (!c.name.startsWith(TAPI)) return;
+        for (MethodNode m : c.methods) {
+            AbstractInsnNode[] is = m.instructions.toArray();
+            if (c.name.startsWith(TAPI + "mixin/worldtypes/")) {
+                for (AbstractInsnNode i : is) {
+                    if (!(i instanceof MethodInsnNode) || !((MethodInsnNode) i).name.equals("setReturnValue")) continue;
+                    m.instructions.set(i, new MethodInsnNode(Opcodes.INVOKESTATIC, TER, "give", "(L" + ((MethodInsnNode) i).owner + ";Ljava/lang/Object;)V", false));
+                    fixed++;
+                }
+            } else if (c.name.equals(TAPI + "initialization/TerrainInitialization") && m.name.equals("onInitialize")) {
+                for (AbstractInsnNode i : is) {
+                    if (i.getOpcode() != Opcodes.RETURN) continue;
+                    m.instructions.insertBefore(i, new VarInsnNode(Opcodes.ALOAD, 0));
+                    m.instructions.insertBefore(i, new MethodInsnNode(Opcodes.INVOKESTATIC, TER, "based", "(Ljava/lang/Object;)V", false));
+                }
+            } else if (c.name.equals(TAPI + "generation/ChunkDecoratorAPI") && m.name.equals("freezeSurface")) {
+
+                InsnList g = new InsnList();
+                LabelNode go = new LabelNode(new Label());
+                g.add(new MethodInsnNode(Opcodes.INVOKESTATIC, TER, "more", "()Z", false));
+                g.add(new JumpInsnNode(Opcodes.IFEQ, go));
+                g.add(new InsnNode(Opcodes.RETURN));
+                g.add(go);
+                m.instructions.insert(g);
+            } else if (c.name.contains("/api/ChunkDecorator") && m.name.startsWith("generate")) {
+                FieldInsnNode l = null;
+                for (AbstractInsnNode i : is) {
+                    if (l == null && i.getOpcode() == Opcodes.GETSTATIC) l = (FieldInsnNode) i;
+                    if (l == null || i.getOpcode() != Opcodes.ICONST_0 || i.getNext() == null || i.getNext().getOpcode() != Opcodes.ISTORE) continue;
+                    m.instructions.insertBefore(i, new FieldInsnNode(Opcodes.GETSTATIC, l.owner, l.name, l.desc));
+                    m.instructions.set(i, new MethodInsnNode(Opcodes.INVOKESTATIC, TER, "from", "(Ljava/lang/Object;)I", false));
+                    fixed++;
+                    break;
                 }
             }
         }

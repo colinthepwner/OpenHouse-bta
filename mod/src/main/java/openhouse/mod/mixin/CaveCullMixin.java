@@ -23,7 +23,13 @@ public abstract class CaveCullMixin {
         ICamera cam = mc.activeCamera;
 
         if (cam == null || !plain_cam(cam) || mc.currentScreen != null && mc.currentScreen.getClass().getName().endsWith("ScreenPhotoMode")) { CaveCull.walk(null, 0, 0, 0); return; }
-        CaveCull.walk(chunkRenderers, cam.getX(pt), cam.getY(pt), cam.getZ(pt));
+        double x = cam.getX(pt), y = cam.getY(pt), z = cam.getZ(pt);
+        if (in_rock(mc.currentWorld, x, y, z)) { CaveCull.walk(null, 0, 0, 0); return; }
+        CaveCull.walk(chunkRenderers, x, y, z);
+    }
+
+    private static boolean in_rock(net.minecraft.core.world.World w, double x, double y, double z) {
+        return w != null && w.isBlockOpaqueCube(new net.minecraft.core.world.pos.TilePos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
     }
 
     private static boolean plain_cam(ICamera cam) {

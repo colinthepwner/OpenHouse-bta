@@ -1,0 +1,26 @@
+#whose a missing class is, for the message when a beta mod needs a mod that isn't there. vt/BetaSet.whose
+buildcraft/core/ BuildCraft Core
+buildcraft/api/ BuildCraft Core
+buildcraft/transport/ BuildCraft Transport
+buildcraft/energy/ BuildCraft Energy
+buildcraft/factory/ BuildCraft Factory
+buildcraft/builders/ BuildCraft Builders
+BuildCraftCore BuildCraft Core
+BuildCraftTransport BuildCraft Transport
+BuildCraftEnergy BuildCraft Energy
+BuildCraftFactory BuildCraft Factory
+BuildCraftBuilders BuildCraft Builders
+mod_BuildCraftCore BuildCraft Core
+ic2/ IndustrialCraft 2
+mod_IC2 IndustrialCraft 2
+forge/ a newer Minecraft Forge
+eloraam/core/ RedPower Core
+mod_RedPowerCore RedPower Core
+railcraft/ Railcraft
+PlayerBase PlayerAPI
+PlayerAPI PlayerAPI
+GuiAPI GuiAPI
+ModSettings GuiAPI
+mod_ModSettings GuiAPI
+mod_GuiAPI GuiAPI
+AudioMod AudioMod

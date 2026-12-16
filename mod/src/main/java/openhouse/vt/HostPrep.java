@@ -73,13 +73,23 @@ public final class HostPrep {
         }
         List<String> said = new ArrayList<>();
         Live.NO_CLIENT = true;
-        Live.copy("8");
+
+        String game8 = System.getProperty("openhouse.game8", "");
+        boolean seven = !game8.isEmpty();
+        Live.copy(seven ? "7" : "8");
 
         List<File> g = new ArrayList<>(game), old = new ArrayList<>(), fits = new ArrayList<>();
-        for (File m : mods) if (Live.is_lib(m) && Live.why_foreign(m, game) == null) g.add(m);
+        if (seven) BetaIn.game8(new File(game8));
+        else {
+            for (File m : Live.own_libs(mods, new File(cache, "libs"))) if (Live.why_foreign(m, game) == null) g.add(m);
+            BetaIn.jars(g);
+        }
+        java.util.Set<File> libs = BetaSet.lib_files(mods);
         for (File m : mods) {
             if (g.contains(m)) continue;
-            String why = Live.why_foreign(m, g);
+            if (libs.contains(m)) { System.out.println(m.getName() + " is a library a Beta 1.7.3 mod here needs"); old.add(m); continue; }
+            if (beta(m)) { System.out.println(m.getName() + " is a Beta 1.7.3 mod"); old.add(m); continue; }
+            String why = seven ? null : Live.why_foreign(m, g);
             if (why == null) { fits.add(m); continue; }
 
             if (Live.is_lib(m) && !Live.is_kept_lib(m)) { said.add("@drop " + m.getAbsolutePath()); said.add("@say mods/" + m.getName() + " is a library for an older BTA. This one has its own, so it's left out of this run."); continue; }
@@ -121,7 +131,7 @@ public final class HostPrep {
                         said.add("@say mods/" + m.getName() + " is for an older BTA and couldn't be made to fit this one (" + t + "), so it's left out of this run.");
                     }
                 }
-                try { Live.libs7(Live.libs7_plan(), cache, libs7, s -> { }); }
+                if (!seven) try { Live.libs7(Live.libs7_plan(), cache, libs7, s -> { }); }
                 catch (IOException e) { said.add("@say (the older BTA's own libraries couldn't be downloaded: " + e.getMessage() + ". Mods that need them may not start.)"); }
             } finally {
                 Live.end(stubs);
@@ -142,6 +152,8 @@ public final class HostPrep {
         keep.addAll(said);
         Files.write(state.toPath(), keep, StandardCharsets.UTF_8);
     }
+
+    static boolean beta(File m) throws IOException { return m.length() < 64L << 20 && BetaIn.is_beta(Files.readAllBytes(m.toPath())); }
 
     static void built_on(List<File> fits, List<File> old) {
         if (fits.isEmpty() || old.isEmpty()) return;

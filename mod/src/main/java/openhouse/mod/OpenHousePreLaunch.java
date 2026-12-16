@@ -29,6 +29,8 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
     static void roomConfigs() throws Exception {
         String pack = System.getProperty("openhouse.pack", "");
         String modsFolder = System.getProperty("fabric.modsFolder", "");
+        File numbers = new File(System.getProperty("openhouse.numbers", ""));
+        if (new File(numbers, "config").isDirectory()) { use(numbers); return; }
         if (pack.isEmpty() || modsFolder.isEmpty()) return;
         File packDir = new File(modsFolder);
         File zip = new File(packDir, "share-config.zip");
@@ -36,11 +38,16 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
         File cfg = new File(packDir, "config");
         deleteTree(cfg);
         unzip(zip, cfg);
+        use(packDir);
+    }
+
+    static void use(File dir) throws Exception {
+        File cfg = new File(dir, "config");
         Object loader = Class.forName("net.fabricmc.loader.impl.FabricLoaderImpl").getField("INSTANCE").get(null);
         Field f = loader.getClass().getDeclaredField("configDir");
         f.setAccessible(true);
         f.set(loader, cfg.toPath());
-        configRoot = packDir.toPath();
+        configRoot = dir.toPath();
         LOG.info("using the host's mod settings ({})", cfg);
     }
 

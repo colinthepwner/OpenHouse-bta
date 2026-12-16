@@ -51,6 +51,11 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
         ci.cancel();
     }
 
+    @Inject(method = "handleHandshake", at = @At("HEAD"), require = 0)
+    private void openhouse$betaAsk(PacketHandshake packet, CallbackInfo ci) {
+        if (!ServerRoom.isHostToken(packet.username)) openhouse.mod.beta.server.Door.ask(((PacketHandlerLogin) (Object) this).netManager);
+    }
+
     @Redirect(method = "handleLogin", at = @At(value = "FIELD", target = "Lnet/minecraft/server/MinecraftServer;onlineMode:Z", opcode = Opcodes.GETFIELD))
     private boolean openhouse$checkUnlessHost(MinecraftServer server) {
         return server.onlineMode && !openhouse$host;
@@ -91,6 +96,7 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
             packet.uuid = id;
         }
         String no = ServerRoom.loginRefusal(packet.username, packet.uuid, openhouse$proof, openhouse$host);
+        if (no == null && !openhouse$host) no = openhouse.mod.beta.server.Door.refusal((PacketHandlerLogin) (Object) this, ((PacketHandlerLogin) (Object) this).netManager, packet.username);
         if (no != null) {
             ((PacketHandlerLogin) (Object) this).kickUser(no);
             ci.cancel();

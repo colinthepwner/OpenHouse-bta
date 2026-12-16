@@ -46,7 +46,7 @@ public abstract class NetworkManagerMixin implements openhouse.mod.LastRead {
 
     @Redirect(method = "processReadPackets", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/packet/Packet;handlePacket(Lnet/minecraft/core/net/handler/PacketHandler;)V"), require = 0)
     private void openhouse$payload_guard(Packet p, PacketHandler h) {
-        if (!(p instanceof PacketCustomPayload)) { p.handlePacket(h); return; }
+        if (!(p instanceof PacketCustomPayload)) { if (openhouse.mod.StrangeItems.pass(p)) p.handlePacket(h); return; }
         try { p.handlePacket(h); }
         catch (RuntimeException e) {
             PacketCustomPayload c = (PacketCustomPayload) p;

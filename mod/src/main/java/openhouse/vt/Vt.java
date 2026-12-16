@@ -233,7 +233,9 @@ public class Vt {
         return FOUND_RENAMES = m;
     }
 
+    static final Set<String> THEIRS = new HashSet<>();
     static String moved(String n) {
+        if (THEIRS.contains(n)) return n;
         String ks = game(n) ? kind_swap(n) : null;
         if (ks != null) return ks;
         String ws = game(n) ? wrap_swap(n) : null;
@@ -276,6 +278,7 @@ public class Vt {
         this.shim = shim;
         gen_class = GEN + "A_" + modid.replaceAll("[^A-Za-z0-9_]", "_");
         ours = modid.startsWith("openhouse");
+        THEIRS.clear();
         own.putAll(PACK);
     }
 
@@ -483,6 +486,7 @@ public class Vt {
         RENAMES.put("getBlockType", "getBlock");
         RENAMES.put("setBlockDataNotify", "setBlockMetadataWithNotify");
         RENAMES.put("setBlockData", "setBlockMetadata");
+        RENAMES.put("getMovementPacketDelay", "getPacketDelay");
 
         String[][] bl = { { "onInteracted", "onBlockRightClicked" }, { "onRemoved", "onBlockRemoved" }, { "onPlacedByMob", "onBlockPlacedByMob" },
                 { "onPlacedByWorld", "onBlockPlacedByWorld" }, { "onPlacedOnSide", "onBlockPlacedOnSide" }, { "onDestroyedByPlayer", "onBlockDestroyedByPlayer" },
@@ -491,7 +495,7 @@ public class Vt {
                 { "isEmittingSignal", "getSignal" }, { "isEmittingDirectSignal", "getDirectSignal" }, { "onEntityCollision", "onEntityCollidedWithBlock" },
                 { "onHarvest", "harvestBlock" }, { "dropWithCause", "dropBlockWithCause" }, { "canStay", "canBlockStay" }, { "getPlacedData", "getPlacedBlockMetadata" },
                 { "getStrength", "blockStrength" }, { "getBrightness", "getBlockBrightness" }, { "onNeighborChanged", "onNeighborBlockChange" },
-                { "onUse", "onUseItem" }, { "onUseOnBlock", "onUseItemOnBlock" } };
+                { "onUse", "onUseItem" }, { "onUseOnBlock", "onUseItemOnBlock" }, { "useOnEntity", "useItemOnEntity" }, { "beforeBlockDestroyed", "beforeDestroyBlock" } };
         for (String[] r : bl) RENAMES.put(r[0], r[1]);
         RENAMES.put("getBlockMaterial", "getBlockMaterial");
 
@@ -699,6 +703,7 @@ public class Vt {
             ClassNode c = new ClassNode();
             new ClassReader(e.getValue()).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
             own.put(c.name, c);
+            if (game(c.name) && !G8.containsKey(c.name)) THEIRS.add(c.name);
         }
         for (Map.Entry<String, byte[]> e : files.entrySet()) {
             if (e.getKey().startsWith("META-INF/jars/") && e.getKey().endsWith(".jar")) {
@@ -922,6 +927,7 @@ public class Vt {
                 else if (in instanceof InvokeDynamicInsnNode) lambda((InvokeDynamicInsnNode) in);
             }
         }
+        if (!BACK && shim.containsKey(GLR)) flush_first(c);
         cur_hook = null;
         if (mixin) stubbed_hooks(c);
         if (BACK) for (MethodNode m : c.methods) if (m.instructions != null && feature_wrap(m)) frames_needed = true;
@@ -935,7 +941,7 @@ public class Vt {
         if (BACK) fwd_bridges(c);
         bridges(c);
         if (!mixin) old_name_bridges(c);
-        if (!mixin) { bridges2(c); print_bridges(c); }
+        if (!mixin) { bridges2(c); if (!BACK) shaped_bridges(c); print_bridges(c); }
         if (!mixin && BACK) itf_bridges(c);
         if (!mixin) abstract_net(c);
         boolean frames = frames_needed;
@@ -1227,6 +1233,12 @@ public class Vt {
     static final String TESS8 = "Lnet/minecraft/client/render/tessellator/TessellatorGeneral;", TESS7 = "Lnet/minecraft/client/render/tessellator/Tessellator;",
             BLOCK = "Lnet/minecraft/core/block/Block;", NBT = "(Lcom/mojang/nbt/tags/CompoundTag;)V";
 
+    static boolean shuffled(Type[] a, Type[] b) {
+        if (a.length != b.length || Arrays.equals(a, b)) return false;
+        List<Type> l = new ArrayList<>(Arrays.asList(a));
+        for (Type t : b) if (!l.remove(t)) return false;
+        return true;
+    }
     void bridges2(ClassNode c) {
         String sup = c.superName;
         while (sup != null && own.containsKey(sup)) sup = own.get(sup).superName;
@@ -1254,6 +1266,9 @@ public class Vt {
                     if (have) continue;
                     MethodNode b = BACK ? unpack_bridge(c, sup, m, t, mine, Type.getArgumentTypes(t.desc)) : null;
                     if (b == null && !ret_ok) continue;
+
+                    if (b == null) for (MethodNode e : c.methods) if (e.name.equals(m.name + "7") && e.desc.equals(t.desc)) b = convert_bridge(c, e, t, Type.getArgumentTypes(t.desc), Type.getArgumentTypes(t.desc));
+                    if (b == null && !BACK && shuffled(mine, Type.getArgumentTypes(t.desc))) b = by_type(c, m, t, mine, Type.getArgumentTypes(t.desc));
                     if (b == null) b = convert_bridge(c, m, t, mine, Type.getArgumentTypes(t.desc));
                     if (b == null) b = by_type(c, m, t, mine, Type.getArgumentTypes(t.desc));
                     if (b != null) { add.add(guarded(c, b)); rewired++; }
@@ -1437,10 +1452,15 @@ public class Vt {
         return null;
     }
 
+    static boolean draws8(ClassNode c) {
+        if (!c.superName.equals("net/minecraft/client/render/block/model/BlockModelStandard")) return false;
+        for (MethodNode m : c.methods) if (m.desc.startsWith("(Lnet/minecraft/client/render/tessellator/TessellatorGeneral;") && (m.name.equals("render") || m.name.equals("renderStandalone"))) return true;
+        return false;
+    }
     void base_swap(ClassNode c) {
         if (BACK) { back_swap(c); return; }
 
-        if (c.superName == null || !game(c.superName) || !c.superName.contains("/world/type/") && !c.superName.endsWith("/dynamictexture/DynamicTexture")) return;
+        if (c.superName == null || !game(c.superName) || !c.superName.contains("/world/type/") && !c.superName.endsWith("/dynamictexture/DynamicTexture") && !draws8(c)) return;
         String b = "openhouse/v7/" + c.superName.substring(c.superName.lastIndexOf('/') + 1) + "8";
         ClassNode bc = shim.get(b);
         if (bc == null || !c.superName.equals(bc.superName)) return;
@@ -1449,6 +1469,17 @@ public class Vt {
             if (x instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESPECIAL && mi.name.equals("<init>") && mi.owner.equals(c.superName) && find(b, "<init>", mi.desc) != null) { mi.owner = b; hit = true; }
 
         if (hit) { c.superName = b; if (own.containsKey(c.name)) own.get(c.name).superName = b; rewired++; }
+    }
+
+    void flush_first(ClassNode c) {
+        boolean gl = false;
+        for (MethodNode m : c.methods) if (m.instructions != null) for (AbstractInsnNode x : m.instructions) gl |= x instanceof MethodInsnNode mi && mi.owner.equals(GLR);
+        if (!gl) return;
+        for (MethodNode m : c.methods) if (m.instructions != null) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof MethodInsnNode mi) || !mi.owner.startsWith("net/minecraft/client/") || !g7.containsKey(mi.owner) || !mi.name.startsWith("render") && !mi.name.startsWith("draw")) continue;
+            if (x.getPrevious() instanceof MethodInsnNode was && was.owner.equals(GLR)) continue;
+            m.instructions.insertBefore(x, new MethodInsnNode(Opcodes.INVOKESTATIC, GLR, "flush", "()V", false));
+        }
     }
 
     void abstract_net(ClassNode c) {
@@ -2798,14 +2829,20 @@ public class Vt {
             }
             if (a.getSort() == Type.OBJECT || a.getSort() == Type.ARRAY) {
                 int n = 0;
-                for (int j = 0; j < theirs.length; j++)
+                for (int j = 0; j < theirs.length; j++) if (!used[j] && theirs[j].equals(a)) { pick = j; n++; }
+                boolean id = n == 0 && d.equals(BLOCK);
+                for (int j = 0; j < theirs.length && id && n == 0; j++) if (!used[j] && theirs[j].getSort() == Type.INT) { pick = j; n = 1; }
+                if (n == 0) for (int j = 0; j < theirs.length; j++)
                     if (!used[j] && (theirs[j].equals(a) || a.getSort() == Type.OBJECT && theirs[j].getSort() == Type.OBJECT && sub_type(theirs[j].getInternalName(), a.getInternalName()))) { if (pick < 0) pick = j; n++; }
                 if (n != 1) return null;
             } else for (int j = 0; j < theirs.length && pick < 0; j++) if (!used[j] && theirs[j].equals(a)) pick = j;
             if (pick < 0) return null;
             used[pick] = true;
-            il.add(new VarInsnNode(a.getOpcode(Opcodes.ILOAD), at[pick]));
-            if (!theirs[pick].equals(a)) il.add(new TypeInsnNode(Opcodes.CHECKCAST, a.getInternalName()));
+            boolean num = d.equals(BLOCK) && theirs[pick].getSort() == Type.INT;
+            if (num) il.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/core/block/Blocks", "blocksList", "[Lnet/minecraft/core/block/Block;"));
+            il.add(new VarInsnNode(theirs[pick].getOpcode(Opcodes.ILOAD), at[pick]));
+            if (num) il.add(new InsnNode(Opcodes.AALOAD));
+            else if (!theirs[pick].equals(a)) il.add(new TypeInsnNode(Opcodes.CHECKCAST, a.getInternalName()));
         }
         for (boolean u : used) if (!u) return null;
         il.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, c.name, m.name, m.desc, false));
@@ -2948,6 +2985,117 @@ public class Vt {
         in_m.maxStack += 4;
         x.name = n7;
         x.desc = d7;
+    }
+
+    static final String AABB8 = "Lorg/joml/primitives/AABBdc;", AABB7 = "Lnet/minecraft/core/util/phys/AABB;";
+    static final String VEC7 = "Lnet/minecraft/core/util/phys/Vec3;", VECC = "Lorg/joml/Vector3dc;", VEC8 = "Lorg/joml/Vector3d;", WSRC = "Lnet/minecraft/core/world/WorldSource;",
+            WRLD = "Lnet/minecraft/core/world/World;", ENT = "Lnet/minecraft/core/entity/Entity;", HITR = "Lnet/minecraft/core/util/phys/HitResult;", LIST = "Ljava/util/List;", ALIST = "Ljava/util/ArrayList;";
+    static final String[][] SHAPED;
+    static {
+        String b = "net/minecraft/core/block/BlockLogic", bb = "net/minecraft/core/block/Block", e = "net/minecraft/core/entity/Entity", m = "net/minecraft/core/entity/Mob", rnd = "Ljava/util/Random;";
+        String[][] blk = {
+            { "getBounds", "()" + AABB8, "getBounds", "()" + AABB7 },
+            { "getBoundsFromState", "(" + WSRC + POSC + ")" + AABB8, "getBlockBoundsFromState", "(" + WSRC + "III)" + AABB7 },
+            { "getCollisionAABB", "(" + WSRC + POSC + ")" + AABB8, "getCollisionBoundingBoxFromPool", "(" + WSRC + "III)" + AABB7 },
+            { "getSelectionAABB", "(" + WSRC + POSC + ")" + AABB8, "getSelectedBoundingBoxFromPool", "(" + WSRC + "III)" + AABB7 },
+            { "getCollisionAABBs", "(" + WRLD + POSC + AABB8 + LIST + ")V", "getCollidingBoundingBoxes", "(" + WRLD + "III" + AABB7 + ALIST + ")V" },
+            { "collisionRayTrace", "(" + WRLD + POSC + VECC + VECC + "Z)" + HITR, "collisionRayTrace", "(" + WRLD + "III" + VEC7 + VEC7 + "Z)" + HITR },
+            { "onEntityInside", "(" + WRLD + POSC + ENT + VEC8 + ")V", "handleEntityInside", "(" + WRLD + "III" + ENT + VEC7 + ")V" },
+            { "updateTick", "(" + WRLD + POSC + rnd + "Z)V", "updateTick", "(" + WRLD + "III" + rnd + ")V" } };
+        String[][] ent = {
+            { e, "getCollisionAABB", "()" + AABB8, "getBb", "()" + AABB7 },
+            { m, "getViewVector", "(F)" + VECC, "getViewVector", "(F)" + VEC7 },
+            { e, "getViewVector", "(F)" + VECC, "getLookAngle", "()" + VEC7 },
+            { "net/minecraft/core/item/IArmorItem", "getArmorShape", "()Lnet/minecraft/core/enums/IArmorShape;", "getArmorPiece", "()I" },
+            { e, "shouldRender", "(" + VECC + "D)Z", "shouldRender", "(" + VEC7 + ")Z" },
+            { e, "shouldRenderAtSqrDistance", "(DD)Z", "shouldRenderAtSqrDistance", "(D)Z" } };
+        List<String[]> l = new ArrayList<>(Arrays.asList(ent));
+        for (String o : new String[] { b, bb }) for (String[] r : blk) l.add(new String[] { o, r[0], r[1], r[2], r[3] });
+        SHAPED = l.toArray(new String[0][]);
+    }
+
+    boolean shaped_super(MethodNode in_m, MethodInsnNode x) {
+        for (String[] r : SHAPED) {
+            if (!x.name.equals(r[1]) || !x.desc.equals(r[2]) || !(x.owner.equals(r[0]) || ancestors(x.owner).contains(r[0]))) continue;
+            if (find(x.owner, x.name, x.desc) != null) return false;
+            MethodNode t = find(x.owner, r[3], r[4]);
+            if (t == null || t == OBJ_ANY) continue;
+            shaped_body(in_m.instructions, x, r[2], r[4], true, in_m);
+            open_method(t, found_in, true);
+            x.name = r[3]; x.desc = r[4];
+            adapted++;
+            return true;
+        }
+        return false;
+    }
+
+    void shaped_bridges(ClassNode c) {
+        String sup = c.superName;
+        while (sup != null && own.containsKey(sup)) sup = own.get(sup).superName;
+        if (sup == null || !game(sup) || !g7.containsKey(sup)) return;
+        for (MethodNode m : new ArrayList<>(c.methods)) for (String[] r : SHAPED) {
+            if (!m.name.equals(r[1]) || !m.desc.equals(r[2])) continue;
+            String at = sup.equals(r[0]) || ancestors(sup).contains(r[0]) ? sup : c.interfaces != null && c.interfaces.contains(r[0]) ? r[0] : null;
+            if (at == null || find(at, m.name, m.desc) != null) continue;
+            MethodNode t = find(at, r[3], r[4]);
+            if (t == null || t == OBJ_ANY || (t.access & Opcodes.ACC_FINAL) != 0) continue;
+            boolean have = false;
+            for (MethodNode e : c.methods) have |= e.name.equals(r[3]) && e.desc.equals(r[4]);
+            if (have) continue;
+            MethodNode b = new MethodNode(Opcodes.ACC_PUBLIC, r[3], r[4], null, null);
+            MethodInsnNode x = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, c.name, m.name, m.desc, false);
+            b.instructions.add(x);
+            shaped_body(b.instructions, x, r[2], r[4], false, b);
+            c.methods.add(guarded(c, b));
+            rewired++;
+        }
+    }
+
+    void shaped_body(InsnList code, MethodInsnNode x, String d8, String d7, boolean down, MethodNode in_m) {
+        Type[] a8 = Type.getArgumentTypes(d8), a7 = Type.getArgumentTypes(d7), from = down ? a8 : a7;
+        int slot = down ? in_m.maxLocals : 1, j = 0;
+        int[] at = new int[from.length];
+        for (int i = 0; i < from.length; i++) { at[i] = slot; slot += from[i].getSize(); }
+        InsnList pre = new InsnList(), load = new InsnList(), post = new InsnList();
+        if (down) for (int i = from.length - 1; i >= 0; i--) pre.add(new VarInsnNode(from[i].getOpcode(Opcodes.ISTORE), at[i]));
+        else load.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        for (int i = 0; i < a8.length; i++) {
+            if (a8[i].getDescriptor().equals(POSC)) {
+                if (!down) { load.add(new TypeInsnNode(Opcodes.NEW, "net/minecraft/core/world/pos/TilePos")); load.add(new InsnNode(Opcodes.DUP)); }
+                for (String c : new String[] { "x", "y", "z" }) {
+                    load.add(new VarInsnNode(down ? Opcodes.ALOAD : Opcodes.ILOAD, down ? at[i] : at[j]));
+                    if (down) load.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, "net/minecraft/core/world/pos/TilePosc", c, "()I", true));
+                    j++;
+                }
+                if (!down) load.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, "net/minecraft/core/world/pos/TilePos", "<init>", "(III)V", false));
+                continue;
+            }
+            if (j >= a7.length) { if (!down) load.add(new InsnNode(a8[i].getSort() == Type.DOUBLE ? Opcodes.DCONST_1 : a8[i].getSort() == Type.FLOAT ? Opcodes.FCONST_1 : Opcodes.ICONST_0)); continue; }
+            Type h = down ? a8[i] : a7[j], w = down ? a7[j] : a8[i];
+            int l = at[down ? i : j++];
+            if (down) j++;
+            String conv = "(" + h.getDescriptor() + ")" + w.getDescriptor();
+            if (a8[i].getDescriptor().equals(LIST) || a8[i].getDescriptor().equals(VEC8)) {
+                pre.add(new VarInsnNode(Opcodes.ALOAD, l));
+                pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Box", "fresh", conv, false));
+                pre.add(new VarInsnNode(Opcodes.ASTORE, slot));
+                load.add(new VarInsnNode(Opcodes.ALOAD, slot));
+                post.add(new VarInsnNode(Opcodes.ALOAD, l));
+                post.add(new VarInsnNode(Opcodes.ALOAD, slot++));
+                post.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Box", "out", "(" + h.getDescriptor() + w.getDescriptor() + ")V", false));
+                continue;
+            }
+            load.add(new VarInsnNode(h.getOpcode(Opcodes.ILOAD), l));
+            if (!h.equals(w)) load.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Box", "arg", conv, false));
+        }
+        Type got = Type.getReturnType(down ? d7 : d8), want = Type.getReturnType(down ? d8 : d7);
+        if (!got.equals(want)) post.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Box", "arg", "(" + got.getDescriptor() + ")" + want.getDescriptor(), false));
+        if (!down) post.add(new InsnNode(want.getOpcode(Opcodes.IRETURN)));
+        pre.add(load);
+        code.insertBefore(x, pre);
+        code.insert(x, post);
+        in_m.maxLocals = slot;
+        in_m.maxStack += 12;
     }
 
     MethodNode stub_call(MethodInsnNode x) {
@@ -3397,6 +3545,7 @@ public class Vt {
         if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && x.name.equals("<init>") && game(x.owner) && new_swap(in_m, x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && !x.name.equals("<init>") && fwd_super(in_m, x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKEVIRTUAL && own_moved(x)) return;
+        if (!BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && !x.name.equals("<init>") && game(x.owner) && shaped_super(in_m, x)) return;
 
         boolean shim_own = cur_class != null && cur_class.startsWith("openhouse/v7/");
         String jdk = !shim_own && x.getOpcode() == Opcodes.INVOKESTATIC ? JDK_CALLS.get(x.owner + "." + x.name + x.desc) : null;
@@ -4301,7 +4450,6 @@ public class Vt {
         return true;
     }
 
-    static final String AABB8 = "Lorg/joml/primitives/AABBdc;", AABB7 = "Lnet/minecraft/core/util/phys/AABB;";
     boolean retyped_args(MethodNode in_m, MethodInsnNode x) {
         Type[] a8 = Type.getArgumentTypes(x.desc);
         boolean any = false;
@@ -4944,6 +5092,12 @@ public class Vt {
     AbstractInsnNode field(FieldInsnNode x, String where) {
 
         if (x.owner.startsWith(LAYER) && shim.containsKey(x.owner) && x.getOpcode() == Opcodes.GETSTATIC && !has_field(x.owner, x.name, x.desc)) return stub_field(x);
+
+        if (!BACK && x.getOpcode() == Opcodes.GETFIELD && game(x.owner)) {
+            String s = "openhouse/v7/S" + x.owner.substring(x.owner.lastIndexOf('/') + 1), d = "(L" + x.owner + ";)" + x.desc;
+            ClassNode sc = shim.get(s);
+            if (sc != null) for (MethodNode m : sc.methods) if (m.name.equals("as_" + x.name) && m.desc.equals(d)) { rewired++; return new MethodInsnNode(Opcodes.INVOKESTATIC, s, m.name, d, false); }
+        }
         AbstractInsnNode ov = BACK ? over_field(x) : null;
         if (ov != null) return ov;
         if (!game(x.owner)) {

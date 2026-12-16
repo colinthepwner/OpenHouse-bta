@@ -137,6 +137,8 @@ public final class OpenHouseMod implements ClientModInitializer {
         try { Fx.tick(mc); } catch (Throwable ignored) { }
         try { PlantFix.tick(mc); } catch (Throwable ignored) { }
 
+        if (openhouse.mod.beta.ml.ModLoader.any() || openhouse.mod.beta.ml.Boot.waiting()) try { openhouse.mod.beta.ml.ModLoader.tick_game(mc, mc.currentWorld, mc.thePlayer, mc.currentScreen != null); } catch (Throwable ignored) { }
+
         String repaired = WorldGuard.pendingChat;
         if (repaired != null && mc.currentWorld != null && !mc.isMultiplayerWorld() && mc.hudIngame != null && mc.thePlayer != null) {
             WorldGuard.pendingChat = null;
@@ -164,7 +166,10 @@ public final class OpenHouseMod implements ClientModInitializer {
             } else if (autoJoin != null) {
                 String code = autoJoin;
                 autoJoin = null;
-                mc.displayScreen(new ScreenRoomJoin(new ScreenSelectServer(menu), code));
+                int at = code.lastIndexOf(':');
+                if (code.startsWith("server:")) mc.displayScreen(new net.minecraft.client.gui.ScreenConnecting(mc, code.substring(7, at), Integer.parseInt(code.substring(at + 1))));
+                else if (code.equals("worlds")) mc.displayScreen(new net.minecraft.client.gui.ScreenSelectWorld(menu));
+                else mc.displayScreen(new ScreenRoomJoin(new ScreenSelectServer(menu), code));
             }
         } else if (menu != null && !(mc.currentScreen instanceof ScreenMainMenu)) {
             titlePending = null;
@@ -264,7 +269,7 @@ public final class OpenHouseMod implements ClientModInitializer {
         Firewall.check();
 
         String aj = autoJoin;
-        if (aj != null && !aj.isEmpty() && openhouse.gate.Speed.on("earlyjoin")) {
+        if (aj != null && !aj.isEmpty() && !aj.startsWith("server:") && !aj.equals("worlds") && openhouse.gate.Speed.on("earlyjoin")) {
             try { joinerFor(aj); } catch (Throwable t) { LOG.warn("couldn't start the room connection early: {}", t.toString()); }
         }
     }

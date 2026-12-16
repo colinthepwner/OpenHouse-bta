@@ -29,6 +29,8 @@ public final class Relaunch {
         catch (IOException e) { OpenHouseMod.LOG.warn("couldn't restart again: {}", e.toString()); return null; }
     }
 
+    static File numbers;
+
     public static Process start(File packDir, String code) throws IOException { return start(packDir, code, null); }
 
     public static Process start(File packDir, String code, String name) throws IOException {
@@ -145,7 +147,7 @@ public final class Relaunch {
                 new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath()));
         String home = System.getProperty("openhouse.home");
         for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=") || a.startsWith("-Dopenhouse.run=")
+            if (a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=") || a.startsWith("-Dopenhouse.run=") || a.startsWith("-Dopenhouse.numbers=")
                     || a.startsWith("-Dopenhouse.window=") || a.startsWith("-Dopenhouse.modupdate=") || a.startsWith("-agentlib:jdwp") || a.startsWith("-Xrunjdwp")) continue;
             if (a.startsWith("-Dfabric.modsFolder=") && (packDir != null || inPack)) continue;
             if (a.startsWith("-Djava.library.path=")) a = "-Djava.library.path=" + stableNatives(a.substring("-Djava.library.path=".length()));
@@ -171,6 +173,7 @@ public final class Relaunch {
             if (!new File(home).getAbsoluteFile().equals(def.getAbsoluteFile())) cmd.add("-Dfabric.modsFolder=" + home);
         }
         if (autojoin != null) cmd.add("-Dopenhouse.autojoin=" + autojoin);
+        if (numbers != null) cmd.add("-Dopenhouse.numbers=" + numbers.getAbsolutePath());
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) try {
             String st = Handoff.state();

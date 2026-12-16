@@ -300,6 +300,54 @@ public final class ModShare {
         return is_original(f, keys);
     }
 
+    public static boolean beta_mod(File f) {
+        if (f == null || !f.isFile() || f.length() > 64L << 20) return false;
+        try (InputStream in = new java.io.FileInputStream(f)) { return beta_in(in, 0); }
+        catch (IOException | RuntimeException e) { return false; }
+    }
+    private static boolean beta_in(InputStream in, int deep) throws IOException {
+        boolean hit = false;
+        java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(in);
+        for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+            String n = e.getName().toLowerCase(java.util.Locale.ROOT);
+            if (n.equals("fabric.mod.json") || n.equals("quilt.mod.json")) return false;
+            if (hit) continue;
+            if (n.endsWith(".class")) {
+                String s = new String(readAll(z), StandardCharsets.ISO_8859_1);
+                hit = s.contains("\1\0\7BaseMod") || s.contains("\1\0\11BaseModMp");
+            } else if (deep == 0 && (n.endsWith(".zip") || n.endsWith(".jar"))) hit = beta_in(new java.io.ByteArrayInputStream(readAll(z)), 1);
+        }
+        return hit;
+    }
+
+    public static boolean beta_lib(File f, List<File> mods) {
+        if (mods.isEmpty() || f.length() > 64L << 20) return false;
+        List<String> own = new java.util.ArrayList<>();
+        try (ZipFile z = new ZipFile(f)) {
+            if (z.getEntry("fabric.mod.json") != null) return false;
+            for (java.util.Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+                String n = en.nextElement().getName();
+                if (n.endsWith(".class") && n.indexOf('/') < 0 && n.length() > 9) own.add("\1\0" + (char) (n.length() - 6) + n.substring(0, n.length() - 6));
+            }
+        } catch (IOException e) { return false; }
+        if (own.isEmpty()) return false;
+        for (File m : mods) try (InputStream in = new java.io.FileInputStream(m)) {
+            if (names_one(in, own, 0)) return true;
+        } catch (IOException | RuntimeException ignored) { }
+        return false;
+    }
+    private static boolean names_one(InputStream in, List<String> own, int deep) throws IOException {
+        java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(in);
+        for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+            String n = e.getName().toLowerCase(java.util.Locale.ROOT);
+            if (n.endsWith(".class")) {
+                String s = new String(readAll(z), StandardCharsets.ISO_8859_1);
+                for (String o : own) if (s.contains(o)) return true;
+            } else if (deep == 0 && (n.endsWith(".zip") || n.endsWith(".jar")) && names_one(new java.io.ByteArrayInputStream(readAll(z)), own, 1)) return true;
+        }
+        return false;
+    }
+
     static boolean is_original(File f, List<java.util.Set<String>> keys) {
         java.util.Set<String> names = new java.util.HashSet<>();
         try (ZipFile z = new ZipFile(f)) {
@@ -397,13 +445,16 @@ public final class ModShare {
                 for (File k : kids) {
                     if (PRIVATE.matcher(k.getName()).find()) continue;
                     if (k.isDirectory()) { todo.add(k); continue; }
-                    if (k.length() > 512 * 1024) continue;
+                    if (k.length() > 512 * 1024 || k.getName().endsWith(".lck") || k.getName().endsWith(".log")) continue;
                     String name = configDir.toPath().relativize(k.toPath()).toString().replace('\\', '/');
                     if (skip != null && skip.test(name)) continue;
+
+                    byte[] b;
+                    try { b = java.nio.file.Files.readAllBytes(k.toPath()); } catch (IOException e) { continue; }
                     java.util.zip.ZipEntry e = new java.util.zip.ZipEntry(name);
                     e.setTime(0);
                     z.putNextEntry(e);
-                    java.nio.file.Files.copy(k.toPath(), z);
+                    z.write(b);
                     z.closeEntry();
                     n++;
                 }

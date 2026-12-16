@@ -68,6 +68,7 @@ public final class Live {
         Vt.STUBS.clear(); Vt.LIB_REFS.clear(); Vt.PACK.clear(); Vt.PACK_FLAT.clear();
         for (File f : jars) Vt.scan(own_copy(Files.readAllBytes(f.toPath())));
         in_pack = true;
+        if (COPY.equals("8") || COPY.equals("7")) BetaSet.begin(jars);
     }
 
     public static final String PACK_LIBS = "openhouse-v7-libs.jar";
@@ -284,6 +285,7 @@ public final class Live {
 
     public static synchronized void end(File out) throws IOException {
         in_pack = false;
+        BetaSet.end();
         File stubs = File.createTempFile("ohvt", ".jar");
         try {
             Vt.write_stubs(stubs.getPath());
@@ -334,6 +336,18 @@ public final class Live {
 
     public static synchronized Result mod(File in, File out, List<File> game, Consumer<String> log) throws IOException {
         maps(game, log);
+
+        byte[] head = Files.readAllBytes(in.toPath());
+        if (BetaIn.is_beta(head) || BetaSet.has(head)) {
+            byte[] b = BetaIn.run(head, log);
+            if (COPY.equals("8") || COPY.equals("7")) {
+                Files.write(out.toPath(), COPY.equals("7") ? beta7(b) : b);
+                Result res = new Result();
+                res.id = "beta_" + BetaIn.id_of(head);
+                return res;
+            }
+            throw new IOException(in.getName() + " is a Beta 1.7.3 mod: that runs on BTA 7.3_02 and up");
+        }
         String id = mod_id(in);
         String safe = id.replaceAll("[^A-Za-z0-9_]", "_");
         if (!in_pack) Vt.STUBS.clear();
@@ -436,6 +450,40 @@ public final class Live {
         return false;
     }
 
+    public static List<File> own_libs(List<File> jars, File dir) {
+        List<File> all = new java.util.ArrayList<>();
+        for (File j : jars) if (is_lib(j)) all.add(j);
+        for (File j : jars) nested_libs(j, dir, all, 0);
+        Map<String, File> best = new java.util.LinkedHashMap<>();
+        Map<String, String> ver = new HashMap<>();
+        for (File j : all) {
+            String[] m = Twice.meta(j);
+            if (m == null) m = new String[] { j.getName(), "" };
+            if (best.containsKey(m[0]) && Twice.compare(m[1], ver.get(m[0])) <= 0) continue;
+            best.put(m[0], j); ver.put(m[0], m[1]);
+        }
+        return new java.util.ArrayList<>(best.values());
+    }
+    private static void nested_libs(File jar, File dir, List<File> into, int depth) {
+        try (ZipFile z = new ZipFile(jar)) {
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                ZipEntry en = e.nextElement();
+                String n = en.getName();
+                if (!n.startsWith("META-INF/jars/") || !n.endsWith(".jar")) continue;
+
+                File to = new File(dir, Long.toHexString(en.getCrc()) + "-" + n.substring(n.lastIndexOf('/') + 1));
+                if (!to.isFile() || to.length() != en.getSize()) {
+                    dir.mkdirs();
+                    File tmp = File.createTempFile("lib", ".part", dir);
+                    try (InputStream in = z.getInputStream(en)) { java.nio.file.Files.copy(in, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+                    java.nio.file.Files.move(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                if (is_lib(to)) into.add(to);
+                if (depth < 2) nested_libs(to, dir, into, depth + 1);
+            }
+        } catch (IOException ignored) { }
+    }
+
     public static boolean is_kept_lib(File jar) {
         try (ZipFile z = new ZipFile(jar)) {
             for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
@@ -464,6 +512,8 @@ public final class Live {
         Map<String, ClassNode> mine = new HashMap<>();
         Set<String> listed = new HashSet<>();
         try (ZipFile z = new ZipFile(jar)) {
+
+            if (z.getEntry("rubeb/") != null) return null;
 
             List<String> copies = new java.util.ArrayList<>();
             ZipEntry ce = z.getEntry("openhouse-copies.txt");
@@ -763,6 +813,41 @@ public final class Live {
         ClassWriter w = new ClassWriter(0);
         c.accept(w);
         return w.toByteArray();
+    }
+
+    private static byte[] beta7(byte[] jar) throws IOException {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) if (!e.isDirectory()) m.put(e.getName(), e.getName().endsWith(".class") ? pool7(z.readAllBytes()) : z.readAllBytes());
+        }
+        return zip(m);
+    }
+    private static final java.util.regex.Pattern GAME7 = java.util.regex.Pattern.compile("(?<!/)net/minecraft/[\\w/$]+");
+    private static byte[] pool7(byte[] b) throws IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(b.length + 4096);
+        java.io.DataOutputStream d = new java.io.DataOutputStream(o);
+        int n = (b[8] & 255) << 8 | b[9] & 255, p = 10;
+        d.write(b, 0, 10);
+        for (int i = 1; i < n; i++) {
+            int t = b[p];
+            if (t == 1) {
+                int k = (b[p + 1] & 255) << 8 | b[p + 2] & 255;
+                String s = new String(b, p + 3, k, StandardCharsets.ISO_8859_1), was = s;
+                s = s.replace("openhouse/mod/", "openhouse/mod7/").replace("openhouse.mod.", "openhouse.mod7.");
+                if (s.contains("net/minecraft/")) s = GAME7.matcher(s).replaceAll(x -> java.util.regex.Matcher.quoteReplacement((shim.containsKey(x.group()) ? V + "shim/" : "") + x.group()));
+                if (s.contains("org/joml/")) s = s.replaceAll("(?<!/)org/joml/", V + "joml/");
+                byte[] u = s.equals(was) ? null : s.getBytes(StandardCharsets.ISO_8859_1);
+                if (u != null && u.length < 65536) { d.writeByte(1); d.writeShort(u.length); d.write(u); } else d.write(b, p, 3 + k);
+                p += 3 + k;
+                continue;
+            }
+            int k = t == 7 || t == 8 || t == 16 || t == 19 || t == 20 ? 3 : t == 15 ? 4 : t == 5 || t == 6 ? 9 : 5;
+            d.write(b, p, k);
+            p += k;
+            if (t == 5 || t == 6) i++;
+        }
+        d.write(b, p, b.length - p);
+        return o.toByteArray();
     }
 
     static Map<String, byte[]> remap_jar(byte[] jar, Remapper r) throws IOException {

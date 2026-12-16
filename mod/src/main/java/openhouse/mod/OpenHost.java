@@ -759,7 +759,9 @@ public final class OpenHost {
 
         File[] plain = new File(data, "mods-for-this-bta").listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part"));
         if (plain != null) for (File f : plain) f.delete();
-        if (ver == null || !ver.name.startsWith("8") || "false".equals(System.getProperty("openhouse.sortMods"))) return;
+        boolean seven = ver != null && ver.name.startsWith("7.3_0") && !ver.name.equals("7.3_01");
+        if (ver == null || !ver.name.startsWith("8") && !seven || "false".equals(System.getProperty("openhouse.sortMods"))) return;
+        beta_zips(mods);
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null || jars.length == 0) return;
         Arrays.sort(jars);
@@ -782,6 +784,14 @@ public final class OpenHost {
         List<Set<String>> keys = openhouse.ModShare.bridge_keys(Arrays.asList(jars));
         for (File j : jars) if (!UpdateSwap.isOpenHouseMod(j) && !openhouse.ModShare.original_of(j, keys)) { cmd.add(j.getAbsolutePath()); n++; }
         if (n == 0) return;
+
+        if (seven) {
+            boolean any = false;
+            for (File j : jars) any |= openhouse.ModShare.beta_mod(j);
+            if (!any) return;
+            try { cmd.add(1, "-Dopenhouse.game8=" + Rtc.btaServer(new File(data, "lib"), s -> { }).getAbsolutePath()); }
+            catch (IOException e) { say("(couldn't get BTA 8.0.1, the Beta 1.7.3 mods in mods/ need it: " + e.getMessage() + ". They're left out.)"); return; }
+        }
         out.mkdirs();
         File log = new File(out, "translate.log");
         File from = null;
@@ -808,6 +818,24 @@ public final class OpenHost {
             say("(couldn't sort the mods by BTA version: " + e.getMessage() + ". They're loaded as they are.)");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    static void beta_zips(File mods) {
+        File[] zs = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
+        if (zs == null || zs.length == 0) return;
+        File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        List<Set<String>> keys = openhouse.ModShare.bridge_keys(jars == null ? new ArrayList<>() : Arrays.asList(jars));
+        List<File> betas = new ArrayList<>(), odd = new ArrayList<>();
+        for (File z : zs) if (openhouse.ModShare.beta_mod(z)) betas.add(z); else odd.add(z);
+        if (!odd.isEmpty() && jars != null) for (File j : jars) if (openhouse.ModShare.beta_mod(j)) betas.add(j);
+        odd.removeIf(z -> !openhouse.ModShare.beta_lib(z, betas));
+        for (File z : zs) {
+            if (!betas.contains(z) && !odd.contains(z) || openhouse.ModShare.original_of(z, keys)) continue;
+            File to = new File(mods, z.getName().substring(0, z.getName().length() - 4) + ".jar");
+            if (to.exists()) say("mods/" + z.getName() + " is left out: there's a " + to.getName() + " in mods/ already.");
+            else if (z.renameTo(to)) say("mods/" + z.getName() + " is a Beta 1.7.3 mod: renamed to " + to.getName() + " so the server and your players can use it.");
+            else say("mods/" + z.getName() + " is a Beta 1.7.3 mod and couldn't be renamed to " + to.getName() + ". Rename it yourself to use it.");
         }
     }
 

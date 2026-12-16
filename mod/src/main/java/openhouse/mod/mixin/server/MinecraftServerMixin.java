@@ -44,6 +44,7 @@ public abstract class MinecraftServerMixin {
         try { openhouse.mod.server.FarShare.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.SameDataTest.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
         try { openhouse.mod.server.Addons.tick((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
+        try { if (openhouse.mod.beta.ml.ModLoader.any()) openhouse.mod.beta.ml.ModLoader.tick_server(new java.util.ArrayList<>(((MinecraftServer) (Object) this).playerList.playerEntities)); } catch (Throwable ignored) { }
         openhouse.mod.server.Stall.tick();
         if (ServerRoom.STATS_MS > 0) ServerRoom.statsTickStart();
     }

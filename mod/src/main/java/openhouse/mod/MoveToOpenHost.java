@@ -89,6 +89,12 @@ public final class MoveToOpenHost {
             if (bv != null) w.write("openhost-bta=" + bv.name + "\n");
         }
 
+        openhouse.Bta.V nv = openhouse.Bta.byName(LocalServer.gameVersion());
+        if (nv != null && nv.server_sha == null) {
+            File gj = openhouse.MadeServer.game_jar(nv.name, new File(OpenHouseMod.dataDir(), "lib"));
+            if (gj != null) Files.copy(gj.toPath(), new File(srv, "bta-client-" + nv.name + ".jar").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+
         if (mc != null && mc.session != null)
             Files.write(new File(srv, "ops.txt").toPath(), ((mc.session.uuid != null ? mc.session.uuid.toString() : mc.session.username) + "\n").getBytes(StandardCharsets.UTF_8));
 

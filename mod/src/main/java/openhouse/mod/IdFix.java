@@ -22,8 +22,10 @@ public final class IdFix {
         if (host != null) return;
         host = new HashMap<>();
         host_by_id = new HashMap<>();
-        String pack = System.getProperty("openhouse.pack", ""), dir = System.getProperty("fabric.modsFolder", "");
-        if (pack.isEmpty() || dir.isEmpty()) return;
+        String pack = System.getProperty("openhouse.pack", ""), dir = System.getProperty("fabric.modsFolder", ""), num = System.getProperty("openhouse.numbers", "");
+
+        if (!num.isEmpty()) dir = num;
+        else if (pack.isEmpty() || dir.isEmpty()) return;
         File f = new File(dir, "share-ids.txt");
         if (!f.isFile()) return;
         try {

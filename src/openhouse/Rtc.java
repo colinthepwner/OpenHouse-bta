@@ -135,11 +135,12 @@ public final class Rtc {
         if (v == null) return null;
         if (v.server_sha != null) return there(dir, "bta-server-" + v.name + ".jar", v.server_sha);
         File pins = new File(dir, "bta-server-pins.properties");
-        if (!pins.isFile()) return null;
         java.util.Properties p = new java.util.Properties();
-        try (InputStream in = new FileInputStream(pins)) { p.load(in); } catch (IOException e) { return null; }
+        if (pins.isFile()) try (InputStream in = new FileInputStream(pins)) { p.load(in); } catch (IOException e) { return null; }
         String want = p.getProperty(v.name);
-        return want == null ? null : there(dir, "bta-server-" + v.name + ".jar", want);
+        File f = want == null ? null : there(dir, "bta-server-" + v.name + ".jar", want);
+
+        return f != null ? f : MadeServer.if_there(dir, v.name);
     }
     static File there(File dir, String name, String want) {
         File f = new File(dir, name);
@@ -163,7 +164,15 @@ public final class Rtc {
         java.util.Properties p = new java.util.Properties();
         if (pins.isFile()) try (InputStream in = new FileInputStream(pins)) { p.load(in); }
         String want = p.getProperty(v.name);
-        File f = fetchPinned(dir, v.server_url(), "bta-server-" + v.name + ".jar", want, "the BTA " + v.name + " server", status);
+        File f;
+        try {
+            f = fetchPinned(dir, v.server_url(), "bta-server-" + v.name + ".jar", want, "the BTA " + v.name + " server", status);
+        } catch (IOException e) {
+
+            try { return MadeServer.make(dir, v, status); }
+            catch (IOException m) { throw new IOException(e.getMessage() + ". " + m.getMessage(), e); }
+        }
+        MadeServer.forget(dir, v.name);
         if (want == null) {
             p.setProperty(v.name, sha256(f));
             try (OutputStream o = new FileOutputStream(pins)) { p.store(o, "BTA servers newer than this OpenHouse: checksums from their first download"); }

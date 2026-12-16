@@ -99,13 +99,19 @@ final class UpdateSplash {
                         g2.setTransform(was);
                     }
                 };
+                full = full();
 
                 double sc0 = win.getGraphicsConfiguration().getDefaultTransform().getScaleX();
                 c.setPreferredSize(new Dimension((int) Math.round(W / sc0), (int) Math.round(H / sc0)));
                 win.setContentPane(c);
-                win.pack();
-                Dimension sc = Toolkit.getDefaultToolkit().getScreenSize();
-                win.setLocation((sc.width - win.getWidth()) / 2, (sc.height - win.getHeight()) / 2);
+                if (full) {
+                    win.setUndecorated(true);
+                    win.setBounds(win.getGraphicsConfiguration().getBounds());
+                } else {
+                    win.pack();
+                    Dimension sc = Toolkit.getDefaultToolkit().getScreenSize();
+                    win.setLocation((sc.width - win.getWidth()) / 2, (sc.height - win.getHeight()) / 2);
+                }
                 List<java.awt.Image> icons = new ArrayList<>();
                 for (String n : new String[] { "16", "32", "64", "128", "256" })
                     try (InputStream in = UpdateSplash.class.getResourceAsStream("/icon/" + n + ".png")) { if (in != null) icons.add(javax.imageio.ImageIO.read(in)); } catch (Throwable ignored) { }
@@ -118,6 +124,16 @@ final class UpdateSplash {
             note("no loading window: " + t);
             win = null;
         }
+    }
+
+    static boolean full;
+    static boolean full() {
+        java.nio.file.Path dir = new File(".").toPath();
+        try { dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir(); } catch (Throwable ignored) { }
+        try {
+            List<String> l = Files.readAllLines(dir.resolve("options.txt"), StandardCharsets.UTF_8);
+            return l.contains("fullscreen:true") && l.contains("startInFullscreen:true");
+        } catch (Exception e) { return false; }
     }
 
     static int[] geometry() {
@@ -353,7 +369,8 @@ final class UpdateSplash {
     static void put_here(File h) {
         int[] g = UpdateSplash.geometry();
         if (h == null || g == null) return;
-        try { Files.write(h.toPath(), (ProcessHandle.current().pid() + " " + g[0] + " " + g[1] + " " + g[2] + " " + g[3] + " " + g[4] + " 0").getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) { }
+        if (full) g = new int[] { -1, -1, -1, -1, 0 };
+        try { Files.write(h.toPath(), (ProcessHandle.current().pid() + " " + g[0] + " " + g[1] + " " + g[2] + " " + g[3] + " " + g[4] + (full ? " 1" : " 0")).getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) { }
     }
 
     static void let_front() {

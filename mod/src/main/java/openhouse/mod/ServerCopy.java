@@ -88,7 +88,7 @@ public final class ServerCopy {
         return o == NONE ? null : (Plan) o;
     }
 
-    static final String CACHE_V = "# openhouse server copies 2";
+    static final String CACHE_V = "# openhouse server copies 3";
 
     @SuppressWarnings("unchecked")
     static void load_cache() {
@@ -254,7 +254,7 @@ public final class ServerCopy {
                 if (b != null && cant_load(b)) p.drop_entry.add(cls);
                 else if (b != null) startups.add(cls);
             }
-            for (String cls : startups) if (!p.drop_entry.contains(cls)) dead_ends(z, cls, p);
+            for (String cls : startups) if (!p.drop_entry.contains(cls)) { dead_ends(z, cls, p); unverifiable(z, cls, p.strip); }
             poisoned(z, p);
 
             for (java.util.Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
@@ -315,7 +315,75 @@ public final class ServerCopy {
             if (c != null && walk_client(p, c, true)) out.add(name);
             return false;
         });
+        Map<String, Set<String>> v = new LinkedHashMap<>();
+        unverifiable(z, cls, v);
+        for (Set<String> s : v.values()) out.addAll(s);
         return out;
+    }
+
+    static void unverifiable(ZipFile z, String cls, Map<String, Set<String>> strip) throws IOException {
+        String file = cls.replace('.', '/') + ".class";
+        byte[] b = ClientCode.bytes(z, file);
+        ClientCode.Pool p = b == null ? null : ClientCode.pool(b);
+        if (p == null || cant_load(b)) return;
+        methods(p, b, (name, desc, acc, at) -> {
+            if (name.startsWith("<") || (acc & 0x0500) != 0) return false;
+            byte[] c = code_at(p, b, at);
+            if (c != null && mismatch(p, c, desc)) strip.computeIfAbsent(file, k -> new LinkedHashSet<>()).add(name);
+            return false;
+        });
+    }
+
+    static boolean mismatch(ClientCode.Pool p, byte[] c, String own) {
+        String top = null;
+        for (int i = 0; i < c.length; ) {
+            int op = c[i] & 0xFF, len = op_len(c, i);
+            if (len <= 0) return false;
+            String made = null, want = null;
+            if (op == 0xb0) want = client_of(own.substring(own.indexOf(')') + 1));
+            if (op == 0xc0 && i + 2 < c.length) made = client_name(ClientCode.className(p, ClientCode.u2(c, i + 1)));
+            if (op >= 0xb2 && op <= 0xb9 && i + 2 < c.length) {
+                int idx = ClientCode.u2(c, i + 1);
+                String d = member_desc(p, idx), n = ClientCode.memberName(p, idx);
+                if (d != null) {
+                    if (op == 0xb2 || op == 0xb4) made = client_of(d);
+                    else if (op == 0xb3 || op == 0xb5) want = client_of(d);
+                    else {
+                        int r = d.indexOf(')');
+                        want = client_of(last_arg(d.substring(1, r)));
+
+                        made = op == 0xb7 && "<init>".equals(n) ? client_name(ClientCode.className(p, idx)) : client_of(d.substring(r + 1));
+                    }
+                }
+            }
+            if (want != null && top != null && !want.equals(top)) return true;
+            top = made;
+            i += len;
+        }
+        return false;
+    }
+
+    static String client_name(String o) { return o != null && o.startsWith(CLIENT) ? o : null; }
+    static String client_of(String d) { return d != null && d.startsWith("L" + CLIENT) && d.endsWith(";") ? d.substring(1, d.length() - 1) : null; }
+
+    static String last_arg(String a) {
+        String last = "";
+        for (int i = 0; i < a.length(); ) {
+            int s = i;
+            while (a.charAt(i) == '[') i++;
+            i = a.charAt(i) == 'L' ? a.indexOf(';', i) + 1 : i + 1;
+            if (i <= 0) return "";
+            last = a.substring(s, i);
+        }
+        return last;
+    }
+
+    static String member_desc(ClientCode.Pool p, int idx) {
+        if (idx <= 0 || idx >= p.tag.length || p.tag[idx] < 9 || p.tag[idx] > 11) return null;
+        int nt = p.b2[idx];
+        if (nt <= 0 || nt >= p.tag.length || p.tag[nt] != 12) return null;
+        int d = p.b2[nt];
+        return d > 0 && d < p.utf8.length ? p.utf8[d] : null;
     }
 
     static byte[] code_at(ClientCode.Pool p, byte[] b, int at) {

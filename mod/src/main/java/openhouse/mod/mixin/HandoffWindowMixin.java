@@ -16,6 +16,9 @@ public abstract class HandoffWindowMixin {
         op.call(w);
     }
 
+    @Inject(method = "updateWindowState", at = @At("HEAD"), cancellable = true, require = 0)
+    private void openhouse$later(CallbackInfo ci) { if (openhouse.mod.Handoff.waiting()) ci.cancel(); }
+
     @Inject(method = "init", at = @At("HEAD"), require = 0)
     private void openhouse$off(CallbackInfo ci) { openhouse.mod.Handoff.lwjgl2_hold(this); }
 

@@ -575,13 +575,14 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 			Player p = me(c);
 			ContainerInventory inv = p.inventory;
 			int slot = inv.getCurrentSlot();
-			ItemStack held = inv.getItem(slot), head = inv.armorInventory[3];
+			int top = openhouse.gate.Gate.v7() ? 3 : 0;
+			ItemStack held = inv.getItem(slot), head = inv.armorInventory[top];
 			if (held == null) { c.getSource().sendMessage(R + "Hold something first."); return 0; }
 			ItemStack one = held.copy();
 			one.stackSize = 1;
 			held.stackSize--;
 			inv.setItem(slot, held.stackSize <= 0 ? null : held);
-			inv.armorInventory[3] = one;
+			inv.armorInventory[top] = one;
 			if (head != null) inv.insertItem(head, true);
 			inv.setChanged();
 			c.getSource().sendMessage(Y + "Nice hat.");

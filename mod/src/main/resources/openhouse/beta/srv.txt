@@ -1,0 +1,4447 @@
+C a a
+F a a I a
+F a b I b
+F a c I c
+C ae ar
+C cq ee
+M cq c (I)I d
+M cq d (I)I e
+C cr eg
+F cr a I a
+C cs ef
+F cs a I a
+F cs b I b
+F cs c I c
+F cs d I d
+F cs e I e
+F cs f I f
+F cs g [B g
+F cs h I h
+C ct ei
+F ct a J a
+F ct b I b
+F ct c I c
+F ct d I d
+F ct e J e
+F ct f J f
+F ct g J g
+F ct h Liq; h
+F ct i I i
+F ct j Ljava/lang/String; j
+F ct k I k
+F ct l Z l
+F ct m I m
+F ct n Z n
+F ct o I o
+M ct a ()Liq; a
+M ct a (I)V d
+M ct a (III)V a
+M ct a (J)V a
+M ct a (Liq;Liq;)V a
+M ct a (Ljava/lang/String;)V a
+M ct a (Ljava/util/List;)Liq; a
+M ct a (Z)V a
+M ct b ()J b
+M ct b (I)V e
+M ct b (J)V b
+M ct b (Z)V b
+M ct c ()I c
+M ct c (I)V f
+M ct d ()I d
+M ct e ()I e
+M ct f ()J f
+M ct g ()J g
+M ct h ()I i
+M ct i ()I k
+M ct j ()Z m
+M ct k ()I n
+M ct l ()Z o
+M ct m ()I p
+N C srv$NetworkListenThread NetworkListenThread
+C cu srv$NetworkListenThread
+N F srv$NetworkListenThread srv$logger Ljava/util/logging/Logger; logger
+F cu a Ljava/util/logging/Logger; srv$logger
+N F srv$NetworkListenThread srv$field_973_b Z field_973_b
+F cu b Z srv$field_973_b
+N F srv$NetworkListenThread srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F cu c Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$NetworkListenThread srv$serverSocket Ljava/net/ServerSocket; serverSocket
+F cu d Ljava/net/ServerSocket; srv$serverSocket
+N F srv$NetworkListenThread srv$networkAcceptThread Ljava/lang/Thread; networkAcceptThread
+F cu e Ljava/lang/Thread; srv$networkAcceptThread
+N F srv$NetworkListenThread srv$field_977_f I field_977_f
+F cu f I srv$field_977_f
+N F srv$NetworkListenThread srv$pendingConnections Ljava/util/ArrayList; pendingConnections
+F cu g Ljava/util/ArrayList; srv$pendingConnections
+N F srv$NetworkListenThread srv$playerList Ljava/util/ArrayList; playerList
+F cu h Ljava/util/ArrayList; srv$playerList
+N M srv$NetworkListenThread srv$handleNetworkListenThread ()V handleNetworkListenThread
+M cu a ()V srv$handleNetworkListenThread
+N M srv$NetworkListenThread srv$func_713_a (Lcu;)Ljava/net/ServerSocket; func_713_a
+M cu a (Lcu;)Ljava/net/ServerSocket; srv$func_713_a
+N M srv$NetworkListenThread srv$func_716_a (Lcu;Lee;)V func_716_a
+M cu a (Lcu;Lee;)V srv$func_716_a
+N M srv$NetworkListenThread srv$addPendingConnection (Lee;)V addPendingConnection
+M cu a (Lee;)V srv$addPendingConnection
+N M srv$NetworkListenThread srv$addPlayer (Lha;)V addPlayer
+M cu a (Lha;)V srv$addPlayer
+N M srv$NetworkListenThread srv$func_712_b (Lcu;)I func_712_b
+M cu b (Lcu;)I srv$func_712_b
+N C srv$NetworkAcceptThread NetworkAcceptThread
+C ld srv$NetworkAcceptThread
+N F srv$NetworkAcceptThread srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F ld a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$NetworkAcceptThread srv$field_985_b Lcu; field_985_b
+F ld b Lcu; srv$field_985_b
+C cw en
+C cx eo
+C cy ep
+F cy a I a
+F cy b I b
+F cy c I c
+F cy d I d
+F cy e Ljava/util/List; e
+F cy f Lit; f
+F cy g Lit; g
+F cy h Lit; h
+F cy i Lit; i
+F cy j Lit; j
+F cy k Lit; k
+F cy l Lit; l
+F cy m Lit; m
+F cy n Lit; n
+F cy o Lit; o
+F cy p Lit; p
+F cy q Lit; q
+F cy r Lit; r
+F cy s Lit; s
+F cy t Lit; t
+F cy u Lit; u
+M cy a ()V a
+C cz eq
+F cz a D a
+F cz b D b
+F cz c D c
+F cz d D d
+F cz e D e
+F cz f D f
+F cz g Ljava/util/List; g
+F cz h I h
+M cz a ()V b
+M cz a (DDD)Lcz; a
+M cz a (DDDDDD)Lcz; a
+M cz a (Lba;)Z a
+M cz a (Lba;Lba;)Lnh; a
+M cz a (Lcz;)Z a
+M cz a (Lcz;D)D a
+M cz b ()Lcz; d
+M cz b (DDD)Lcz; b
+M cz b (DDDDDD)Lcz; b
+M cz b (Lba;)Z b
+M cz b (Lcz;)V b
+M cz b (Lcz;D)D b
+M cz c (DDD)Lcz; c
+M cz c (DDDDDD)Lcz; c
+M cz c (Lba;)Z c
+M cz c (Lcz;D)D c
+M cz d (DDD)Lcz; d
+M cz d (Lba;)Z d
+M cz e (DDD)Lcz; e
+C d d
+F d a I a
+F d b I b
+F d c I c
+F d d I d
+F d e F e
+F d f F f
+F d g F g
+F d h Ld; h
+F d i Z i
+F d j I j
+M d a ()Z a
+M d a (III)I a
+M d a (Ld;)F a
+C da er
+M da a (Ljava/util/Random;)Lfy; a
+M da b (Ljava/util/Random;)Ljava/lang/String; b
+C db eu
+F db a I a
+C dc ev
+N C srv$ServerCommand ServerCommand
+C af srv$ServerCommand
+N F srv$ServerCommand srv$command Ljava/lang/String; command
+F af a Ljava/lang/String; srv$command
+N F srv$ServerCommand srv$commandListener Lmb; commandListener
+F af b Lmb; srv$commandListener
+C dd ew
+F dd a I a
+F dd b I b
+F dd c [[Lhi; c
+F dd d Ldj; d
+C de ey
+F de a Lde; a
+F de b Ljava/util/Map; b
+M de a ()Lde; a
+M de a (I)Lfy; a
+M de a (ILfy;)V a
+M de b ()Ljava/util/Map; b
+C df fa
+F df a I a
+F df b I b
+F df c I c
+F df d I d
+F df e I e
+N C srv$IUpdatePlayerListBox IUpdatePlayerListBox
+C dg srv$IUpdatePlayerListBox
+N M srv$IUpdatePlayerListBox srv$update ()V update
+M dg a ()V srv$update
+C dh fb
+C di fc
+F di a Z a
+C dj fd
+F dj A I A
+F dj B Z B
+F dj C Ljava/util/List; C
+F dj D Ljava/util/List; D
+F dj E Ljava/util/TreeSet; E
+F dj F Ljava/util/Set; F
+F dj G Ljava/util/List; G
+F dj H J H
+F dj I J I
+F dj J Z J
+F dj K Ljava/util/ArrayList; K
+F dj L Z L
+F dj M I M
+F dj N Z N
+F dj O Z O
+F dj P Ljava/util/Set; P
+F dj Q I Q
+F dj R Ljava/util/List; R
+F dj a Z a
+F dj b Ljava/util/List; b
+F dj c Ljava/util/List; c
+F dj d Ljava/util/List; d
+F dj e Ljava/util/List; e
+F dj f I f
+F dj g I g
+F dj h I h
+F dj i F i
+F dj j F j
+F dj k F k
+F dj l F l
+F dj m I m
+F dj n I n
+F dj o Z o
+F dj p I p
+F dj q I q
+F dj r Ljava/util/Random; r
+F dj s Z s
+F dj t Los; t
+F dj u Ljava/util/List; u
+F dj v Lbl; v
+F dj w Lom; w
+F dj x Lct; x
+F dj y Z y
+F dj z Les; z
+M dj a ()Lph; a
+M dj a (DDDD)Lem; a
+M dj a (DDDLjava/lang/String;FF)V a
+M dj a (F)I a
+M dj a (II)I a
+M dj a (IIII)Z b
+M dj a (IIIII)Z a
+M dj a (IIIIII)Z a
+M dj a (IIIIZI)Z a
+M dj a (IIILjh;)V a
+M dj a (IIIZ)I a
+M dj a (J)V a
+M dj a (Lba;Lba;)Lnh; a
+M dj a (Lba;Lba;Z)Lnh; a
+M dj a (Lba;Lba;ZZ)Lnh; a
+M dj a (Lba;Lcz;)F a
+M dj a (Lco;III)I a
+M dj a (Lco;IIII)V a
+M dj a (Lco;IIIIII)V a
+M dj a (Lco;IIIIIIZ)V a
+M dj a (Lcz;)Z a
+M dj a (Lcz;Lhj;)Z a
+M dj a (Lcz;Lhj;Llq;)Z a
+M dj a (Lem;III)Z a
+M dj a (Lem;IIII)V a
+M dj a (Lem;IIIII)V a
+M dj a (Ljava/lang/Class;)I b
+M dj a (Ljava/lang/Class;Lcz;)Ljava/util/List; a
+M dj a (Ljava/lang/Class;Ljava/lang/String;)Lfa; a
+M dj a (Ljava/lang/String;)Lem; a
+M dj a (Ljava/lang/String;DDDDDD)V a
+M dj a (Ljava/lang/String;III)V a
+M dj a (Ljava/lang/String;Lfa;)V a
+M dj a (Ljava/util/Collection;)V a
+M dj a (Ljava/util/List;)V a
+M dj a (Ljp;)V a
+M dj a (Llq;)Z a
+M dj a (Llq;B)V a
+M dj a (Llq;D)Lem; a
+M dj a (Llq;DDDF)Lkh; a
+M dj a (Llq;DDDFZ)Lkh; a
+M dj a (Llq;IIIF)Lcb; a
+M dj a (Llq;Lcz;)Ljava/util/List; a
+M dj a (Llq;Ljava/lang/String;FF)V a
+M dj a (Llq;Llq;F)Lcb; a
+M dj a (Llq;Z)V a
+M dj a (Z)Z a
+M dj a (ZLpj;)V a
+M dj a (ZZ)V a
+M dj b ()Lbl; b
+M dj b (F)F b
+M dj b (II)Lhi; b
+M dj b (IIII)Z c
+M dj b (IIIII)Z b
+M dj b (IIIIII)V b
+M dj b (IIILjh;)V b
+N M fd srv$func_32005_b (J)V func_32005_b
+M dj b (J)V srv$func_32005_b
+M dj b (Lco;IIII)V b
+N M fd srv$func_27069_b (Lcz;)Z func_27069_b
+M dj b (Lcz;)Z srv$func_27069_b
+M dj b (Lcz;Lhj;)Z b
+M dj b (Ljava/lang/String;)I b
+M dj b (Ljava/util/List;)V b
+M dj b (Llq;)Z b
+M dj b (Llq;Lcz;)Ljava/util/List; b
+M dj c ()V c
+M dj c (F)F f
+M dj c (II)Lhi; c
+M dj c (IIII)V d
+M dj c (IIIII)V c
+N M fd srv$getChunkData (IIIIII)[B getChunkData
+M dj c (IIIIII)[B srv$getChunkData
+M dj c (Lcz;)Z b
+M dj c (Llq;)V c
+M dj d ()Z f
+M dj d (F)F g
+M dj d (II)I d
+M dj d (IIII)Z e
+M dj d (IIIII)V d
+M dj d (Lcz;)Z c
+M dj d (Llq;)V d
+M dj e ()V g
+M dj e (II)I e
+M dj e (IIII)Z f
+M dj e (IIIII)V e
+M dj e (Llq;)V e
+M dj f ()Z j
+N M fd srv$findTopSolidBlock (II)I findTopSolidBlock
+M dj f (II)I srv$findTopSolidBlock
+M dj f (III)Z d
+M dj f (IIII)V g
+N M fd srv$removePlayer (Llq;)V removePlayer
+M dj f (Llq;)V srv$removePlayer
+M dj g ()V k
+M dj g (II)Z f
+M dj g (III)Z i
+M dj g (IIII)V h
+M dj g (Llq;)V f
+M dj h ()V l
+M dj h (III)V j
+M dj h (IIII)V i
+M dj i ()V m
+M dj i (III)V k
+M dj i (IIII)Z j
+M dj j ()V n
+M dj j (III)Z l
+M dj j (IIII)Z k
+M dj k ()V r
+M dj k (III)I m
+M dj k (IIII)V l
+M dj l ()J s
+M dj l (III)I n
+M dj m ()J t
+M dj m (III)Z o
+M dj n ()Lay; u
+M dj n (III)F c
+M dj o ()Lbl; w
+M dj o (III)V p
+N M fd srv$getWorldFile ()Lom; getWorldFile
+M dj p ()Lom; srv$getWorldFile
+M dj p (III)Z g
+M dj q ()Lct; x
+M dj q (III)Z r
+M dj r ()V y
+M dj r (III)Z s
+M dj s ()V z
+M dj s (III)Z t
+M dj t ()Z A
+M dj u ()Z B
+M dj v ()Z C
+M dj w ()V D
+M dj x ()V E
+M dj y ()V F
+C v af
+C dk ff
+N C srv$EntityPlayerMP EntityPlayerMP
+C dl srv$EntityPlayerMP
+N F srv$EntityPlayerMP srv$playerNetServerHandler Lha; playerNetServerHandler
+F dl a Lha; srv$playerNetServerHandler
+N F srv$EntityPlayerMP srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F dl b Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$EntityPlayerMP srv$lastHealth I lastHealth
+F dl bL I srv$lastHealth
+N F srv$EntityPlayerMP srv$ticksOfInvuln I ticksOfInvuln
+F dl bM I srv$ticksOfInvuln
+N F srv$EntityPlayerMP srv$playerInventory [Lfy; playerInventory
+F dl bN [Lfy; srv$playerInventory
+N F srv$EntityPlayerMP srv$currentWindowId I currentWindowId
+F dl bO I srv$currentWindowId
+N F srv$EntityPlayerMP srv$itemInWorldManager Lpu; itemInWorldManager
+F dl c Lpu; srv$itemInWorldManager
+N F srv$EntityPlayerMP srv$field_9155_d D field_9155_d
+F dl d D srv$field_9155_d
+N F srv$EntityPlayerMP srv$field_9154_e D field_9154_e
+F dl e D srv$field_9154_e
+N F srv$EntityPlayerMP srv$loadedChunks Ljava/util/List; loadedChunks
+F dl f Ljava/util/List; srv$loadedChunks
+N F srv$EntityPlayerMP srv$field_420_ah Ljava/util/Set; field_420_ah
+F dl g Ljava/util/Set; srv$field_420_ah
+N F srv$EntityPlayerMP srv$isChangingQuantityOnly Z isChangingQuantityOnly
+F dl h Z srv$isChangingQuantityOnly
+N M srv$EntityPlayerMP srv$closeCraftingGui ()V closeCraftingGui
+M dl A ()V srv$closeCraftingGui
+N M srv$EntityPlayerMP srv$func_30002_A ()V func_30002_A
+M dl B ()V srv$func_30002_A
+N M srv$EntityPlayerMP srv$func_30001_B ()V func_30001_B
+M dl C ()V srv$func_30001_B
+N M srv$EntityPlayerMP srv$setMovementType (FFZZFF)V setMovementType
+M dl a (FFZZFF)V srv$setMovementType
+N M srv$EntityPlayerMP srv$func_28017_a (Lcl;)V func_28017_a
+M dl a (Lcl;)V srv$func_28017_a
+N M srv$EntityPlayerMP srv$getTileEntityInfo (Ljh;)V getTileEntityInfo
+M dl a (Ljh;)V srv$getTileEntityInfo
+N M srv$EntityPlayerMP srv$onUpdateEntity (Z)V onUpdateEntity
+M dl a (Z)V srv$onUpdateEntity
+N M srv$EntityPlayerMP srv$getNextWidowId ()V getNextWidowId
+M dl ai ()V srv$getNextWidowId
+N M srv$EntityPlayerMP srv$handleFalling (DZ)V handleFalling
+M dl b (DZ)V srv$handleFalling
+N M srv$EntityPlayerMP srv$getEquipmentInSlot (I)Lfy; getEquipmentInSlot
+M dl c_ (I)Lfy; srv$getEquipmentInSlot
+N M srv$EntityPlayerMP srv$func_20057_k ()V func_20057_k
+M dl o ()V srv$func_20057_k
+N M srv$EntityPlayerMP srv$func_22068_s ()V func_22068_s
+M dl x ()V srv$func_22068_s
+N M srv$EntityPlayerMP srv$updateHeldItem ()V updateHeldItem
+M dl z ()V srv$updateHeldItem
+N C srv$WorldManager WorldManager
+C dm srv$WorldManager
+N F srv$WorldManager srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F dm a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$WorldManager srv$field_28134_b Ldp; field_28134_b
+F dm b Ldp; srv$field_28134_b
+C dn fi
+C do fk
+N C srv$WorldServer WorldServer
+C dp srv$WorldServer
+N F srv$WorldServer srv$chunkProviderServer Lhe; chunkProviderServer
+F dp C Lhe; srv$chunkProviderServer
+N F srv$WorldServer srv$field_819_z Z field_819_z
+F dp D Z srv$field_819_z
+N F srv$WorldServer srv$levelSaving Z levelSaving
+F dp E Z srv$levelSaving
+N F srv$WorldServer srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F dp F Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$WorldServer srv$field_20912_E Lgo; field_20912_E
+F dp G Lgo; srv$field_20912_E
+N M srv$WorldServer srv$func_6158_a (I)Llq; func_6158_a
+M dp a (I)Llq; srv$func_6158_a
+N M srv$WorldServer srv$func_12017_b (Llq;Z)V func_12017_b
+M dp b (Llq;Z)V srv$func_12017_b
+N M srv$WorldServer srv$getTileEntityList (IIIIII)Ljava/util/List; getTileEntityList
+M dp d (IIIIII)Ljava/util/List; srv$getTileEntityList
+N M srv$WorldServer srv$func_30006_w ()V func_30006_w
+M dp w ()V srv$func_30006_w
+C dq fm
+F dq a Ljava/util/logging/Logger; a
+F dq b Ljava/io/File; b
+F dq c Ljava/io/File; c
+F dq d Ljava/io/File; d
+F dq e J e
+M dq a ()Ljava/io/File; a
+N M fm srv$getPlayerData (Ljava/lang/String;)Liq; getPlayerData
+M dq a (Ljava/lang/String;)Liq; srv$getPlayerData
+M dq f ()V d
+C dr fl
+F dr a I a
+F dr b I b
+C ag as
+M ag a (Liq;Ljava/io/DataOutput;)V a
+M ag a (Liq;Ljava/io/OutputStream;)V a
+M ag a (Ljava/io/DataInput;)Liq; a
+M ag a (Ljava/io/InputStream;)Liq; a
+C ds fn
+F ds a I a
+F ds b I b
+F ds c I c
+F ds d I d
+F ds e I e
+C dt fo
+M dt b_ (Ldj;III)V b_
+M dt f (Ldj;IIII)V f
+C du fp
+F du a Ljava/lang/String; a
+F du b [C b
+M du a ()Ljava/lang/String; a
+C dv fr
+F dv a Lfy; a
+C dw fs
+N C srv$PlayerHash PlayerHash
+C dx srv$PlayerHash
+N F srv$PlayerHash srv$hashArray [Lkd; hashArray
+F dx a [Lkd; srv$hashArray
+N F srv$PlayerHash srv$numHashElements I numHashElements
+F dx b I srv$numHashElements
+N F srv$PlayerHash srv$capacity I capacity
+F dx c I srv$capacity
+N F srv$PlayerHash srv$percentUsable F percentUsable
+F dx d F srv$percentUsable
+N F srv$PlayerHash srv$field_950_e I field_950_e
+F dx e I srv$field_950_e
+N M srv$PlayerHash srv$hash (I)I hash
+M dx a (I)I srv$hash
+N M srv$PlayerHash srv$getHashIndex (II)I getHashIndex
+M dx a (II)I srv$getHashIndex
+N M srv$PlayerHash srv$createKey (IJLjava/lang/Object;I)V createKey
+M dx a (IJLjava/lang/Object;I)V srv$createKey
+N M srv$PlayerHash srv$getValueByKey (J)Ljava/lang/Object; getValueByKey
+M dx a (J)Ljava/lang/Object; srv$getValueByKey
+N M srv$PlayerHash srv$add (JLjava/lang/Object;)V add
+M dx a (JLjava/lang/Object;)V srv$add
+N M srv$PlayerHash srv$copyHashTableTo ([Lkd;)V copyHashTableTo
+M dx a ([Lkd;)V srv$copyHashTableTo
+N M srv$PlayerHash srv$resizeTable (I)V resizeTable
+M dx b (I)V srv$resizeTable
+N M srv$PlayerHash srv$remove (J)Ljava/lang/Object; remove
+M dx b (J)Ljava/lang/Object; srv$remove
+N M srv$PlayerHash srv$removeKey (J)Lkd; removeKey
+M dx c (J)Lkd; srv$removeKey
+N M srv$PlayerHash srv$getHashCode (J)I getHashCode
+M dx d (J)I srv$getHashCode
+N M srv$PlayerHash srv$getHashedKey (J)I getHashedKey
+M dx e (J)I srv$getHashedKey
+C dy fv
+F dy a I a
+F dy b Ljava/util/Random; b
+M dy a (Lbl;Ldj;II[B)V a
+M dy a (Ldj;IIII[B)V a
+C dz fw
+F dz a Lpb; a
+F dz b Lhd; b
+F dz c Lgo; c
+F dz d [Ld; d
+M dz a (III)Ld; a
+M dz a (Ld;Ld;)Lcb; a
+M dz a (Llq;DDDF)Lcb; a
+M dz a (Llq;IIIF)Lcb; a
+M dz a (Llq;IIILd;)I a
+M dz a (Llq;IIILd;I)Ld; a
+M dz a (Llq;Ld;Ld;Ld;F)Lcb; a
+M dz a (Llq;Llq;F)Lcb; a
+M dz b (Llq;Ld;Ld;Ld;F)I b
+C e e
+F e a Ljava/util/Random; a
+M e g (Ldj;III)Z h
+C ea fx
+C eb fz
+F eb a I a
+F eb b I b
+F eb c I c
+F eb d I d
+F eb e D e
+F eb f D f
+F eb g D g
+F eb h D h
+F eb i D i
+C ec gb
+F ec a I a
+F ec b I b
+M ec e (I)V e
+M ec s ()Z s
+M ec x ()I v
+C ed gd
+C ah au
+F ah bk [Lna; bk
+N C srv$NetLoginHandler NetLoginHandler
+C ee srv$NetLoginHandler
+N F srv$NetLoginHandler srv$logger Ljava/util/logging/Logger; logger
+F ee a Ljava/util/logging/Logger; srv$logger
+N F srv$NetLoginHandler srv$netManager Ljl; netManager
+F ee b Ljl; srv$netManager
+N F srv$NetLoginHandler srv$finishedProcessing Z finishedProcessing
+F ee c Z srv$finishedProcessing
+N F srv$NetLoginHandler srv$rand Ljava/util/Random; rand
+F ee d Ljava/util/Random; srv$rand
+N F srv$NetLoginHandler srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F ee e Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$NetLoginHandler srv$loginTimer I loginTimer
+F ee f I srv$loginTimer
+N F srv$NetLoginHandler srv$username Ljava/lang/String; username
+F ee g Ljava/lang/String; srv$username
+N F srv$NetLoginHandler srv$packet1login Liv; packet1login
+F ee h Liv; srv$packet1login
+N F srv$NetLoginHandler srv$serverId Ljava/lang/String; serverId
+F ee i Ljava/lang/String; srv$serverId
+N M srv$NetLoginHandler srv$tryLogin ()V tryLogin
+M ee a ()V srv$tryLogin
+N M srv$NetLoginHandler srv$getServerId (Lee;)Ljava/lang/String; getServerId
+M ee a (Lee;)Ljava/lang/String; srv$getServerId
+N M srv$NetLoginHandler srv$setLoginPacket (Lee;Liv;)Liv; setLoginPacket
+M ee a (Lee;Liv;)Liv; srv$setLoginPacket
+N M srv$NetLoginHandler srv$kickUser (Ljava/lang/String;)V kickUser
+M ee a (Ljava/lang/String;)V srv$kickUser
+N M srv$NetLoginHandler srv$getUserAndIPString ()Ljava/lang/String; getUserAndIPString
+M ee b ()Ljava/lang/String; srv$getUserAndIPString
+N M srv$NetLoginHandler srv$doLogin (Liv;)V doLogin
+M ee b (Liv;)V srv$doLogin
+N C srv$ThreadLoginVerifier ThreadLoginVerifier
+C cv srv$ThreadLoginVerifier
+N F srv$ThreadLoginVerifier srv$loginPacket Liv; loginPacket
+F cv a Liv; srv$loginPacket
+N F srv$ThreadLoginVerifier srv$loginHandler Lee; loginHandler
+F cv b Lee; srv$loginHandler
+C ef gj
+F ef a I a
+F ef b I b
+F ef c I c
+F ef d I d
+N C srv$WorldServerMulti WorldServerMulti
+C eg srv$WorldServerMulti
+C eh gi
+F eh a Z a
+F eh b F b
+F eh c F c
+F eh f Z f
+F eh g Z g
+F eh h F h
+F eh i F i
+M eh A ()Z D
+M eh a (Ljava/lang/String;)V a
+M eh a (Z)V a
+M eh b (Z)V b
+M eh c (Llq;F)V c
+M eh c (Z)V c
+M eh d (Z)V d
+M eh x ()Ljava/lang/String; A
+M eh y ()Z B
+M eh z ()Z C
+C ei gk
+F ei a Z a
+M ei c_ (Ldj;III)Z c_
+M ei g (Ldj;III)V h
+C ej gm
+F ej A Lej; A
+F ej B Lej; B
+F ej C Lej; C
+F ej D Lej; D
+F ej E Lej; E
+F ej F Lej; F
+F ej G Lej; G
+F ej H Lej; H
+F ej I Lej; I
+F ej J Lej; J
+F ej K Lej; K
+F ej L Lej; L
+F ej M Lej; M
+F ej N Lej; N
+F ej O Lej; O
+F ej P Lej; P
+F ej Q Lej; Q
+F ej R Lej; R
+F ej S Lej; S
+F ej T Lej; T
+F ej U Lej; U
+F ej V Lej; V
+F ej W Lej; W
+F ej X Lej; X
+F ej Y Lej; Y
+F ej Z Lej; Z
+F ej a I a
+F ej aA Lej; aA
+F ej aB Lej; aB
+F ej aC Lej; aC
+F ej aD Lej; aD
+F ej aE Lej; aE
+F ej aF Lej; aF
+F ej aG Lej; aG
+F ej aH Lej; aH
+F ej aI Lej; aI
+F ej aJ Lej; aJ
+F ej aK Lej; aK
+F ej aL Lej; aL
+F ej aM Lej; aM
+F ej aN Lej; aN
+F ej aO Lej; aO
+F ej aP Lej; aP
+F ej aQ Lej; aQ
+F ej aR Lej; aR
+F ej aS Lej; aS
+F ej aT Lej; aT
+F ej aU Lej; aU
+F ej aV Lej; aV
+F ej aW Lej; aW
+F ej aX Lej; aX
+F ej aY Lej; aY
+F ej aZ Lej; aZ
+F ej aa Lej; aa
+F ej ab Lej; ab
+F ej ac Lej; ac
+F ej ad Lej; ad
+F ej ae Lej; ae
+F ej af Lej; af
+F ej ag Lej; ag
+F ej ah Lej; ah
+F ej ai Lej; ai
+F ej aj Lej; aj
+F ej ak Lej; ak
+F ej al Lej; al
+F ej am Lej; am
+F ej an Lej; an
+F ej ao Lej; ao
+F ej ap Lej; ap
+F ej aq Lej; aq
+F ej ar Lej; ar
+F ej as Lej; as
+F ej at Lej; at
+F ej au Lej; au
+F ej av Lej; av
+F ej aw Lej; aw
+F ej ax Lej; ax
+F ej ay Lej; ay
+F ej az Lej; az
+F ej b Ljava/util/Random; b
+F ej ba Lej; ba
+F ej bb Lol; bb
+F ej bc Las; bc
+F ej bd Lej; bd
+F ej be Lej; be
+F ej bf I bf
+F ej bg I bg
+F ej bh I bh
+F ej bi Z bi
+F ej bj Z bj
+F ej bk Lej; bk
+F ej bl Ljava/lang/String; bl
+F ej c [Lej; c
+F ej d Lej; d
+F ej e Lej; e
+F ej f Lej; f
+F ej g Lej; g
+F ej h Lej; h
+F ej i Lej; i
+F ej j Lej; j
+F ej k Lej; k
+F ej l Lej; l
+F ej m Lej; m
+F ej n Lej; n
+F ej o Lej; o
+F ej p Lej; p
+F ej q Lej; q
+F ej r Lej; r
+F ej s Lej; s
+F ej t Lej; t
+F ej u Lej; u
+F ej v Lej; v
+F ej w Lej; w
+F ej x Lej; x
+F ej y Lej; y
+F ej z Lej; z
+M ej a (Lfy;IIIILhl;)Z a
+M ej a (Lfy;Lna;)F a
+M ej a ()Ljava/lang/String; a
+M ej a (Lfy;Lem;Ldj;IIII)Z a
+N M gm srv$func_28019_b ()Z func_28019_b
+M ej b ()Z srv$func_28019_b
+M ej a (Lfy;Lhl;Lhl;)Z a
+M ej a (Llq;)I a
+M ej a (Lna;)Z a
+M ej a (Lfy;Ldj;Lem;)Lfy; a
+M ej a (II)Lej; a
+M ej a (Lej;)Lej; a
+M ej a (Lfy;Ldj;Llq;IZ)V a
+M ej a (Lfy;Lhl;)V a
+M ej a (Ljava/lang/String;)Lej; a
+M ej a (Z)Lej; a
+M ej b (I)Lej; c
+M ej c ()I d
+M ej c (I)Lej; d
+M ej c (Lfy;Ldj;Lem;)V b
+M ej d ()Z e
+M ej d (I)Lej; e
+M ej e ()I f
+M ej f ()Z g
+M ej g ()Lej; h
+M ej h ()Lej; i
+M ej i ()Z j
+M ej j ()Ljava/lang/String; k
+M ej a (I)I b
+C ek go
+C t ah
+C el gp
+F el a I a
+F el b I b
+F el c I c
+F el d I d
+F el e Lhp; e
+M el a ()Lfy; a
+M el a (I)Lfy; a
+M el a (Lfy;)V a
+N M gp srv$isHere (Lhp;I)Z isHere
+M el a (Lhp;I)Z srv$isHere
+M el b ()Z b
+M el b (Lfy;)Z b
+M el c ()V c
+M el c (Lfy;)V c
+M el d ()I d
+C em gs
+F em A Lay; v
+F em B F w
+F em C F y
+F em D I z
+F em E Z A
+N F gs srv$timeInPortal F timeInPortal
+F em F F srv$timeInPortal
+F em G Lhq; D
+F em a I a
+F em b Lay; b
+F em c Lay; bN
+F em d I bO
+F em i Lfx; c
+F em j Lcl; d
+F em k Lcl; e
+F em l B f
+F em m I g
+F em n F h
+F em o F i
+F em p Z j
+F em q I k
+F em r Ljava/lang/String; l
+F em s I m
+F em t D o
+F em u D p
+F em v D q
+F em w D r
+F em x D s
+F em y D t
+F em z Z u
+M em b (III)V a
+M em a (Lak;)V a
+M em a (Lhp;)V a
+M em a (Lln;)V a
+M em a (Lns;I)V a
+M em a (Lpq;)V a
+M em a (Ljava/lang/String;)V b
+M em b (Llq;I)V b
+M em y ()V r
+M em a (III)Lbw; b
+M em a (Lfy;)V b
+M em a (ZZZ)V a
+M em j_ ()Z F
+M em s ()V E
+M em w ()V J
+M em F ()V D
+M em G ()Lfy; G
+M em H ()V H
+M em M ()Z O
+M em N ()Lay; Q
+M em a (Lay;)V a
+M em a (Ldj;Lay;)Lay; a
+M em a (Lez;)V a
+M em a (Lfy;Z)V a
+M em a (Lhl;Z)V a
+M em a (Lna;)F a
+M em a (Lns;)V a
+M em b (Lfy;)V a
+M em b (Lna;)Z b
+M em c (Llq;)V c
+M em d (Llq;)V d
+M em e (I)V e
+M em h (DDD)V i
+M em i (DDD)V j
+M em i (Llq;)V j
+M em o ()Z am
+C en gw
+C eo gx
+F eo a I a
+F eo b I b
+F eo c I c
+F eo d I d
+F eo e Lfy; e
+C ep gz
+F ep c I c
+C eq ha
+F eq a [[Ljava/lang/String; a
+F eq b [[Ljava/lang/Object; b
+M eq a (Ley;)V a
+C er hb
+C es hc
+F es a Lom; a
+F es b Ljava/util/Map; b
+F es c Ljava/util/List; c
+F es d Ljava/util/Map; d
+M es a ()V a
+M es a (Lfa;)V a
+M es a (Ljava/lang/Class;Ljava/lang/String;)Lfa; a
+M es a (Ljava/lang/String;)I a
+M es a (Ljava/lang/String;Lfa;)V a
+M es b ()V b
+C et hd
+F et e Lgs; e
+F et f D f
+F et g D g
+C eu he
+M eu b (Ldj;IIILjava/util/Random;)V c
+N C srv$ConsoleLogManager ConsoleLogManager
+C ev srv$ConsoleLogManager
+N F srv$ConsoleLogManager srv$logger Ljava/util/logging/Logger; logger
+F ev a Ljava/util/logging/Logger; srv$logger
+N M srv$ConsoleLogManager srv$init ()V init
+M ev a ()V srv$init
+C ew hg
+F ew a J a
+C ex hi
+M ex a (Ljava/io/File;Ljava/util/ArrayList;IILpj;)V a
+M ex a (Ljava/io/File;Ljava/util/ArrayList;Ljava/util/ArrayList;)V a
+M ex a (Ljava/util/ArrayList;IILpj;)V a
+C ey hk
+F ey a Ley; a
+F ey b Ljava/util/List; b
+M ey a ()Ley; a
+M ey a (Lfy;[Ljava/lang/Object;)V a
+M ey a (Lhz;)Lfy; a
+M ey b ()Ljava/util/List; b
+M ey b (Lfy;[Ljava/lang/Object;)V b
+C gx ky
+F gx a Ley; a
+M gx a (Lck;Lck;)I a
+C ez hl
+F ez a Lfy; a
+F ez b I b
+F ez c I c
+F ez d F d
+F ez e I e
+F ez f I f
+C w ai
+F w a S a
+F w b S b
+F w c [B c
+C f g
+C fa hm
+F fa a Ljava/lang/String; a
+F fa b Z b
+M fa a ()V a
+M fa a (Liq;)V a
+M fa a (Z)V a
+M fa b ()Z b
+M fa b (Liq;)V b
+C fb hn
+F fb a [B a
+N C srv$ServerConfigurationManager ServerConfigurationManager
+C fc srv$ServerConfigurationManager
+N F srv$ServerConfigurationManager srv$logger Ljava/util/logging/Logger; logger
+F fc a Ljava/util/logging/Logger; srv$logger
+N F srv$ServerConfigurationManager srv$playerEntities Ljava/util/List; playerEntities
+F fc b Ljava/util/List; srv$playerEntities
+N F srv$ServerConfigurationManager srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F fc c Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$ServerConfigurationManager srv$playerManagerObj [Loo; playerManagerObj
+F fc d [Loo; srv$playerManagerObj
+N F srv$ServerConfigurationManager srv$maxPlayers I maxPlayers
+F fc e I srv$maxPlayers
+N F srv$ServerConfigurationManager srv$bannedPlayers Ljava/util/Set; bannedPlayers
+F fc f Ljava/util/Set; srv$bannedPlayers
+N F srv$ServerConfigurationManager srv$bannedIPs Ljava/util/Set; bannedIPs
+F fc g Ljava/util/Set; srv$bannedIPs
+N F srv$ServerConfigurationManager srv$ops Ljava/util/Set; ops
+F fc h Ljava/util/Set; srv$ops
+N F srv$ServerConfigurationManager srv$whiteListedIPs Ljava/util/Set; whiteListedIPs
+F fc i Ljava/util/Set; srv$whiteListedIPs
+N F srv$ServerConfigurationManager srv$bannedPlayersFile Ljava/io/File; bannedPlayersFile
+F fc j Ljava/io/File; srv$bannedPlayersFile
+N F srv$ServerConfigurationManager srv$ipBanFile Ljava/io/File; ipBanFile
+F fc k Ljava/io/File; srv$ipBanFile
+N F srv$ServerConfigurationManager srv$opFile Ljava/io/File; opFile
+F fc l Ljava/io/File; srv$opFile
+N F srv$ServerConfigurationManager srv$whitelistPlayersFile Ljava/io/File; whitelistPlayersFile
+F fc m Ljava/io/File; srv$whitelistPlayersFile
+N F srv$ServerConfigurationManager srv$playerNBTManagerObj Lfl; playerNBTManagerObj
+F fc n Lfl; srv$playerNBTManagerObj
+N F srv$ServerConfigurationManager srv$whiteListEnforced Z whiteListEnforced
+F fc o Z srv$whiteListEnforced
+N M srv$ServerConfigurationManager srv$getMaxTrackingDistance ()I getMaxTrackingDistance
+M fc a ()I srv$getMaxTrackingDistance
+N M srv$ServerConfigurationManager srv$sendPacketToPlayersAroundPoint (DDDDILgt;)V sendPacketToPlayersAroundPoint
+M fc a (DDDDILgt;)V srv$sendPacketToPlayersAroundPoint
+N M srv$ServerConfigurationManager srv$getPlayerManager (I)Loo; getPlayerManager
+M fc a (I)Loo; srv$getPlayerManager
+N M srv$ServerConfigurationManager srv$markBlockNeedsUpdate (IIII)V markBlockNeedsUpdate
+M fc a (IIII)V srv$markBlockNeedsUpdate
+N M srv$ServerConfigurationManager srv$sentTileEntityToPlayer (IIILjh;)V sentTileEntityToPlayer
+M fc a (IIILjh;)V srv$sentTileEntityToPlayer
+N M srv$ServerConfigurationManager srv$func_28172_a (Ldl;)V func_28172_a
+M fc a (Ldl;)V srv$func_28172_a
+N M srv$ServerConfigurationManager srv$recreatePlayerEntity (Ldl;I)Ldl; recreatePlayerEntity
+M fc a (Ldl;I)Ldl; srv$recreatePlayerEntity
+N M srv$ServerConfigurationManager srv$func_28170_a (Ldl;Ldp;)V func_28170_a
+M fc a (Ldl;Ldp;)V srv$func_28170_a
+N M srv$ServerConfigurationManager srv$login (Lee;Ljava/lang/String;)Ldl; login
+M fc a (Lee;Ljava/lang/String;)Ldl; srv$login
+N M srv$ServerConfigurationManager srv$func_28171_a (Lem;DDDDILgt;)V func_28171_a
+M fc a (Lem;DDDDILgt;)V srv$func_28171_a
+N M srv$ServerConfigurationManager srv$sendPacketToAllPlayers (Lgt;)V sendPacketToAllPlayers
+M fc a (Lgt;)V srv$sendPacketToAllPlayers
+N M srv$ServerConfigurationManager srv$sendPacketToAllPlayersInDimension (Lgt;I)V sendPacketToAllPlayersInDimension
+M fc a (Lgt;I)V srv$sendPacketToAllPlayersInDimension
+N M srv$ServerConfigurationManager srv$banPlayer (Ljava/lang/String;)V banPlayer
+M fc a (Ljava/lang/String;)V srv$banPlayer
+N M srv$ServerConfigurationManager srv$sendPacketToPlayer (Ljava/lang/String;Lgt;)Z sendPacketToPlayer
+M fc a (Ljava/lang/String;Lgt;)Z srv$sendPacketToPlayer
+N M srv$ServerConfigurationManager srv$sendChatMessageToPlayer (Ljava/lang/String;Ljava/lang/String;)V sendChatMessageToPlayer
+M fc a (Ljava/lang/String;Ljava/lang/String;)V srv$sendChatMessageToPlayer
+N M srv$ServerConfigurationManager srv$setPlayerManager ([Ldp;)V setPlayerManager
+M fc a ([Ldp;)V srv$setPlayerManager
+N M srv$ServerConfigurationManager srv$onTick ()V onTick
+M fc b ()V srv$onTick
+N M srv$ServerConfigurationManager srv$readPlayerDataFromFile (Ldl;)V readPlayerDataFromFile
+M fc b (Ldl;)V srv$readPlayerDataFromFile
+N M srv$ServerConfigurationManager srv$pardonPlayer (Ljava/lang/String;)V pardonPlayer
+M fc b (Ljava/lang/String;)V srv$pardonPlayer
+N M srv$ServerConfigurationManager srv$getPlayerList ()Ljava/lang/String; getPlayerList
+M fc c ()Ljava/lang/String; srv$getPlayerList
+N M srv$ServerConfigurationManager srv$playerLoggedIn (Ldl;)V playerLoggedIn
+M fc c (Ldl;)V srv$playerLoggedIn
+N M srv$ServerConfigurationManager srv$banIP (Ljava/lang/String;)V banIP
+M fc c (Ljava/lang/String;)V srv$banIP
+N M srv$ServerConfigurationManager srv$savePlayerStates ()V savePlayerStates
+M fc d ()V srv$savePlayerStates
+N M srv$ServerConfigurationManager srv$func_613_b (Ldl;)V func_613_b
+M fc d (Ldl;)V srv$func_613_b
+N M srv$ServerConfigurationManager srv$pardonIP (Ljava/lang/String;)V pardonIP
+M fc d (Ljava/lang/String;)V srv$pardonIP
+N M srv$ServerConfigurationManager srv$getWhiteListedIPs ()Ljava/util/Set; getWhiteListedIPs
+M fc e ()Ljava/util/Set; srv$getWhiteListedIPs
+N M srv$ServerConfigurationManager srv$playerLoggedOut (Ldl;)V playerLoggedOut
+M fc e (Ldl;)V srv$playerLoggedOut
+N M srv$ServerConfigurationManager srv$opPlayer (Ljava/lang/String;)V opPlayer
+M fc e (Ljava/lang/String;)V srv$opPlayer
+N M srv$ServerConfigurationManager srv$reloadWhiteList ()V reloadWhiteList
+M fc f ()V srv$reloadWhiteList
+N M srv$ServerConfigurationManager srv$sendPlayerToOtherDimension (Ldl;)V sendPlayerToOtherDimension
+M fc f (Ldl;)V srv$sendPlayerToOtherDimension
+N M srv$ServerConfigurationManager srv$deopPlayer (Ljava/lang/String;)V deopPlayer
+M fc f (Ljava/lang/String;)V srv$deopPlayer
+N M srv$ServerConfigurationManager srv$readBannedPlayers ()V readBannedPlayers
+M fc g ()V srv$readBannedPlayers
+N M srv$ServerConfigurationManager srv$func_30008_g (Ldl;)V func_30008_g
+M fc g (Ldl;)V srv$func_30008_g
+N M srv$ServerConfigurationManager srv$isAllowedToLogin (Ljava/lang/String;)Z isAllowedToLogin
+M fc g (Ljava/lang/String;)Z srv$isAllowedToLogin
+N M srv$ServerConfigurationManager srv$writeBannedPlayers ()V writeBannedPlayers
+M fc h ()V srv$writeBannedPlayers
+N M srv$ServerConfigurationManager srv$isOp (Ljava/lang/String;)Z isOp
+M fc h (Ljava/lang/String;)Z srv$isOp
+N M srv$ServerConfigurationManager srv$loadBannedList ()V loadBannedList
+M fc i ()V srv$loadBannedList
+N M srv$ServerConfigurationManager srv$getPlayerEntity (Ljava/lang/String;)Ldl; getPlayerEntity
+M fc i (Ljava/lang/String;)Ldl; srv$getPlayerEntity
+N M srv$ServerConfigurationManager srv$saveBannedList ()V saveBannedList
+M fc j ()V srv$saveBannedList
+N M srv$ServerConfigurationManager srv$sendChatMessageToAllOps (Ljava/lang/String;)V sendChatMessageToAllOps
+M fc j (Ljava/lang/String;)V srv$sendChatMessageToAllOps
+N M srv$ServerConfigurationManager srv$loadOps ()V loadOps
+M fc k ()V srv$loadOps
+N M srv$ServerConfigurationManager srv$addToWhiteList (Ljava/lang/String;)V addToWhiteList
+M fc k (Ljava/lang/String;)V srv$addToWhiteList
+N M srv$ServerConfigurationManager srv$saveOps ()V saveOps
+M fc l ()V srv$saveOps
+N M srv$ServerConfigurationManager srv$removeFromWhiteList (Ljava/lang/String;)V removeFromWhiteList
+M fc l (Ljava/lang/String;)V srv$removeFromWhiteList
+N M srv$ServerConfigurationManager srv$loadWhiteList ()V loadWhiteList
+M fc m ()V srv$loadWhiteList
+N M srv$ServerConfigurationManager srv$saveWhiteList ()V saveWhiteList
+M fc n ()V srv$saveWhiteList
+C fd ho
+F fd a I a
+C fe hq
+F fe a I a
+F fe b I b
+F fe c Lfy; c
+N C srv$EntityTrackerEntry EntityTrackerEntry
+C ff srv$EntityTrackerEntry
+N F srv$EntityTrackerEntry srv$trackedEntity Llq; trackedEntity
+F ff a Llq; srv$trackedEntity
+N F srv$EntityTrackerEntry srv$trackingDistanceThreshold I trackingDistanceThreshold
+F ff b I srv$trackingDistanceThreshold
+N F srv$EntityTrackerEntry srv$field_9234_e I field_9234_e
+F ff c I srv$field_9234_e
+N F srv$EntityTrackerEntry srv$encodedPosX I encodedPosX
+F ff d I srv$encodedPosX
+N F srv$EntityTrackerEntry srv$encodedPosY I encodedPosY
+F ff e I srv$encodedPosY
+N F srv$EntityTrackerEntry srv$encodedPosZ I encodedPosZ
+F ff f I srv$encodedPosZ
+N F srv$EntityTrackerEntry srv$encodedRotationYaw I encodedRotationYaw
+F ff g I srv$encodedRotationYaw
+N F srv$EntityTrackerEntry srv$encodedRotationPitch I encodedRotationPitch
+F ff h I srv$encodedRotationPitch
+N F srv$EntityTrackerEntry srv$lastTrackedEntityMotionX D lastTrackedEntityMotionX
+F ff i D srv$lastTrackedEntityMotionX
+N F srv$EntityTrackerEntry srv$lastTrackedEntityMotionY D lastTrackedEntityMotionY
+F ff j D srv$lastTrackedEntityMotionY
+N F srv$EntityTrackerEntry srv$lastTrackedEntityMotionZ D lastTrackedEntityMotionZ
+F ff k D srv$lastTrackedEntityMotionZ
+N F srv$EntityTrackerEntry srv$updateCounter I updateCounter
+F ff l I srv$updateCounter
+N F srv$EntityTrackerEntry srv$playerEntitiesUpdated Z playerEntitiesUpdated
+F ff m Z srv$playerEntitiesUpdated
+N F srv$EntityTrackerEntry srv$trackedPlayers Ljava/util/Set; trackedPlayers
+F ff n Ljava/util/Set; srv$trackedPlayers
+N F srv$EntityTrackerEntry srv$lastTrackedEntityPosX D lastTrackedEntityPosX
+F ff o D srv$lastTrackedEntityPosX
+N F srv$EntityTrackerEntry srv$lastTrackedEntityPosY D lastTrackedEntityPosY
+F ff p D srv$lastTrackedEntityPosY
+N F srv$EntityTrackerEntry srv$lastTrackedEntityPosZ D lastTrackedEntityPosZ
+F ff q D srv$lastTrackedEntityPosZ
+N F srv$EntityTrackerEntry srv$firstUpdateDone Z firstUpdateDone
+F ff r Z srv$firstUpdateDone
+N F srv$EntityTrackerEntry srv$shouldSendMotionUpdates Z shouldSendMotionUpdates
+F ff s Z srv$shouldSendMotionUpdates
+N F srv$EntityTrackerEntry srv$field_28165_t I field_28165_t
+F ff t I srv$field_28165_t
+N M srv$EntityTrackerEntry srv$sendDestroyEntityPacketToTrackedPlayers ()V sendDestroyEntityPacketToTrackedPlayers
+M ff a ()V srv$sendDestroyEntityPacketToTrackedPlayers
+N M srv$EntityTrackerEntry srv$removeFromTrackedPlayers (Ldl;)V removeFromTrackedPlayers
+M ff a (Ldl;)V srv$removeFromTrackedPlayers
+N M srv$EntityTrackerEntry srv$sendPacketToTrackedPlayers (Lgt;)V sendPacketToTrackedPlayers
+M ff a (Lgt;)V srv$sendPacketToTrackedPlayers
+N M srv$EntityTrackerEntry srv$updatePlayerList (Ljava/util/List;)V updatePlayerList
+M ff a (Ljava/util/List;)V srv$updatePlayerList
+N M srv$EntityTrackerEntry srv$getSpawnPacket ()Lgt; getSpawnPacket
+M ff b ()Lgt; srv$getSpawnPacket
+N M srv$EntityTrackerEntry srv$updatePlayerEntity (Ldl;)V updatePlayerEntity
+M ff b (Ldl;)V srv$updatePlayerEntity
+N M srv$EntityTrackerEntry srv$sendPacketToTrackedPlayersAndTrackedEntity (Lgt;)V sendPacketToTrackedPlayersAndTrackedEntity
+M ff b (Lgt;)V srv$sendPacketToTrackedPlayersAndTrackedEntity
+N M srv$EntityTrackerEntry srv$updatePlayerEntities (Ljava/util/List;)V updatePlayerEntities
+M ff b (Ljava/util/List;)V srv$updatePlayerEntities
+N M srv$EntityTrackerEntry srv$removeTrackedPlayerSymmetric (Ldl;)V removeTrackedPlayerSymmetric
+M ff c (Ldl;)V srv$removeTrackedPlayerSymmetric
+C aa al
+C aj ay
+C fg hu
+F fg a Lhj; a
+C fj ic
+C fk ie
+N C srv$IPlayerFileData IPlayerFileData
+C fl srv$IPlayerFileData
+N M srv$IPlayerFileData srv$writePlayerData (Lem;)V writePlayerData
+M fl a (Lem;)V srv$writePlayerData
+N M srv$IPlayerFileData srv$readPlayerData (Lem;)V readPlayerData
+M fl b (Lem;)V srv$readPlayerData
+C fm ig
+F fm a D a
+F fm b D b
+F fm c D c
+F fm d D d
+F fm e F e
+F fm f F f
+F fm g Z g
+F fm h Z h
+F fm i Z i
+C x aj
+C fn ih
+F fn a [B a
+F fn b Ljava/util/Random; b
+F fn c Ldj; c
+F fn d [I d
+F fn e I e
+F fn f I f
+F fn g D g
+F fn h D h
+F fn i D i
+F fn j D j
+F fn k D k
+F fn l I l
+F fn m I m
+F fn n I n
+F fn o [[I o
+M fn e ()Z e
+M fn a ()V a
+M fn a (I)F a
+M fn a (III)V a
+M fn a (IIIFBI)V a
+M fn a ([I[I)I a
+M fn a ([I[II)V a
+M fn b ()V b
+M fn b (I)F b
+M fn c ()V c
+M fn c (I)Z c
+M fn d ()V d
+C fo ij
+F fo a Ljava/lang/String; a
+M fo a (B)Lfo; a
+M fo a (Lfo;Ljava/io/DataOutput;)V a
+M fo a (Ljava/lang/String;)Lfo; a
+M fo b ()Ljava/lang/String; b
+M fo b (B)Ljava/lang/String; b
+M fo b (Ljava/io/DataInput;)Lfo; b
+M fo a ()B a
+M fo a (Ljava/io/DataInput;)V a
+M fo a (Ljava/io/DataOutput;)V a
+C fp ii
+F fp a Lcb; a
+F fp d Llq; d
+F fp e Z e
+M fp B ()V E
+M fp C ()Z F
+M fp F ()Llq; G
+M fp a (Lcb;)V a
+M fp c (Llq;)V c
+M fp a (Llq;F)V a
+M fp o ()Llq; g_
+M fp b (Llq;F)V b
+M fp w ()Z e_
+M fp a (III)F a
+C fq in
+F fq a [F a
+M fq a (D)F a
+M fq a (DD)D a
+M fq a (F)F a
+M fq b (D)I b
+M fq b (F)F b
+M fq c (F)F c
+M fq d (F)I d
+M fq e (F)F e
+C fr iq
+F fr A Ljava/lang/String; A
+F fr B I B
+F fr C I C
+F fr D I D
+F fr E I E
+F fr F [Lfr; F
+F fr a Lfr; a
+F fr b Lfr; b
+F fr c Lfr; c
+F fr d Lfr; d
+F fr e Lfr; e
+F fr f Lfr; f
+F fr g Lfr; g
+F fr h Lfr; h
+F fr i Lfr; i
+F fr j Lfr; j
+F fr k Lfr; k
+F fr l Lfr; l
+F fr m Lfr; m
+F fr n Lfr; n
+F fr o Lfr; o
+F fr p Lfr; p
+F fr q Lfr; q
+F fr r Lfr; r
+F fr s Lfr; s
+F fr t Lfr; t
+F fr u Lfr; u
+F fr v Lfr; v
+F fr w Lfr; w
+F fr x Lfr; x
+F fr y Lfr; y
+F fr z I z
+C fs ir
+C ft is
+F ft a I a
+F ft b I b
+F ft c I c
+F ft d [Lfy; d
+F ft e Lfy; e
+M ft a (Lhz;IIZ)Z a
+C fu it
+F fu a Lhz; a
+F fu b Lhp; b
+F fu c Ldj; c
+F fu h I h
+F fu i I i
+F fu j I j
+C ak az
+F ak a [Lfy; a
+F ak b Ljava/util/Random; b
+M ak b ()Lfy; b
+C fv iu
+F fv b I b
+F fv c I c
+F fv d B d
+F fv e B e
+F fv f [B f
+F fv g I g
+F fv h Ljava/util/List; h
+F fv i Ljava/util/List; i
+F fv j Ljava/util/Map; j
+M fv a (III)V a
+M fv a (Lem;Lfy;)V a
+N M iu srv$func_28154_a (Lfy;Ldj;Lem;)[B func_28154_a
+M fv a (Lfy;Ldj;Lem;)[B srv$func_28154_a
+C ai ax
+F ai a B a
+F ai b B b
+F ai c B c
+F ai d B d
+F ai e Lfv; e
+C lm si
+F lm a Lem; a
+F lm b [I b
+F lm c [I c
+F lm d Lfv; d
+F lm e I e
+F lm f I f
+N F si srv$field_28121_g [B field_28121_g
+F lm g [B srv$field_28121_g
+N M si srv$func_28118_a (Lfy;)[B func_28118_a
+M lm a (Lfy;)[B srv$func_28118_a
+C fw iw
+F fw a I a
+F fw b I b
+F fw c Ljava/lang/String; c
+F fw d I d
+C fx ix
+F fx a [Lfy; a
+F fx b [Lfy; b
+F fx c I c
+F fx d Lem; d
+F fx e Z e
+F fx f Lfy; f
+M fx a (Lfy;)Z a
+M fx a (Llq;)I a
+M fx a (Llr;)Llr; a
+M fx a (Lna;)F a
+M fx b ()Lfy; b
+M fx b (I)Z c
+M fx b (Lfy;)V b
+M fx b (Llr;)V b
+M fx b (Lna;)Z b
+M fx c (I)V e
+M fx c (Lfy;)Z c
+M fx d (I)I f
+M fx d (Lfy;)I d
+N M ix srv$func_25054_e ()I func_25054_e
+M fx e ()I srv$func_25054_e
+M fx e (Lfy;)I e
+M fx f ()V e
+M fx g ()I f
+M fx h ()V g
+M fx j ()Lfy; i
+M fx k ()I j
+C fy iz
+F fy a I a
+F fy b I b
+F fy c I c
+F fy d I d
+M fy a ()Lej; a
+M fy a (I)Lfy; a
+M fy a (IIIILem;)V a
+M fy a (ILlq;)V a
+M fy a (Ldj;Lem;)Lfy; a
+M fy a (Ldj;Llq;IZ)V a
+M fy a (Lem;)V a
+M fy a (Lem;Ldj;IIII)Z a
+M fy a (Lfy;)Z a
+M fy a (Lfy;Lfy;)Z a
+M fy a (Lhl;)V a
+M fy a (Lhl;Lem;)V a
+M fy a (Liq;)Liq; a
+M fy a (Llq;)I a
+M fy a (Lna;)F a
+M fy b ()I c
+M fy b (I)V b
+M fy b (Ldj;Lem;)V b
+M fy b (Lfy;)Lfy; b
+M fy b (Liq;)V b
+M fy b (Lna;)Z b
+M fy c ()Z d
+M fy c (Lfy;)Z c
+M fy d ()Z e
+M fy d (Lfy;)Z d
+M fy e ()Z f
+M fy f ()Z g
+M fy g ()I h
+M fy h ()I i
+M fy i ()I j
+M fy j ()Lfy; k
+C fz jb
+C g h
+F g a I a
+M g b (I)I c
+C ga jc
+F ga a Ljava/util/Map; a
+F ga b Ljava/util/Map; b
+F ga c Ljava/util/Map; c
+F ga d Ljava/util/Map; d
+M ga a (Liq;Ldj;)Llq; a
+M ga a (Ljava/lang/Class;Ljava/lang/String;I)V a
+M ga a (Ljava/lang/String;Ldj;)Llq; a
+M ga a (Llq;)I a
+M ga b (Llq;)Ljava/lang/String; b
+C z ak
+M z a_ (Ldj;III)Z a_
+C gb jd
+F gb a Lmp; a
+F gb b Lmp; b
+F gb c Lmp; c
+F gb d [D d
+F gb e [D e
+F gb f [D f
+F gb g [D g
+F gb h [D h
+F gb i [[I i
+F gb j Ljava/util/Random; j
+F gb k Lmp; k
+F gb l Lmp; l
+F gb m Lmp; m
+F gb n Lmp; n
+F gb o Lmp; o
+F gb p Ldj; p
+F gb q [D q
+F gb r [D r
+F gb s [D s
+F gb t [D t
+F gb u Ldy; u
+F gb v [Lgs; v
+F gb w [D w
+M gb a (II[B[Lgs;)V a
+M gb a (II[B[Lgs;[D)V a
+M gb a ([DIIIIII)[D a
+C gc jf
+F gc a I a
+F gc b B b
+C gd jg
+F gd a Lgd; a
+F gd b Lgd; b
+F gd c [Lgd; c
+C ge jj
+F ge a [I a
+F ge b [I b
+F ge c [[I c
+C gf jm
+F gf g B g
+F gf h Lmo; h
+F gf i Ljava/util/List; i
+F gf a I a
+F gf b B b
+F gf c I c
+F gf d I d
+F gf e I e
+F gf f B f
+C gg jl
+F gg A Lns; A
+F gg B Lns; B
+F gg C [Lns; C
+F gg D [Lns; D
+F gg E [Lns; E
+F gg F [Lns; F
+F gg G Z G
+F gg H Z H
+F gg a Ljava/util/Map; a
+F gg b Ljava/util/List; b
+F gg c Ljava/util/List; c
+F gg d Ljava/util/List; d
+F gg e Ljava/util/List; e
+F gg f Lns; f
+F gg g Lns; g
+F gg h Lns; h
+F gg i Lns; i
+F gg j Lns; j
+F gg k Lns; k
+F gg l Lns; l
+F gg m Lns; m
+F gg n Lns; n
+F gg o Lns; o
+F gg p Lns; p
+F gg q Lns; q
+F gg r Lns; r
+F gg s Lns; s
+F gg t Lns; t
+F gg u Lns; u
+F gg v Lns; v
+F gg w Lns; w
+F gg x Lns; x
+F gg y Lns; y
+F gg z Lns; z
+M gg a ()V a
+M gg a (Ljava/lang/String;I)[Lns; a
+M gg a ([Lns;)V a
+M gg a ([Lns;II)V a
+M gg a ([Lns;Ljava/lang/String;III)[Lns; a
+M gg b ()V b
+M gg b ([Lns;Ljava/lang/String;III)[Lns; b
+M gg c ()V c
+M gg d ()V d
+C al bc
+F al a I a
+C gh jp
+F gh a Z a
+C gi jq
+F gi a Z a
+F gi b Z b
+M gi a (ILdj;IIIZ)Z a
+M gi c (I)I d
+M gi c (Ldj;IIILem;)I c
+M gi d (I)Z e
+M gi f (Ldj;IIII)Z f
+M gi g (Ldj;III)V h
+M gi h (Ldj;IIII)Z h
+M gi i (Ldj;IIII)Z i
+C gj jr
+M gj g (Ldj;III)Z h
+C gk js
+F gk a [Lfy; a
+C gl ju
+F gl a I a
+F gl b I b
+C gm jv
+F gm a I a
+F gm b I b
+F gm c I c
+F gm d I d
+F gm e I e
+C gn jw
+C am be
+F am a I a
+C go jx
+F go a [Log; a
+F go b I b
+F go c I c
+F go d F d
+F go e I e
+M go a ()V a
+M go a (I)Ljava/lang/Object; a
+M go a (II)I a
+M go a (IILjava/lang/Object;I)V a
+M go a (ILjava/lang/Object;)V a
+M go a ([Log;)V a
+N M jx srv$containsItem (I)Z containsItem
+M go b (I)Z srv$containsItem
+N M jx srv$lookupEntry (I)Log; lookupEntry
+M go c (I)Log; srv$lookupEntry
+M go d (I)Ljava/lang/Object; b
+M go e (I)Log; c
+M go f (I)I d
+M go g (I)I e
+M go h (I)V f
+C gp jy
+M gp a (Ley;)V a
+C gq jz
+F gq a I a
+F gq b I b
+F gq c I c
+F gq d I d
+F gq e I e
+C gr kb
+F gr a I a
+F gr b [Lfy; b
+C gs kd
+F gs a Lgs; a
+F gs b Lgs; b
+F gs c Lgs; c
+F gs d Lgs; d
+F gs e Lgs; e
+F gs f Lgs; f
+F gs g Lgs; g
+F gs h Lgs; h
+F gs i Lgs; i
+F gs j Lgs; j
+F gs k Lgs; k
+F gs l Lgs; l
+F gs m Lgs; m
+F gs n Ljava/lang/String; n
+F gs o I o
+F gs p B p
+F gs q B q
+F gs r I r
+F gs s Ljava/util/List; s
+F gs t Ljava/util/List; t
+F gs u Ljava/util/List; u
+F gs v Z v
+F gs w Z w
+F gs x [Lgs; x
+M gs a ()V a
+M gs a (DD)Lgs; a
+M gs a (FF)Lgs; a
+M gs a (I)Lgs; a
+M gs a (Lhh;)Ljava/util/List; a
+M gs a (Ljava/lang/String;)Lgs; a
+M gs b ()Lgs; b
+M gs b (I)Lgs; b
+M gs c ()Z c
+M gs d ()Z d
+M gs e ()Lgs; e
+M gs a (Ljava/util/Random;)Ljm; a
+C gt ki
+F gt a Ljava/util/Map; a
+F gt b Ljava/util/Map; b
+F gt c Ljava/util/Set; c
+F gt d Ljava/util/Set; d
+F gt e Ljava/util/HashMap; e
+F gt f I f
+F gt j J j
+F gt k Z k
+M gt a ()I a
+M gt a (I)Lgt; a
+M gt a (IZZLjava/lang/Class;)V a
+M gt a (Lgt;Ljava/io/DataOutputStream;)V a
+M gt a (Ljava/io/DataInputStream;I)Ljava/lang/String; a
+M gt a (Ljava/io/DataInputStream;Z)Lgt; a
+M gt a (Ljava/lang/String;Ljava/io/DataOutputStream;)V a
+M gt b ()I c
+M gt a (Ljava/io/DataInputStream;)V a
+M gt a (Ljava/io/DataOutputStream;)V a
+M gt a (Lme;)V a
+C gu km
+F gu a [Ljava/lang/String; a
+F gu bk [I bk
+C an bf
+M an a ()V a
+M an a (Ldj;II)Lhi; a
+M an a (Ldj;Lhi;)V a
+M an b ()V b
+M an b (Ldj;Lhi;)V b
+C gv ks
+C gw kt
+F gw a I a
+N C srv$GuiStatsComponent GuiStatsComponent
+C gy srv$GuiStatsComponent
+N F srv$GuiStatsComponent srv$memoryUse [I memoryUse
+F gy a [I srv$memoryUse
+N F srv$GuiStatsComponent srv$updateCounter I updateCounter
+F gy b I srv$updateCounter
+N F srv$GuiStatsComponent srv$displayStrings [Ljava/lang/String; displayStrings
+F gy c [Ljava/lang/String; srv$displayStrings
+N M srv$GuiStatsComponent srv$updateStats ()V updateStats
+M gy a ()V srv$updateStats
+N M srv$GuiStatsComponent srv$update (Lgy;)V update
+M gy a (Lgy;)V srv$update
+N C srv$GuiStatsListener GuiStatsListener
+C hm srv$GuiStatsListener
+N F srv$GuiStatsListener srv$statsComponent Lgy; statsComponent
+F hm a Lgy; srv$statsComponent
+C gz la
+C h k
+N C srv$NetServerHandler NetServerHandler
+C ha srv$NetServerHandler
+N F srv$NetServerHandler srv$logger Ljava/util/logging/Logger; logger
+F ha a Ljava/util/logging/Logger; srv$logger
+N F srv$NetServerHandler srv$netManager Ljl; netManager
+F ha b Ljl; srv$netManager
+N F srv$NetServerHandler srv$connectionClosed Z connectionClosed
+F ha c Z srv$connectionClosed
+N F srv$NetServerHandler srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F ha d Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$NetServerHandler srv$playerEntity Ldl; playerEntity
+F ha e Ldl; srv$playerEntity
+N F srv$NetServerHandler srv$field_15_f I field_15_f
+F ha f I srv$field_15_f
+N F srv$NetServerHandler srv$field_22004_g I field_22004_g
+F ha g I srv$field_22004_g
+N F srv$NetServerHandler srv$playerInAirTime I playerInAirTime
+F ha h I srv$playerInAirTime
+N F srv$NetServerHandler srv$field_22003_h Z field_22003_h
+F ha i Z srv$field_22003_h
+N F srv$NetServerHandler srv$lastPosX D lastPosX
+F ha j D srv$lastPosX
+N F srv$NetServerHandler srv$lastPosY D lastPosY
+F ha k D srv$lastPosY
+N F srv$NetServerHandler srv$lastPosZ D lastPosZ
+F ha l D srv$lastPosZ
+N F srv$NetServerHandler srv$hasMoved Z hasMoved
+F ha m Z srv$hasMoved
+N F srv$NetServerHandler srv$field_10_k Ljava/util/Map; field_10_k
+F ha n Ljava/util/Map; srv$field_10_k
+N M srv$NetServerHandler srv$handlePackets ()V handlePackets
+M ha a ()V srv$handlePackets
+N M srv$NetServerHandler srv$teleportTo (DDDFF)V teleportTo
+M ha a (DDDFF)V srv$teleportTo
+N M srv$NetServerHandler srv$kickPlayer (Ljava/lang/String;)V kickPlayer
+M ha a (Ljava/lang/String;)V srv$kickPlayer
+N M srv$NetServerHandler srv$getNumChunkDataPackets ()I getNumChunkDataPackets
+M ha b ()I srv$getNumChunkDataPackets
+N M srv$NetServerHandler srv$sendPacket (Lgt;)V sendPacket
+M ha b (Lgt;)V srv$sendPacket
+N M srv$NetServerHandler srv$handleSlashCommand (Ljava/lang/String;)V handleSlashCommand
+M ha c (Ljava/lang/String;)V srv$handleSlashCommand
+C hb ld
+F hb a Ljava/io/File; a
+C hc le
+M hc a (Ldj;IIIZ)V a
+M hc c (I)V d
+M hc d (I)I e
+M hc e (I)Z f
+C hd lf
+F hd a [Ld; a
+F hd b I b
+M hd a ()V a
+M hd a (I)V a
+M hd a (Ld;)Ld; a
+M hd a (Ld;F)V a
+M hd b ()Ld; b
+M hd b (I)V b
+M hd c ()Z c
+N C srv$ChunkProviderServer ChunkProviderServer
+C he srv$ChunkProviderServer
+N F srv$ChunkProviderServer srv$chunkLoadOverride Z chunkLoadOverride
+F he a Z srv$chunkLoadOverride
+N F srv$ChunkProviderServer srv$field_725_a Ljava/util/Set; field_725_a
+F he b Ljava/util/Set; srv$field_725_a
+N F srv$ChunkProviderServer srv$dummyChunk Lhi; dummyChunk
+F he c Lhi; srv$dummyChunk
+N F srv$ChunkProviderServer srv$serverChunkGenerator Lbl; serverChunkGenerator
+F he d Lbl; srv$serverChunkGenerator
+N F srv$ChunkProviderServer srv$field_729_d Lan; field_729_d
+F he e Lan; srv$field_729_d
+N F srv$ChunkProviderServer srv$id2ChunkMap Ljava/util/Map; id2ChunkMap
+F he f Ljava/util/Map; srv$id2ChunkMap
+N F srv$ChunkProviderServer srv$field_727_f Ljava/util/List; field_727_f
+F he g Ljava/util/List; srv$field_727_f
+N F srv$ChunkProviderServer srv$world Ldp; world
+F he h Ldp; srv$world
+N M srv$ChunkProviderServer srv$func_375_a (Lhi;)V func_375_a
+M he a (Lhi;)V srv$func_375_a
+N M srv$ChunkProviderServer srv$func_373_b (Lhi;)V func_373_b
+M he b (Lhi;)V srv$func_373_b
+N M srv$ChunkProviderServer srv$func_374_c (II)V func_374_c
+M he d (II)V srv$func_374_c
+N M srv$ChunkProviderServer srv$func_4063_e (II)Lhi; func_4063_e
+M he e (II)Lhi; srv$func_4063_e
+C hf lh
+C hg li
+C hh lk
+F hh a Lhh; a
+F hh b Lhh; b
+F hh c Lhh; c
+F hh d Ljava/lang/Class; d
+F hh e I e
+F hh f Lhj; f
+F hh g Z g
+F hh h [Lhh; h
+M hh a ()Ljava/lang/Class; a
+M hh b ()I b
+M hh c ()Lhj; c
+M hh d ()Z d
+C hi lm
+F hi a Z a
+F hi b [B b
+F hi c Z c
+F hi d Ldj; d
+F hi e Lob; e
+F hi f Lob; f
+F hi g Lob; g
+F hi h [B h
+F hi i I i
+F hi j I j
+F hi k I k
+F hi l Ljava/util/Map; l
+F hi m [Ljava/util/List; m
+F hi n Z n
+F hi o Z o
+F hi p Z p
+F hi q Z q
+F hi r J r
+M hi a ()V a
+M hi a (II)Z a
+M hi a (III)I a
+M hi a (IIII)Z a
+M hi a (IIIII)Z a
+M hi a (IIILjh;)V a
+M hi a (J)Ljava/util/Random; a
+M hi a (Lco;III)I a
+M hi a (Lco;IIII)V a
+M hi a (Ljava/lang/Class;Lcz;Ljava/util/List;)V a
+M hi a (Ljh;)V a
+M hi a (Llq;)V a
+M hi a (Llq;I)V a
+M hi a (Llq;Lcz;Ljava/util/List;)V a
+M hi a (Z)Z a
+N M lm srv$getChunkData ([BIIIIIII)I getChunkData
+M hi a ([BIIIIIII)I srv$getChunkData
+M hi b ()V c
+M hi b (II)I b
+M hi b (III)I b
+M hi b (IIII)V b
+M hi b (Llq;)V b
+M hi c ()V d
+M hi c (III)Z c
+M hi c (IIII)I c
+M hi d ()V e
+M hi d (III)Ljh; d
+M hi e ()V f
+M hi e (III)V e
+M hi f ()V g
+M hi g ()Z h
+M hi c (II)V c
+M hi f (III)V f
+M hi g (III)V g
+M hi h ()V i
+C ao bg
+C hj ln
+F hj A Lhj; A
+F hj B Lhj; B
+F hj C Lcm; C
+F hj D Z D
+F hj E Z E
+F hj F Z F
+F hj G Z G
+F hj H I H
+F hj a Lhj; a
+F hj b Lhj; b
+F hj c Lhj; c
+F hj d Lhj; d
+F hj e Lhj; e
+F hj f Lhj; f
+F hj g Lhj; g
+F hj h Lhj; h
+F hj i Lhj; i
+F hj j Lhj; j
+F hj k Lhj; k
+F hj l Lhj; l
+F hj m Lhj; m
+F hj n Lhj; n
+F hj o Lhj; o
+F hj p Lhj; p
+F hj q Lhj; q
+F hj r Lhj; r
+F hj s Lhj; s
+F hj t Lhj; t
+F hj u Lhj; u
+F hj v Lhj; v
+F hj w Lhj; w
+F hj x Lhj; x
+F hj y Lhj; y
+F hj z Lhj; z
+M hj d ()Z d
+M hj e ()Z e
+M hj f ()Lhj; f
+M hj g ()Z g
+M hj h ()Z h
+M hj i ()Z i
+M hj j ()I j
+M hj k ()Lhj; k
+M hj l ()Lhj; l
+M hj m ()Lhj; m
+M hj n ()Lhj; n
+M hj o ()Lhj; o
+M hj a ()Z a
+M hj b ()Z b
+M hj c ()Z c
+C hk lp
+C hl ls
+F hl H I E
+F hl I F F
+F hl J F G
+F hl K F H
+F hl L F I
+F hl M F J
+F hl N F K
+F hl O F L
+F hl P F M
+F hl Q Z N
+F hl R Ljava/lang/String; O
+F hl S Z P
+F hl T F Q
+F hl U Ljava/lang/String; R
+F hl V F S
+F hl W I T
+F hl X F U
+F hl Y Z V
+F hl Z F W
+F hl a I a
+F hl aA F ax
+F hl aB F ay
+F hl aC Z az
+F hl aD F aA
+F hl aE F aB
+F hl aF I aC
+F hl aa F X
+F hl ab I Y
+F hl ac I Z
+F hl ad I aa
+F hl ae I ab
+F hl af F ac
+F hl ag I ad
+F hl ah I ae
+F hl ai F af
+F hl aj F ag
+F hl ak Z ah
+F hl al I ai
+F hl am F aj
+F hl an F ak
+F hl ao F al
+F hl ap F am
+F hl aq I an
+F hl ar D ao
+F hl as D ap
+F hl at D aq
+F hl au D ar
+F hl av D as
+F hl aw F at
+F hl ax I au
+F hl ay I av
+F hl az F aw
+F hl b Llq; b
+M hl c_ ()V f_
+M hl g ()Ljava/lang/String; g
+M hl h ()Ljava/lang/String; j_
+M hl i ()Ljava/lang/String; i
+M hl j ()I j
+M hl k ()F k
+M hl l ()I l
+M hl Q ()V T
+M hl S ()V V
+M hl U ()V X
+M hl V ()Z Y
+M hl W ()Llq; Z
+M hl X ()V aa
+M hl a (Llq;FF)V a
+M hl a (Llq;IDD)V a
+M hl b (F)Lba; f
+M hl b (FFF)F b
+M hl e (Llq;)Z e
+M hl p ()Z p
+M hl q ()V q
+M hl b_ ()Z d_
+M hl d ()Z d
+M hl e ()I e
+M hl v ()V o
+M hl a (Llq;)V b
+M hl b (I)V c
+M hl h_ ()Z u
+M hl u ()I x
+M hl D ()Z y
+M hl L ()Z N
+M hl O ()V R
+M hl a (FF)V a_
+M hl c (I)V b
+C hn lv
+F hn a I a
+C ho lu
+C hp lw
+M hp i ()V y_
+M hp a ()I a
+M hp a (II)Lfy; a
+M hp a (ILfy;)V a
+M hp a_ (Lem;)Z a_
+M hp c ()Ljava/lang/String; c
+M hp d ()I d
+M hp d_ (I)Lfy; f_
+C hq lx
+F hq a I a
+F hq b Lem; b
+F hq c Llq; c
+F hq d I d
+F hq e I e
+F hq f I f
+F hq g I g
+F hq h Z h
+F hq i I i
+F hq j I j
+F hq k I k
+F hq l I l
+F hq m D m
+F hq n D n
+F hq o D o
+F hq p D p
+F hq q D q
+M hq a (DDDFF)V a
+M hq h ()I k
+C hr ly
+C hs lz
+C ht ma
+F ht a I a
+F ht b I b
+F ht c Ljava/lang/Object; c
+F ht d Z d
+M ht a ()I a
+M ht a (Ljava/lang/Object;)V a
+M ht a (Z)V a
+M ht b ()Ljava/lang/Object; b
+M ht c ()I c
+N M ma srv$getWatching ()Z getWatching
+M ht d ()Z srv$getWatching
+C hu mf
+F hu a I a
+F hu b Ljava/lang/String; b
+F hu c I c
+F hu d I d
+F hu e I e
+F hu f B f
+F hu g B g
+F hu h I h
+C hv mi
+F hv a J a
+C hw mn
+F hw a I a
+C o aa
+F o a Lhz; a
+F o b Lhp; b
+F o c Z c
+C js pv
+F js d I d
+F js e Lo; e
+C ap bi
+C hx mo
+C hy mp
+F hy a Ljava/lang/String; a
+C hz mq
+F hz a [Lfy; a
+F hz b I b
+F hz c Lcl; c
+M hz b (II)Lfy; b
+N C srv$PlayerListBox PlayerListBox
+C i srv$PlayerListBox
+N F srv$PlayerListBox srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F i a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$PlayerListBox srv$updateCounter I updateCounter
+F i b I srv$updateCounter
+C ia mr
+C aq bj
+F aq a Ljava/lang/Class; a
+F aq b I b
+C ib ms
+F ib a I a
+F ib b I b
+C ic mt
+C id mv
+F id a I a
+F id b I b
+F id c I c
+C ie mx
+C if nd
+F if a I a
+F if b I b
+F if c I c
+F if d I d
+F if e B e
+F if f B f
+F if g B g
+F if h I h
+F if i I i
+F if l I l
+C ig ne
+C ih ng
+M ih a (Ley;)V a
+C ar bk
+F ar a [I a
+F ar c I c
+M ar g (Ldj;III)V h
+C ii nh
+F ii a Lii; a
+F ii b Ljava/util/Properties; b
+M ii a ()Lii; a
+M ii a (Ljava/lang/String;)Ljava/lang/String; a
+M ii a (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; a
+C ij ni
+M ij d_ (Ldj;III)V d_
+M ij h (Ldj;III)F i
+C ik nk
+C il nl
+M il a (Ljava/lang/String;)Z a
+M il a (Ljava/lang/String;Lpj;)Z a
+C im nm
+F im a I a
+F im b I b
+C in nr
+F in b Z b
+C io ns
+F io a I a
+F io b I b
+C as bl
+C ip nt
+C iq nu
+F iq a Ljava/util/Map; a
+M iq a (Ljava/lang/String;B)V a
+M iq a (Ljava/lang/String;D)V a
+M iq a (Ljava/lang/String;F)V a
+M iq a (Ljava/lang/String;I)V a
+M iq a (Ljava/lang/String;J)V a
+M iq a (Ljava/lang/String;Lfo;)V a
+M iq a (Ljava/lang/String;Liq;)V a
+M iq a (Ljava/lang/String;Ljava/lang/String;)V a
+M iq a (Ljava/lang/String;S)V a
+M iq a (Ljava/lang/String;Z)V a
+M iq a (Ljava/lang/String;[B)V a
+M iq b (Ljava/lang/String;)Z b
+M iq c ()Ljava/util/Collection; c
+M iq c (Ljava/lang/String;)B c
+M iq d (Ljava/lang/String;)S d
+M iq e (Ljava/lang/String;)I e
+M iq f (Ljava/lang/String;)J f
+M iq g (Ljava/lang/String;)F g
+M iq h (Ljava/lang/String;)D h
+M iq i (Ljava/lang/String;)Ljava/lang/String; i
+M iq j (Ljava/lang/String;)[B j
+M iq k (Ljava/lang/String;)Liq; k
+M iq l (Ljava/lang/String;)Llr; l
+M iq m (Ljava/lang/String;)Z m
+C ir nv
+F ir a I a
+F ir b J b
+M ir a (I)V a
+C is nx
+M is i (Ldj;III)V j
+M is j (Ldj;III)Z k
+C it ny
+F it a I a
+F it b I b
+F it c Lit; c
+F it d Lfy; d
+F it l Ljava/lang/String; l
+F it m Z n
+M it a ()Lit; a
+M it b ()Lit; b
+M it c ()Lit; c
+C iu oa
+C iv nz
+F iv a I a
+F iv b Ljava/lang/String; b
+F iv c J c
+F iv d B d
+C at bn
+C iw od
+M iw a (Ley;)V a
+C ix of
+F ix a I a
+F ix b I b
+C iy og
+F iy a Ljava/lang/String; a
+F iy b Lhp; b
+F iy c Lhp; c
+C iz oi
+M iz g (Ldj;III)I h
+M iz h (Ldj;III)Z i
+C j l
+C ja oj
+F ja a I a
+F ja b S b
+F ja c Z c
+C jb ok
+F jb a Ljava/util/Set; a
+F jb b Lhi; b
+F jb c Lbl; c
+F jb d Lan; d
+F jb e Ljava/util/Map; e
+F jb f Ljava/util/List; f
+F jb g Ldj; g
+M jb a (Lhi;)V a
+M jb b (Lhi;)V b
+M jb d (II)Lhi; d
+C jc om
+F jc a I a
+F jc b [Z b
+F jc c [I c
+M jc b (Ldj;IIIII)I b
+M jc f (Ldj;IIII)I f
+M jc h (Ldj;IIII)V h
+M jc i (Ldj;III)V j
+M jc j (Ldj;III)[Z k
+M jc k (Ldj;III)Z l
+M jc l (Ldj;III)Z m
+C jd oq
+M jd a (Ldj;IIIZ)V a
+M jd c (I)V d
+M jd d (I)Z e
+C je or
+C jf ot
+C jg ou
+C jh ow
+F jh a Ljava/util/Map; a
+F jh b Ljava/util/Map; b
+F jh d Ldj; d
+F jh e I e
+F jh f I f
+F jh g I g
+F jh h Z h
+M jh i ()V y_
+M jh a (Ljava/lang/Class;Ljava/lang/String;)V a
+M jh c (Liq;)Ljh; c
+M jh e ()I e
+N M ow srv$getDescriptionPacket ()Lgt; getDescriptionPacket
+M jh f ()Lgt; srv$getDescriptionPacket
+M jh g ()Z g
+M jh h ()V i
+M jh j ()V j
+M jh g_ ()V n_
+M jh a (Liq;)V a
+M jh b (Liq;)V b
+C ji ox
+F ji a B a
+C au bm
+F au a Lln; a
+F au b I b
+F au c I c
+F au h I h
+C jj pc
+F jj a Z a
+M jj a (Ldj;IIIIZI)Z a
+M jj a (Ldj;IIIZ)V a
+M jj a (Ldj;IIIZII)Z a
+M jj a (Ljj;)Z a
+M jj c (I)Z d
+M jj f ()Z i
+M jj g (Ldj;III)Z h
+C nq vo
+F nq a Ljj; a
+F nq b Ldj; b
+F nq c I c
+F nq d I d
+F nq e I e
+F nq f Z f
+F nq g Ljava/util/List; g
+M nq a ()V a
+M nq a (I)V a
+M nq a (III)Z a
+M nq a (Lnq;)I a
+M nq a (Loa;)Lnq; a
+M nq a (ZZ)V a
+M nq b ()I b
+M nq b (III)Z b
+M nq b (Lnq;)Z b
+M nq c (III)Z c
+M nq c (Lnq;)Z c
+M nq d (Lnq;)V d
+C jk pe
+F jk a Ljava/lang/String; a
+C jl pf
+F jl a Ljava/lang/Object; a
+F jl b I b
+F jl c I c
+F jl d [I d
+F jl e [I e
+F jl f I f
+F jl g Ljava/lang/Object; g
+F jl h Ljava/net/Socket; h
+F jl i Ljava/net/SocketAddress; i
+F jl j Ljava/io/DataInputStream; j
+F jl k Ljava/io/DataOutputStream; k
+F jl l Z l
+F jl m Ljava/util/List; m
+F jl n Ljava/util/List; n
+F jl o Ljava/util/List; o
+F jl p Lme; p
+F jl q Z q
+F jl r Ljava/lang/Thread; r
+F jl s Ljava/lang/Thread; s
+F jl t Z t
+F jl u Ljava/lang/String; u
+F jl v [Ljava/lang/Object; v
+F jl w I w
+F jl x I x
+F jl y I y
+M jl a ()V a
+M jl a (Lgt;)V a
+M jl a (Ljava/lang/Exception;)V a
+M jl a (Ljava/lang/String;[Ljava/lang/Object;)V a
+M jl a (Ljl;)Z a
+M jl a (Ljl;Ljava/lang/Exception;)V a
+N M pf srv$setNetHandler (Lme;)V setNetHandler
+M jl a (Lme;)V srv$setNetHandler
+M jl b ()V b
+M jl b (Ljl;)Z b
+N M pf srv$getRemoteAddress ()Ljava/net/SocketAddress; getRemoteAddress
+M jl c ()Ljava/net/SocketAddress; srv$getRemoteAddress
+M jl c (Ljl;)Z c
+M jl d ()V c
+M jl d (Ljl;)Z d
+N M pf srv$getNumChunkDataPackets ()I getNumChunkDataPackets
+M jl e ()I srv$getNumChunkDataPackets
+M jl e (Ljl;)Ljava/io/DataOutputStream; e
+M jl f ()Z d
+M jl f (Ljl;)Z f
+M jl g ()Z e
+M jl g (Ljl;)Ljava/lang/Thread; g
+M jl h (Ljl;)Ljava/lang/Thread; h
+C oz xl
+F oz a Ljl; a
+C ox xh
+F ox a Ljl; a
+C ow xg
+F ow a Ljl; a
+C oy xj
+F oy a Ljl; a
+C jm pg
+M jm a (Ldj;Ljava/util/Random;III)Z a
+M jm a (DDD)V a
+C jn ph
+M jn f (Ldj;IIII)V f
+C jo pk
+M jo a (II[BDDD)V a
+M jo a (II[BDDDFFFIID)V a
+C jp pm
+M jp a ()V e
+M jp a (III)V a
+M jp a (IIIIII)V b
+M jp a (IIILjh;)V a
+M jp a (Lem;IIIII)V a
+M jp a (Ljava/lang/String;DDDDDD)V a
+M jp a (Ljava/lang/String;DDDFF)V a
+M jp a (Ljava/lang/String;III)V a
+M jp a (Llq;)V a
+M jp b (Llq;)V b
+C av bo
+C jq pp
+F jq a I a
+C jr pt
+C jt pw
+C ju pz
+C jv qc
+F jv a I a
+C jw qd
+F jw a I a
+C jx qj
+F jx a [B a
+F jx b Ljava/io/File; b
+F jx c Ljava/io/RandomAccessFile; c
+F jx d [I d
+F jx e [I e
+F jx f Ljava/util/ArrayList; f
+F jx g I g
+F jx h J h
+M jx a ()I a
+M jx a (II)Ljava/io/DataInputStream; a
+M jx a (III)V a
+M jx a (II[BI)V a
+M jx a (I[BI)V a
+M jx a (Ljava/lang/String;)V a
+M jx a (Ljava/lang/String;IIILjava/lang/String;)V a
+M jx a (Ljava/lang/String;IILjava/lang/String;)V a
+M jx b ()V b
+M jx b (II)Ljava/io/DataOutputStream; b
+M jx b (III)V b
+M jx b (Ljava/lang/String;)V b
+M jx b (Ljava/lang/String;IILjava/lang/String;)V b
+M jx c (II)Z c
+M jx d (II)Z d
+M jx e (II)I e
+C fh hz
+F fh a Ljx; a
+F fh b I b
+F fh c I c
+C jy qk
+C jz ql
+F jz a F a
+F jz b F b
+F jz c Z c
+F jz d Z d
+F jz e F e
+F jz f F f
+N M ql srv$func_22031_c ()F func_22031_c
+M jz c ()F srv$func_22031_c
+N M ql srv$func_22029_d ()F func_22029_d
+M jz d ()F srv$func_22029_d
+N M ql srv$func_22028_e ()F func_22028_e
+M jz e ()F srv$func_22028_e
+N M ql srv$func_22033_f ()F func_22033_f
+M jz f ()F srv$func_22033_f
+N M ql srv$func_22032_g ()Z func_22032_g
+M jz g ()Z srv$func_22032_g
+N M ql srv$func_22030_h ()Z func_22030_h
+M jz h ()Z srv$func_22030_h
+C k p
+F k a F a
+C ka qn
+F ka a Lmp; a
+F ka b Lmp; b
+F ka c [D c
+F ka d [D d
+F ka e [D e
+F ka f [D f
+F ka g [D g
+F ka h Ljava/util/Random; h
+F ka i Lmp; i
+F ka j Lmp; j
+F ka k Lmp; k
+F ka l Lmp; l
+F ka m Lmp; m
+F ka n Ldj; n
+F ka o [D o
+F ka p [D p
+F ka q [D q
+F ka r [D r
+F ka s Ldy; s
+M ka a (II[B)V a
+M ka a ([DIIIIII)[D a
+M ka b (II[B)V b
+C kb qp
+F kb a B a
+C kc qr
+N C srv$PlayerHashEntry PlayerHashEntry
+C kd srv$PlayerHashEntry
+N F srv$PlayerHashEntry srv$key J key
+F kd a J srv$key
+N F srv$PlayerHashEntry srv$value Ljava/lang/Object; value
+F kd b Ljava/lang/Object; srv$value
+N F srv$PlayerHashEntry srv$nextEntry Lkd; nextEntry
+F kd c Lkd; srv$nextEntry
+N F srv$PlayerHashEntry srv$field_1026_d I field_1026_d
+F kd d I srv$field_1026_d
+N M srv$PlayerHashEntry srv$func_736_a ()J func_736_a
+M kd a ()J srv$func_736_a
+N M srv$PlayerHashEntry srv$func_735_b ()Ljava/lang/Object; func_735_b
+M kd b ()Ljava/lang/Object; srv$func_735_b
+C ke qs
+F ke a I a
+F ke b I b
+F ke c I c
+F ke d S d
+F ke e Lfy; e
+F ke f Z f
+C aw bp
+F aw a I a
+F aw b D b
+F aw c D c
+F aw d D d
+F aw e I e
+F aw f I f
+F aw g Llq; g
+F aw h I h
+M aw a (DDDD)Z a
+C kf qv
+F kf a I a
+F kf b I b
+F kf c I c
+F kf d I d
+F kf e Lfr; e
+F kf f I f
+M kf b (I)V b
+M kf c (I)F c
+M kf h ()Z k
+C kg qw
+F kg a I a
+M kg h ()V k
+C kh qx
+F kh a Z a
+F kh b D b
+F kh c D c
+F kh d D d
+F kh e Llq; e
+F kh f F f
+F kh g Ljava/util/Set; g
+F kh h Ljava/util/Random; h
+F kh i Ldj; i
+M kh a ()V a
+M kh a (Z)V a
+C ki qy
+F ki a I a
+F ki b I b
+F ki c I c
+F ki d I d
+F ki e J e
+F ki f J f
+F ki g J g
+M ki a (J)Lki; a
+M ki a (Lki;)I a
+C kj qz
+C kk rb
+C ab am
+F ab d [I d
+F ab a D a
+F ab b D b
+F ab c D c
+M ab a (DDD)D a
+M ab a (IDD)D a
+M ab a (IDDD)D a
+M ab a ([DDDDIIIDDDD)V a
+M ab b (DDD)D b
+M ab a (DD)D a
+C kl rd
+C km rc
+F km a I a
+F km b I b
+F km c I c
+C kn rg
+F kn a I a
+F kn b I b
+F kn c I c
+F kn d I d
+F kn e B e
+F kn f B f
+C ko ri
+M ko g (Ldj;III)V h
+C kp rh
+C ax bq
+C kq rj
+F kq a Ljava/util/Map; a
+M kq a ()V a
+M kq a (Ljava/io/File;II)Ljx; a
+M kq b (Ljava/io/File;II)I b
+M kq c (Ljava/io/File;II)Ljava/io/DataInputStream; c
+M kq d (Ljava/io/File;II)Ljava/io/DataOutputStream; d
+C kr rk
+F kr a I a
+C ks rl
+F ks a I a
+C kt rm
+F kt a D a
+F kt b D b
+F kt c D c
+F kt d F d
+F kt e Ljava/util/Set; e
+C ku rn
+C kv rp
+M kv b (Lpb;III)I c
+M kv c (I)F d
+M kv c (Lpb;III)Lba; e
+M kv g (Ldj;III)I h
+M kv h (Ldj;III)V i
+M kv i (Ldj;III)V j
+C ay br
+F ay a I a
+F ay b I b
+F ay c I c
+M ay a (III)D a
+M ay a (Lay;)I a
+C kw rs
+F kw a Ljava/util/regex/Pattern; a
+C kx rt
+F kx a Lkx; a
+F kx b Lkx; b
+F kx c Lkx; c
+F kx d [Lkx; d
+N C srv$PropertyManager PropertyManager
+C ky srv$PropertyManager
+N F srv$PropertyManager srv$logger Ljava/util/logging/Logger; logger
+F ky a Ljava/util/logging/Logger; srv$logger
+N F srv$PropertyManager srv$serverProperties Ljava/util/Properties; serverProperties
+F ky b Ljava/util/Properties; srv$serverProperties
+N F srv$PropertyManager srv$serverPropertiesFile Ljava/io/File; serverPropertiesFile
+F ky c Ljava/io/File; srv$serverPropertiesFile
+N M srv$PropertyManager srv$generateNewProperties ()V generateNewProperties
+M ky a ()V srv$generateNewProperties
+N M srv$PropertyManager srv$getIntProperty (Ljava/lang/String;I)I getIntProperty
+M ky a (Ljava/lang/String;I)I srv$getIntProperty
+N M srv$PropertyManager srv$getStringProperty (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String; getStringProperty
+M ky a (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String; srv$getStringProperty
+N M srv$PropertyManager srv$getBooleanProperty (Ljava/lang/String;Z)Z getBooleanProperty
+M ky a (Ljava/lang/String;Z)Z srv$getBooleanProperty
+N M srv$PropertyManager srv$saveProperties ()V saveProperties
+M ky b ()V srv$saveProperties
+N M srv$PropertyManager srv$setProperty (Ljava/lang/String;Z)V setProperty
+M ky b (Ljava/lang/String;Z)V srv$setProperty
+C kz ru
+C l s
+F l a I a
+F l b I b
+F l c I c
+F l d I d
+C la rv
+F la a I a
+C lb rw
+M lb a_ ()Ljh; a_
+C az bs
+F az a Z a
+M az g (Ldj;III)V h
+M az h (Ldj;III)V i
+C lc rx
+C le ry
+C lf rz
+C lg sa
+C lh sb
+C li se
+F li a I a
+F li b I b
+F li c Z c
+C b b
+F b a Lb; a
+F b b Ljava/util/Map; b
+M b a (I)Ljava/lang/String; a
+C lj sf
+C lk sg
+C ll sh
+F ll a Lak; a
+C ln sk
+F ln a I a
+F ln b I b
+F ln c I c
+F ln i [Lfy; i
+M ln a (Lfy;)I a
+M ln k ()Z b
+M ln l ()V k
+M ln m ()Z l
+C lo sm
+F lo a Z a
+F lo b Ljava/util/Set; b
+M lo a (Ldj;IIIIII)V a
+M lo c (Lpb;IIII)Z e
+M lo f (Ldj;IIII)I f
+M lo g (Ldj;III)V h
+M lo h (Ldj;III)V i
+C lp sl
+F lp a Z a
+F lp b I b
+F lp c Lhl; c
+F lp d I d
+F lp e I e
+F lp f I f
+F lp g I g
+F lp h I h
+F lp i Z i
+F lp j I j
+F lp k I k
+M lp a (DDDFF)V a
+C ba bt
+F ba a D a
+F ba b D b
+F ba c D c
+F ba d Ljava/util/List; d
+F ba e I e
+M ba a ()V b
+M ba a (DDD)Lba; a
+M ba a (Lba;)D c
+M ba a (Lba;D)Lba; a
+M ba b ()Lba; c
+M ba b (DDD)Lba; b
+M ba b (Lba;)D d
+M ba b (Lba;D)Lba; b
+M ba c ()D d
+M ba c (DDD)Lba; c
+M ba c (Lba;D)Lba; c
+M ba d (DDD)D d
+M ba e (DDD)Lba; e
+C lq sn
+F lq a I a
+F lq aG I aD
+F lq aH D aE
+F lq aI Z aF
+F lq aJ Llq; aG
+F lq aK Llq; aH
+F lq aL Ldj; aI
+F lq aM D aJ
+F lq aN D aK
+F lq aO D aL
+F lq aP D aM
+F lq aQ D aN
+F lq aR D aO
+F lq aS D aP
+F lq aT D aQ
+F lq aU D aR
+F lq aV F aS
+F lq aW F aT
+F lq aX F aU
+F lq aY F aV
+F lq aZ Lcz; aW
+F lq b I b
+F lq bA Z bx
+F lq bB I by
+F lq bC I bz
+F lq bD Z bC
+F lq bE Lmo; bD
+F lq bF F bE
+F lq bG Z bF
+F lq bH I bG
+F lq bI I bH
+F lq bJ I bI
+F lq bK Z bM
+F lq ba Z aX
+F lq bb Z aY
+F lq bc Z aZ
+F lq bd Z ba
+F lq be Z bb
+F lq bf Z bc
+F lq bg Z bd
+F lq bh Z be
+F lq bi F bf
+F lq bj F bg
+F lq bk F bh
+F lq bl F bi
+F lq bm F bj
+F lq bn F bk
+F lq bo D bl
+F lq bp D bm
+F lq bq D bn
+F lq br F bo
+F lq bs F bp
+F lq bt Z bq
+F lq bu F br
+F lq bv Ljava/util/Random; bs
+F lq bw I bt
+F lq bx I bu
+F lq by I bv
+F lq bz I bw
+F lq c Z c
+F lq d D d
+F lq e D e
+M lq b ()V b
+M lq R ()V U
+M lq T ()Z W
+M lq Y ()V ab
+M lq Z ()Lba; ac
+M lq b (FF)V b
+M lq b (DDD)V d
+M lq a (Lem;)Z a
+M lq a (FFF)V a
+M lq a (IIF)Lez; a
+M lq a (IZ)V b
+M lq a (Lfy;F)Lez; a
+M lq a (Lhj;)Z a
+M lq a ([D)Llr; a
+M lq a ([F)Llr; a
+M lq aa ()Lmo; ad
+M lq ab ()V ae
+M lq ac ()Z af
+M lq ad ()Z ag
+M lq ae ()Z ah
+M lq af ()V ai
+M lq ag ()Ljava/lang/String; aj
+M lq b (DDDFF)V b
+M lq b (II)Lez; b
+M lq c (DDD)V e
+M lq c (DDDFF)V c
+M lq c (FF)V c
+M lq c (Liq;)Z c
+M lq d (DDD)Z f
+M lq d (I)Z d
+M lq d (Liq;)V d
+M lq e (DDD)D g
+M lq e (Liq;)V e
+N M sn srv$setSneaking (Z)V setSneaking
+M lq e (Z)V srv$setSneaking
+M lq f (DDD)D h
+M lq f (Llq;)F f
+M lq g (Llq;)D g
+M lq h (Llq;)V h
+M lq b (Lem;)V b
+M lq a (Llq;I)Z a
+M lq l_ ()Z h_
+M lq m ()D m
+M lq n ()Z n
+M lq a (Liq;)V a
+M lq b (Liq;)V b
+M lq m_ ()V w_
+M lq a (DDD)V b
+M lq g (DDD)Z c
+M lq ah ()Z t
+M lq a (DZ)V a
+M lq a (Ldj;)V a
+M lq b (Llq;)V i
+N M sn srv$getInventory ()[Lfy; getInventory
+M lq i_ ()[Lfy; srv$getInventory
+M lq t ()F w
+M lq a_ (Llq;)Lcz; a
+M lq d_ ()Z i_
+M lq e_ ()Lcz; f
+M lq f ()V l_
+M lq a (Lc;)V a
+M lq E ()V s_
+M lq I ()D I
+M lq J ()V K
+M lq K ()Z L
+M lq P ()V S
+M lq a (F)V b
+M lq a (Lhl;)V a
+M lq c (Llq;I)V c
+M lq a (I)V a
+M lq f_ ()Z k_
+M lq c (F)F a
+C lr sp
+F lr a Ljava/util/List; a
+F lr b B b
+M lr a (I)Lfo; a
+M lr a (Lfo;)V a
+M lr c ()I c
+C ls so
+F ls a I a
+F ls b I b
+F ls c I c
+F ls d I d
+F ls e I e
+F ls f I f
+F ls g I g
+F ls h I h
+F ls i I i
+C lt sq
+M lt a (II[BDDD)V a
+M lt a (II[BDDDFFFIID)V a
+C lu ss
+F lu a Lna; a
+C lv st
+F lv a Lco; a
+F lv b I b
+F lv c I c
+F lv d I d
+F lv e I e
+F lv f I f
+F lv g I g
+M lv a (IIIIII)Z a
+M lv a (Ldj;)V a
+C lw sv
+C lx sz
+F lx a D a
+C ly ta
+F ly bk [Lna; bk
+C lz tc
+F lz a Ljava/util/Random; a
+F lz b Z b
+F lz c Z c
+M lz a (ZLdj;III)V a
+M lz g (Ldj;III)V h
+C m t
+C ma tf
+N C srv$ICommandListener ICommandListener
+C mb srv$ICommandListener
+N M srv$ICommandListener srv$log (Ljava/lang/String;)V log
+M mb b (Ljava/lang/String;)V srv$log
+N M srv$ICommandListener srv$getUsername ()Ljava/lang/String; getUsername
+M mb d ()Ljava/lang/String; srv$getUsername
+N C srv$ConsoleCommandHandler ConsoleCommandHandler
+C mc srv$ConsoleCommandHandler
+N F srv$ConsoleCommandHandler srv$minecraftLogger Ljava/util/logging/Logger; minecraftLogger
+F mc a Ljava/util/logging/Logger; srv$minecraftLogger
+N F srv$ConsoleCommandHandler srv$minecraftServer Lnet/minecraft/server/MinecraftServer; minecraftServer
+F mc b Lnet/minecraft/server/MinecraftServer; srv$minecraftServer
+N M srv$ConsoleCommandHandler srv$handleCommand (Laf;)V handleCommand
+M mc a (Laf;)V srv$handleCommand
+N M srv$ConsoleCommandHandler srv$tryParse (Ljava/lang/String;I)I tryParse
+M mc a (Ljava/lang/String;I)I srv$tryParse
+N M srv$ConsoleCommandHandler srv$sendNoticeToOps (Ljava/lang/String;Ljava/lang/String;)V sendNoticeToOps
+M mc a (Ljava/lang/String;Ljava/lang/String;)V srv$sendNoticeToOps
+N M srv$ConsoleCommandHandler srv$handleWhitelist (Ljava/lang/String;Ljava/lang/String;Lmb;)V handleWhitelist
+M mc a (Ljava/lang/String;Ljava/lang/String;Lmb;)V srv$handleWhitelist
+N M srv$ConsoleCommandHandler srv$printHelp (Lmb;)V printHelp
+M mc a (Lmb;)V srv$printHelp
+C bb bu
+F bb a Lbb; a
+F bb b Lbb; b
+F bb c Lbb; c
+F bb d Lbb; d
+F bb e Lbb; e
+F bb f I f
+F bb g I g
+F bb h F h
+F bb i I i
+F bb j [Lbb; j
+M bb a ()I a
+M bb b ()F b
+M bb c ()I c
+M bb d ()I d
+C md tl
+C me ti
+M me a (La;)V a
+M me a (Leo;)V a
+M me a (Lfd;)V a
+M me a (Lfm;)V a
+M me a (Lgm;)V a
+M me a (Lhw;)V a
+M me a (Lim;)V a
+M me a (Lja;)V a
+M me a (Lji;)V a
+M me a (Ljk;)V a
+M me a (Ljz;)V a
+M me a (Lke;)V a
+M me a (Lmk;)V a
+M me a (Lms;)V a
+M me a (Lpv;)V a
+M me a (Lbg;)V a
+M me a (Lcc;)V a
+M me a (Lcs;)V a
+M me a (Ldb;)V a
+M me a (Ldf;)V a
+M me a (Lds;)V a
+M me a (Lef;)V a
+M me a (Lew;)V a
+M me a (Lfe;)V a
+M me a (Lfw;)V a
+M me a (Lgc;)V a
+M me a (Lgf;)V a
+M me a (Lgq;)V a
+M me a (Lgr;)V a
+M me a (Lhu;)V a
+M me a (Lid;)V a
+M me a (Lif;)V a
+M me a (Lio;)V a
+M me a (Lix;)V a
+M me a (Lkm;)V a
+M me a (Lkn;)V a
+M me a (Lkt;)V a
+M me a (Ll;)V a
+M me a (Lla;)V a
+M me a (Lli;)V a
+M me a (Lls;)V a
+M me a (Lmn;)V a
+M me a (Lmr;)V a
+M me a (Lnc;)V a
+M me a (Lnt;)V a
+M me a (Lnv;)V a
+M me a (Loq;)V a
+M me a (Lw;)V a
+M me a (Lgt;)V c
+M me a (Lhy;)V a
+M me a (Liv;)V a
+M me a (Ljava/lang/String;[Ljava/lang/Object;)V a
+M me c ()Z c
+C mf tn
+F mf a B a
+F mf b Z b
+M mf a ()V a
+M mf a (Ldj;III)V a
+C mg to
+F mg a Ljava/io/File; a
+F mg b Z b
+M mg a (II)Ljava/io/File; a
+M mg a (Ldj;Liq;)Lhi; a
+M mg a (Lhi;Ldj;Liq;)V a
+C mh tp
+F mh a [[Ljava/lang/Object; a
+M mh a (Ley;)V a
+C mi tq
+F mi a Ljava/io/File; a
+M mi a ([Ljava/io/File;)V a
+M mi b (Ljava/lang/String;)Lct; b
+M mi a (Ljava/lang/String;Z)Lom; a
+C mj tr
+F mj a Ljava/lang/String; a
+C mk ts
+F mk a I a
+F mk b I b
+C ml tt
+F ml a Lfy; a
+F ml b Ljava/util/List; b
+C mm tw
+F mm a I a
+C mn tv
+F mn a I a
+F mn b I b
+F mn c I c
+F mn d I d
+F mn e I e
+C mo ud
+F mo a Ljava/util/HashMap; a
+F mo b Ljava/util/Map; b
+F mo c Z c
+N M ud srv$hasObjectChanged ()Z hasObjectChanged
+M mo a ()Z srv$hasObjectChanged
+M mo a (I)B a
+M mo a (ILjava/lang/Object;)V a
+M mo a (Ljava/io/DataInputStream;)Ljava/util/List; a
+M mo a (Ljava/io/DataOutputStream;)V a
+M mo a (Ljava/io/DataOutputStream;Lht;)V a
+M mo a (Ljava/util/List;Ljava/io/DataOutputStream;)V a
+N M ud srv$getChangedObjects ()Ljava/util/ArrayList; getChangedObjects
+M mo b ()Ljava/util/ArrayList; srv$getChangedObjects
+M mo b (I)I b
+M mo b (ILjava/lang/Object;)V b
+M mo c (I)Ljava/lang/String; c
+C bc bv
+F bc a Lkx; a
+M bc g (Ldj;III)V h
+C mp uf
+F mp a [Lab; a
+F mp b I b
+M mp a (DD)D a
+M mp a ([DDDDIIIDDD)[D a
+M mp a ([DIIIIDDD)[D a
+C mq ug
+F mq a [Lbi; a
+F mq b I b
+M mq a ([DDDIIDDD)[D a
+M mq a ([DDDIIDDDD)[D a
+C mr uh
+F mr a I a
+F mr b B b
+F mr c B c
+F mr d B d
+F mr e B e
+F mr f B f
+F mr g Z g
+C ms ui
+F ms a I a
+F ms b I b
+F ms c I c
+F ms d [Ljava/lang/String; d
+C mt uj
+F mt a Ljava/lang/Class; a
+F mt b Z b
+C mu uk
+F mu a I a
+F mu b I b
+F mu c I c
+F mu i Z i
+F mu j Z j
+F mu k F k
+F mu l F l
+F mu m Ljava/util/List; m
+M mu a ()I a
+M mu a (F)F a
+M mu a (FF)V a
+M mu c ()Z b
+M mu d ()I d
+M mu k ()V l
+C mv ul
+F mv a S a
+C mw um
+M mw c (Ldj;IIILem;)V c
+C bd bx
+C mx ur
+F mx a Ljava/util/Random; a
+M mx a (Ldj;Llq;)V a
+M mx b (Ldj;Llq;)Z b
+M mx c (Ldj;Llq;)Z c
+C my us
+C mz ut
+M mz a (IIIZZ)Ljh; a
+M mz a (Ldj;IIIIFI)Lcz; a
+M mz b (Lpb;III)Lmu; c
+C n z
+F n a [[Ljava/lang/String; a
+F n b [[Ljava/lang/Object; b
+M n a (Ley;)V a
+C na uu
+F na A Lna; A
+F na B Lna; B
+F na C Lna; C
+F na D Lna; D
+F na E Lna; E
+F na F Lna; F
+F na G Lna; G
+F na H Lna; H
+F na I Lna; I
+F na J Lna; J
+F na K Lna; K
+F na L Lar; L
+F na M Lna; M
+F na N Lna; N
+F na O Lna; O
+F na P Lna; P
+F na Q Lna; Q
+F na R Lna; R
+F na S Lna; S
+F na T Lna; T
+F na U Lna; U
+F na V Lna; V
+F na W Lna; W
+F na X Lna; X
+F na Y Lkz; Y
+F na Z Lfz; Z
+F na a Ljava/lang/String; a
+F na aA Lna; aA
+F na aB Lna; aB
+F na aC Lna; aC
+F na aD Lna; aD
+F na aE Lna; aE
+F na aF Lna; aF
+F na aG Lna; aG
+F na aH Lna; aH
+F na aI Lna; aI
+F na aJ Lna; aJ
+F na aK Lna; aK
+F na aL Lna; aL
+F na aM Lna; aM
+F na aN Lna; aN
+F na aO Lna; aO
+F na aP Lna; aP
+F na aQ Lna; aQ
+F na aR Lna; aR
+F na aS Lna; aS
+F na aT Lna; aT
+F na aU Lna; aU
+F na aV Lna; aV
+F na aW Lna; aW
+F na aX Lna; aX
+F na aY Lna; aY
+F na aZ Lna; aZ
+F na aa Lna; aa
+F na ab Lg; ab
+F na ac Lna; ac
+F na ad Lmz; ad
+F na ae Lnw; ae
+F na af Lnw; af
+F na ag Lnw; ag
+F na ah Lnw; ah
+F na ai Lna; ai
+F na aj Lna; aj
+F na ak Lna; ak
+F na al Lna; al
+F na am Lna; am
+F na an Lna; an
+F na ao Lna; ao
+F na ap Lna; ap
+F na aq Lna; aq
+F na ar Lna; ar
+F na as Lpt; as
+F na at Lna; at
+F na au Lna; au
+F na av Lna; av
+F na aw Lna; aw
+F na ax Lna; ax
+F na ay Lna; ay
+F na az Lna; az
+F na bA Lhj; bA
+F na bB F bB
+F na ba Lna; ba
+F na bb Lna; bb
+F na bc Lna; bc
+F na bd Lna; bd
+F na be Lna; be
+F na bf Lz; bf
+F na bg Lna; bg
+F na bh Lna; bh
+F na bi Lna; bi
+F na bj Lna; bj
+F na bk Lna; bk
+F na bl Lna; bl
+F na bm I bm
+F na bn I bn
+F na bo F bo
+F na bp F bp
+F na bq Z bq
+F na br Z br
+F na bs D bs
+F na bt D bt
+F na bu D bu
+F na bv D bv
+F na bw D bw
+F na bx D bx
+F na by Lbu; by
+F na bz F bz
+F na d Lbu; d
+F na e Lbu; e
+F na f Lbu; f
+F na g Lbu; g
+F na h Lbu; h
+F na i Lbu; i
+F na j Lbu; j
+F na k Lbu; k
+F na l Lbu; l
+F na m [Lna; m
+F na n [Z n
+F na o [Z o
+F na p [Z p
+F na q [I q
+F na r [Z r
+F na s [I s
+F na t [Z t
+F na u Lna; u
+F na v Loj; v
+F na w Lna; w
+F na x Lna; x
+F na y Lna; y
+F na z Lna; z
+M na b (Ldj;IIILlq;)V b
+M na a (Ldj;IIII)Z a
+M na a (Ldj;IIILcz;Ljava/util/ArrayList;)V a
+M na a (Ldj;IIIII)V a
+M na a (Ldj;IIILba;Lba;)Lnh; a
+M na c ()I e
+M na f (Ldj;III)Z g
+M na a (Ldj;III)Z a
+M na a (Lpb;IIII)Z c
+M na d ()Z f
+M na d (Ldj;IIII)Z d
+M na a (IZ)Z a
+M na a (Ldj;IIILlq;Lba;)V a
+M na b (Lpb;IIII)Z d
+M na e ()I h
+M na a (Llq;)F a
+M na k_ ()Z v_
+M na a (F)Lna; a
+M na a (FFFFFF)V a
+M na a (Lba;)Z a
+M na a (Lbu;)Lna; a
+M na a (Ldj;IIILfy;)V a
+M na a (Lem;)F a
+M na a (Ljava/lang/String;)Lna; a
+M na a (Z)Lna; b
+M na b (F)Lna; b
+M na b (Lba;)Z b
+M na c (F)Lna; c
+M na c (Lba;)Z c
+M na f (I)Lna; g
+M na g ()Lna; j
+M na g (Ldj;IIII)V g
+M na h ()V k
+M na i ()Lna; l
+M na j ()F m
+M na k ()Ljava/lang/String; n
+M na l ()Ljava/lang/String; o
+M na m ()Z p
+M na n ()Lna; q
+M na a (ILjava/util/Random;)I a
+M na a (Ldj;IIILjava/util/Random;)V a
+M na a (Ljava/util/Random;)I a
+M na e (Ldj;IIII)V e
+M na a (I)I a
+M na a (Ldj;IIILem;)Z a
+M na b (Ldj;IIII)V b
+M na b (Ldj;IIILem;)V b
+M na c (Ldj;III)V c
+M na c (Ldj;IIII)V c
+M na d (Ldj;III)V d
+M na a (Ldj;IIILhl;)V a
+M na a (Ldj;IIILlq;)V a
+M na a (Lpb;III)V a
+M na a ()Z c
+M na b ()Z d
+M na e (Ldj;III)Lcz; e
+M na a (Ldj;IIIIF)V a
+M na a (II)I a
+M na a (Ldj;Lem;IIII)V a
+M na a_ (I)I b_
+M na b (Ldj;III)V b
+C nb uw
+F nb a F a
+F nb b F b
+F nb c I c
+M nb e (I)V e
+M nb o ()I v
+C nc ux
+F nc a I a
+F nc b Ljava/util/List; b
+C nd uy
+C ne uz
+N C srv$ServerGUI ServerGUI
+C nf srv$ServerGUI
+N F srv$ServerGUI srv$logger Ljava/util/logging/Logger; logger
+F nf a Ljava/util/logging/Logger; srv$logger
+N F srv$ServerGUI srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F nf b Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N M srv$ServerGUI srv$getStatsComponent ()Ljavax/swing/JComponent; getStatsComponent
+M nf a ()Ljavax/swing/JComponent; srv$getStatsComponent
+N M srv$ServerGUI srv$initGui (Lnet/minecraft/server/MinecraftServer;)V initGui
+M nf a (Lnet/minecraft/server/MinecraftServer;)V srv$initGui
+N M srv$ServerGUI srv$getMinecraftServer (Lnf;)Lnet/minecraft/server/MinecraftServer; getMinecraftServer
+M nf a (Lnf;)Lnet/minecraft/server/MinecraftServer; srv$getMinecraftServer
+N M srv$ServerGUI srv$getPlayerListComponent ()Ljavax/swing/JComponent; getPlayerListComponent
+M nf b ()Ljavax/swing/JComponent; srv$getPlayerListComponent
+N M srv$ServerGUI srv$getLogComponent ()Ljavax/swing/JComponent; getLogComponent
+M nf c ()Ljavax/swing/JComponent; srv$getLogComponent
+N C srv$ServerWindowAdapter ServerWindowAdapter
+C q srv$ServerWindowAdapter
+N F srv$ServerWindowAdapter srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F q a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N C srv$ServerGuiCommandListener ServerGuiCommandListener
+C r srv$ServerGuiCommandListener
+N F srv$ServerGuiCommandListener srv$textField Ljavax/swing/JTextField; textField
+F r a Ljavax/swing/JTextField; srv$textField
+N F srv$ServerGuiCommandListener srv$mcServerGui Lnf; mcServerGui
+F r b Lnf; srv$mcServerGui
+N C srv$ServerGuiFocusAdapter ServerGuiFocusAdapter
+C s srv$ServerGuiFocusAdapter
+N F srv$ServerGuiFocusAdapter srv$mcServerGui Lnf; mcServerGui
+F s a Lnf; srv$mcServerGui
+C ng vc
+C nh vf
+F nh a Lgd; a
+F nh b I b
+F nh c I c
+F nh d I d
+F nh e I e
+F nh f Lba; f
+F nh g Llq; g
+C ni vd
+C be by
+F be a I a
+F be b I b
+F be c I c
+F be d I d
+F be e I e
+F be f Z f
+F be g Lhl; g
+F be h I h
+F be i I i
+M be a (DDDFF)V a
+C nj ve
+F nj a [[I a
+M nj a (Ldj;IIIZ)V a
+M nj c (I)I d
+M nj d (I)Z e
+M nj e (I)Z f
+M nj f (Ldj;IIII)Lay; f
+M nj o ()V r
+C nk vg
+N C srv$EntityTracker EntityTracker
+C nl srv$EntityTracker
+N F srv$EntityTracker srv$trackedEntitySet Ljava/util/Set; trackedEntitySet
+F nl a Ljava/util/Set; srv$trackedEntitySet
+N F srv$EntityTracker srv$trackedEntityHashTable Lgo; trackedEntityHashTable
+F nl b Lgo; srv$trackedEntityHashTable
+N F srv$EntityTracker srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F nl c Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$EntityTracker srv$maxTrackingDistanceThreshold I maxTrackingDistanceThreshold
+F nl d I srv$maxTrackingDistanceThreshold
+N F srv$EntityTracker srv$field_28113_e I field_28113_e
+F nl e I srv$field_28113_e
+N M srv$EntityTracker srv$updateTrackedEntities ()V updateTrackedEntities
+M nl a ()V srv$updateTrackedEntities
+N M srv$EntityTracker srv$removeTrackedPlayerSymmetric (Ldl;)V removeTrackedPlayerSymmetric
+M nl a (Ldl;)V srv$removeTrackedPlayerSymmetric
+N M srv$EntityTracker srv$trackEntity (Llq;)V trackEntity
+M nl a (Llq;)V srv$trackEntity
+N M srv$EntityTracker srv$trackEntity (Llq;II)V trackEntity
+M nl a (Llq;II)V srv$trackEntity
+N M srv$EntityTracker srv$trackEntity (Llq;IIZ)V trackEntity
+M nl a (Llq;IIZ)V srv$trackEntity
+N M srv$EntityTracker srv$sendPacketToTrackedPlayers (Llq;Lgt;)V sendPacketToTrackedPlayers
+M nl a (Llq;Lgt;)V srv$sendPacketToTrackedPlayers
+N M srv$EntityTracker srv$untrackEntity (Llq;)V untrackEntity
+M nl b (Llq;)V srv$untrackEntity
+N M srv$EntityTracker srv$sendPacketToTrackedPlayersAndTrackedEntity (Llq;Lgt;)V sendPacketToTrackedPlayersAndTrackedEntity
+M nl b (Llq;Lgt;)V srv$sendPacketToTrackedPlayersAndTrackedEntity
+C nm vh
+C nn vi
+F nn a [B a
+M nn a ([B)V a
+C no vl
+M no g (Ldj;III)Z h
+M no h (Ldj;III)Z i
+C np vm
+M np g (Ldj;III)Z h
+M np h (Ldj;III)Z i
+C bf bz
+C nr vq
+F nr d Lem; d
+C ns vr
+F ns a Loe; a
+F ns b Ljava/text/NumberFormat; b
+F ns c Ljava/text/DecimalFormat; c
+F ns e I e
+F ns f Ljava/lang/String; f
+F ns g Z g
+F ns h Ljava/lang/String; h
+F ns i Loe; i
+F ns j Loe; j
+F ns k Loe; k
+M ns d ()Lns; g
+M ns e ()Lns; h
+C nt vt
+F nt a I a
+F nt b I b
+F nt c I c
+F nt d I d
+F nt e I e
+F nt f Ljava/lang/String; f
+C nu vv
+F nu a I a
+F nu b I b
+F nu c I c
+F nu d I d
+F nu e I e
+F nu f Z f
+F nu g Lhl; g
+F nu h I h
+F nu i I i
+M nu a (DDDFF)V a
+C nv vw
+F nv a I a
+F nv b I b
+F nv c I c
+F nv d I d
+F nv e I e
+C nw wb
+M nw c (I)Z d
+M nw g (Ldj;III)V h
+C bg ca
+F bg a [Ljava/lang/String; a
+F bg b I b
+C nx wa
+F nx a I a
+F nx bk I bk
+F nx bl I bl
+F nx bm I bm
+F nx bn [I bn
+F nx bo [I bo
+C ny wc
+F ny bk [Lna; bk
+C nz wd
+C oa wf
+F oa a I a
+F oa b I b
+F oa c I c
+C ob wi
+F ob a [B a
+M ob a ()Z a
+M ob a (III)I a
+M ob a (IIII)V a
+C oc wh
+M oc a (Z)V a
+M oc x ()Z v
+C od wj
+F od a [I a
+F od b [I b
+F od c [I c
+F od d [I d
+C bh cd
+F bh a Lhp; a
+F bh b I b
+C oe wk
+C of wl
+F of a [Lfy; a
+C og wm
+F og a I a
+F og b Ljava/lang/Object; b
+F og c Log; c
+F og d I d
+M og a ()I a
+M og b ()Ljava/lang/Object; b
+N C srv$ConsoleLogFormatter ConsoleLogFormatter
+C oh srv$ConsoleLogFormatter
+N F srv$ConsoleLogFormatter srv$dateFormat Ljava/text/SimpleDateFormat; dateFormat
+F oh a Ljava/text/SimpleDateFormat; srv$dateFormat
+C oi wo
+F oi a [D a
+F oi b [I b
+F oi c Z c
+M oi f (Ldj;IIII)Z f
+C oj wp
+C ok wq
+C ol wr
+M ol a (Ldj;Llq;Lfv;)V a
+M ol a (Lfy;Ldj;)Lfv; a
+C om wt
+M om a (Lct;)V a
+M om a (Lct;Ljava/util/List;)V a
+M om a (Los;)Lan; a
+M om b ()V b
+M om b (Ljava/lang/String;)Ljava/io/File; a
+M om c ()Lct; c
+N M wt srv$func_22090_d ()Lfl; func_22090_d
+M om d ()Lfl; srv$func_22090_d
+N M wt srv$func_22093_e ()V func_22093_e
+M om e ()V srv$func_22093_e
+C on ws
+N C srv$PlayerManager PlayerManager
+C oo srv$PlayerManager
+N F srv$PlayerManager srv$players Ljava/util/List; players
+F oo a Ljava/util/List; srv$players
+N F srv$PlayerManager srv$playerInstances Ldx; playerInstances
+F oo b Ldx; srv$playerInstances
+N F srv$PlayerManager srv$playerInstancesToUpdate Ljava/util/List; playerInstancesToUpdate
+F oo c Ljava/util/List; srv$playerInstancesToUpdate
+N F srv$PlayerManager srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F oo d Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$PlayerManager srv$field_28110_e I field_28110_e
+F oo e I srv$field_28110_e
+N F srv$PlayerManager srv$playerViewRadius I playerViewRadius
+F oo f I srv$playerViewRadius
+N F srv$PlayerManager srv$field_22089_e [[I field_22089_e
+F oo g [[I srv$field_22089_e
+N M srv$PlayerManager srv$getMinecraftServer ()Ldp; getMinecraftServer
+M oo a ()Ldp; srv$getMinecraftServer
+N M srv$PlayerManager srv$markBlockNeedsUpdate (III)V markBlockNeedsUpdate
+M oo a (III)V srv$markBlockNeedsUpdate
+N M srv$PlayerManager srv$func_544_a (IIII)Z func_544_a
+M oo a (IIII)Z srv$func_544_a
+N M srv$PlayerManager srv$getPlayerInstance (IIZ)Ly; getPlayerInstance
+M oo a (IIZ)Ly; srv$getPlayerInstance
+N M srv$PlayerManager srv$addPlayer (Ldl;)V addPlayer
+M oo a (Ldl;)V srv$addPlayer
+N M srv$PlayerManager srv$getPlayerInstances (Loo;)Ldx; getPlayerInstances
+M oo a (Loo;)Ldx; srv$getPlayerInstances
+N M srv$PlayerManager srv$updatePlayerInstances ()V updatePlayerInstances
+M oo b ()V srv$updatePlayerInstances
+N M srv$PlayerManager srv$removePlayer (Ldl;)V removePlayer
+M oo b (Ldl;)V srv$removePlayer
+N M srv$PlayerManager srv$getPlayerInstancesToUpdate (Loo;)Ljava/util/List; getPlayerInstancesToUpdate
+M oo b (Loo;)Ljava/util/List; srv$getPlayerInstancesToUpdate
+N M srv$PlayerManager srv$getMaxTrackingDistance ()I getMaxTrackingDistance
+M oo c ()I srv$getMaxTrackingDistance
+N M srv$PlayerManager srv$func_543_c (Ldl;)V func_543_c
+M oo c (Ldl;)V srv$func_543_c
+N C srv$PlayerInstance PlayerInstance
+C y srv$PlayerInstance
+N F srv$PlayerInstance srv$playerManager Loo; playerManager
+F y a Loo; srv$playerManager
+N F srv$PlayerInstance srv$players Ljava/util/List; players
+F y b Ljava/util/List; srv$players
+N F srv$PlayerInstance srv$chunkX I chunkX
+F y c I srv$chunkX
+N F srv$PlayerInstance srv$chunkZ I chunkZ
+F y d I srv$chunkZ
+N F srv$PlayerInstance srv$currentChunk Lqa; currentChunk
+F y e Lqa; srv$currentChunk
+N F srv$PlayerInstance srv$blocksToUpdate [S blocksToUpdate
+F y f [S srv$blocksToUpdate
+N F srv$PlayerInstance srv$numBlocksToUpdate I numBlocksToUpdate
+F y g I srv$numBlocksToUpdate
+N F srv$PlayerInstance srv$minX I minX
+F y h I srv$minX
+N F srv$PlayerInstance srv$maxX I maxX
+F y i I srv$maxX
+N F srv$PlayerInstance srv$minY I minY
+F y j I srv$minY
+N F srv$PlayerInstance srv$maxY I maxY
+F y k I srv$maxY
+N F srv$PlayerInstance srv$minZ I minZ
+F y l I srv$minZ
+N F srv$PlayerInstance srv$maxZ I maxZ
+F y m I srv$maxZ
+N M srv$PlayerInstance srv$onUpdate ()V onUpdate
+M y a ()V srv$onUpdate
+N M srv$PlayerInstance srv$markBlockNeedsUpdate (III)V markBlockNeedsUpdate
+M y a (III)V srv$markBlockNeedsUpdate
+N M srv$PlayerInstance srv$addPlayer (Ldl;)V addPlayer
+M y a (Ldl;)V srv$addPlayer
+N M srv$PlayerInstance srv$sendPacketToPlayersInInstance (Lgt;)V sendPacketToPlayersInInstance
+M y a (Lgt;)V srv$sendPacketToPlayersInInstance
+N M srv$PlayerInstance srv$updateTileEntity (Ljh;)V updateTileEntity
+M y a (Ljh;)V srv$updateTileEntity
+N M srv$PlayerInstance srv$removePlayer (Ldl;)V removePlayer
+M y b (Ldl;)V srv$removePlayer
+C op wx
+C oq wu
+F oq a I a
+F oq b I b
+F oq c [S c
+F oq d [B d
+F oq e [B e
+F oq f I f
+C or ww
+F or a Z a
+F or b F b
+F or c F c
+F or f F f
+F or g F g
+F or h F h
+F or i I i
+C bi cc
+F bi a D a
+F bi b D b
+F bi c D c
+F bi d [[I d
+F bi e [I e
+F bi f D f
+F bi g D g
+M bi a (D)I a
+M bi a ([DDDIIDDD)V a
+M bi a ([IDD)D a
+C os xa
+F os a Ldj; a
+F os b Lph; b
+F os c Z c
+F os d Z d
+F os e Z e
+F os f [F f
+F os g I g
+F os h [F h
+M os c ()V e
+M os d ()Z f
+M os a (I)Los; a
+M os a (Ldj;)V a
+M os a ()V a
+M os a (II)Z a
+M os a (JF)F a
+M os b ()Lbl; b
+C ot xc
+F ot a [[Ljava/lang/String; a
+F ot b [[Ljava/lang/Object; b
+M ot a (Ley;)V a
+C ou xb
+F ou a Ljava/lang/String; a
+C ov xf
+C bj cf
+F bj a I a
+F bj b Lhl; b
+F bj c D c
+F bj d D d
+F bj e D e
+F bj f I f
+F bj g I g
+F bj h I h
+F bj i I i
+F bj j Z j
+F bj k I k
+F bj l I l
+C pa xq
+F pa a Ljava/util/Random; a
+M pa b (Ldj;IIILjava/util/Random;)V c
+M pa g (Ldj;III)V h
+C pb xp
+M pb a (III)I a
+M pb b (III)Ljh; b
+M pb c (III)I e
+M pb d (III)Lhj; f
+M pb e (III)Z h
+C pc xo
+F pc a I a
+C pd xr
+M pd g (Ldj;III)Z h
+C pe xs
+C bk ck
+F bk a I a
+C pf xt
+F pf a F a
+F pf b F b
+F pf c F c
+F pf f F f
+F pf g F g
+F pf h F h
+F pf i F i
+F pf j F j
+F pf k F k
+F pf l F l
+F pf m F m
+F pf n F n
+F pf o F o
+F pf p F p
+C pg xu
+F pg a I a
+F pg b I b
+F pg c I c
+F pg d J d
+C ph xv
+F ph a [D a
+F ph b [D b
+F ph c [D c
+F ph d [Lgs; d
+F ph e Lmq; e
+F ph f Lmq; f
+F ph g Lmq; g
+M ph a (II)Lgs; a
+M ph a (IIII)[Lgs; a
+M ph a (Lqa;)Lgs; a
+M ph a ([DIIII)[D a
+M ph a ([Lgs;IIII)[Lgs; a
+C pi ya
+F pi a I a
+F pi b I b
+F pi f Lfy; f
+M pi d (Llq;)V d
+C pj yb
+M pj a (I)V a
+M pj a (Ljava/lang/String;)V b
+M pj b (Ljava/lang/String;)V d
+C pk yf
+F pk a Lmp; a
+F pk b Lmp; b
+F pk c Lmp; c
+F pk d [D d
+F pk e [D e
+F pk f [D f
+F pk g [D g
+F pk h [D h
+F pk i [[I i
+F pk j Ljava/util/Random; j
+F pk k Lmp; k
+F pk l Lmp; l
+F pk m Lmp; m
+F pk n Lmp; n
+F pk o Lmp; o
+F pk p Ldj; p
+F pk q [D q
+F pk r [D r
+F pk s [D s
+F pk t [D t
+F pk u Ldy; u
+F pk v [Lgs; v
+F pk w [D w
+M pk a (II[B[Lgs;)V a
+M pk a (II[B[Lgs;[D)V a
+M pk a ([DIIIIII)[D a
+C pl ye
+C ac aq
+C bl cl
+M bl a ()Z a
+M bl a (II)Z a
+M bl a (Lbl;II)V a
+M bl a (ZLpj;)Z a
+M bl b ()Z b
+M bl b (II)Lhi; b
+M bl c (II)Lhi; c
+C pm yd
+C pn yh
+C po yi
+C pp yj
+C pq yk
+F pq a [Ljava/lang/String; a
+F pq b I b
+F pq c Z c
+N M yk srv$getIsEditAble ()Z getIsEditAble
+M pq a ()Z srv$getIsEditAble
+N M yk srv$func_32001_a (Z)V func_32001_a
+M pq a (Z)V srv$func_32001_a
+C pr yl
+F pr a I a
+F pr b I b
+F pr c I c
+F pr d I d
+F pr e I e
+F pr f D f
+F pr g D g
+F pr h [Lfy; h
+F pr i Z i
+F pr j [[[I j
+F pr k I k
+F pr l D l
+F pr m D m
+F pr n D n
+F pr o D o
+F pr p D p
+M pr h (DDD)Lba; i
+C bm cm
+F bm a Ljava/util/regex/Pattern; a
+C ps ym
+C pt yq
+F pt a [I a
+F pt b [I b
+M pt a (III)V a
+M pt a (Ldj;IIIILjava/util/Random;I)V a
+M pt b (Lpb;III)Z c
+M pt f (Ldj;IIII)I f
+M pt g (Ldj;III)Z h
+M pt h (Ldj;III)I i
+N C srv$ItemInWorldManager ItemInWorldManager
+C pu srv$ItemInWorldManager
+N F srv$ItemInWorldManager srv$thisPlayer Lem; thisPlayer
+F pu a Lem; srv$thisPlayer
+N F srv$ItemInWorldManager srv$thisWorld Ldp; thisWorld
+F pu b Ldp; srv$thisWorld
+N F srv$ItemInWorldManager srv$field_672_d F field_672_d
+F pu c F srv$field_672_d
+N F srv$ItemInWorldManager srv$field_22055_d I field_22055_d
+F pu d I srv$field_22055_d
+N F srv$ItemInWorldManager srv$field_22054_g I field_22054_g
+F pu e I srv$field_22054_g
+N F srv$ItemInWorldManager srv$field_22053_h I field_22053_h
+F pu f I srv$field_22053_h
+N F srv$ItemInWorldManager srv$field_22052_i I field_22052_i
+F pu g I srv$field_22052_i
+N F srv$ItemInWorldManager srv$field_22051_j I field_22051_j
+F pu h I srv$field_22051_j
+N F srv$ItemInWorldManager srv$field_22050_k Z field_22050_k
+F pu i Z srv$field_22050_k
+N F srv$ItemInWorldManager srv$field_22049_l I field_22049_l
+F pu j I srv$field_22049_l
+N F srv$ItemInWorldManager srv$field_22048_m I field_22048_m
+F pu k I srv$field_22048_m
+N F srv$ItemInWorldManager srv$field_22047_n I field_22047_n
+F pu l I srv$field_22047_n
+N F srv$ItemInWorldManager srv$field_22046_o I field_22046_o
+F pu m I srv$field_22046_o
+N M srv$ItemInWorldManager srv$func_328_a ()V func_328_a
+M pu a ()V srv$func_328_a
+N M srv$ItemInWorldManager srv$func_22045_b (III)V func_22045_b
+M pu a (III)V srv$func_22045_b
+N M srv$ItemInWorldManager srv$func_324_a (IIII)V func_324_a
+M pu a (IIII)V srv$func_324_a
+N M srv$ItemInWorldManager srv$func_6154_a (Lem;Ldj;Lfy;)Z func_6154_a
+M pu a (Lem;Ldj;Lfy;)Z srv$func_6154_a
+N M srv$ItemInWorldManager srv$activeBlockOrUseItem (Lem;Ldj;Lfy;IIII)Z activeBlockOrUseItem
+M pu a (Lem;Ldj;Lfy;IIII)Z srv$activeBlockOrUseItem
+N M srv$ItemInWorldManager srv$removeBlock (III)Z removeBlock
+M pu b (III)Z srv$removeBlock
+N M srv$ItemInWorldManager srv$func_325_c (III)Z func_325_c
+M pu c (III)Z srv$func_325_c
+C pv yr
+F pv a Ljava/lang/String; a
+C pw ys
+F pw a [Ljava/lang/String; a
+F pw b Z b
+C px yw
+F px a I a
+F px bk Z bk
+M px k ()I l
+M px l ()Z m
+C py yv
+F py d Lhp; d
+F py e Lem; e
+C bn cn
+C pz yu
+C qa yy
+F qa a I a
+F qa b I b
+M qa a (II)I a
+C bo cp
+N M cp srv$func_28022_b (Lfy;Ldj;Lem;)Lgt; func_28022_b
+M bo b (Lfy;Ldj;Lem;)Lgt; srv$func_28022_b
+C bp cq
+F bp a [Ljava/lang/Class; a
+F bp b Ljava/util/Set; b
+M bp a (Ldj;II)Loa; a
+M bp a (Ldj;Ljava/util/List;)Z a
+M bp a (Ldj;ZZ)I a
+M bp a (Lhh;Ldj;III)Z a
+M bp a (Lhl;Ldj;FFF)V a
+N C srv$IAnimals IAnimals
+C u srv$IAnimals
+C bu ct
+F bu a Ljava/lang/String; a
+F bu b F b
+F bu c F c
+M bu a ()F b
+M bu b ()F c
+M bu c ()Ljava/lang/String; d
+C p ac
+C bv cs
+C bw cw
+F bw a Lbw; a
+F bw b Lbw; b
+F bw c Lbw; c
+F bw d Lbw; d
+F bw e Lbw; e
+F bw f [Lbw; f
+C bx cy
+F bx a I a
+F bx b D b
+F bx c D c
+F bx i Ljava/lang/String; i
+M bx a ()Z b
+M bx a (Ljava/lang/String;)V a
+M bx c ()V d
+C by db
+F by a Z a
+F by b Ljava/util/List; b
+M by a (Ldj;IIIZ)Z a
+M by g (Ldj;III)Z h
+C bz dd
+C c c
+F c a J a
+F c b I b
+F c c I c
+C ca df
+C cb dh
+F cb a I a
+F cb b [Ld; b
+F cb c I c
+M cb a ()V a
+M cb a (Llq;)Lba; a
+M cb b ()Z b
+M cb c ()Ld; c
+C ad ap
+F ad a I a
+F ad b I b
+C cc di
+F cc a I a
+F cc b I b
+C cd dj
+F cd a I a
+C ce dl
+F ce a [[F a
+M ce a (Ljava/util/Random;)I a
+M ce a (Z)V a
+M ce b_ (I)V e_
+M ce r ()I r
+M ce s ()Z s
+C cf dm
+C cg dp
+C ch do
+F ch a Lii; a
+M ch a (Ljava/lang/String;)Ljava/lang/String; a
+M ch a (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; a
+N C srv$GuiLogOutputHandler GuiLogOutputHandler
+C ci srv$GuiLogOutputHandler
+N F srv$GuiLogOutputHandler srv$field_999_a Ljava/util/logging/Formatter; field_999_a
+F ci a Ljava/util/logging/Formatter; srv$field_999_a
+N F srv$GuiLogOutputHandler srv$field_998_b [I field_998_b
+F ci b [I srv$field_998_b
+N F srv$GuiLogOutputHandler srv$field_1001_c I field_1001_c
+F ci c I srv$field_1001_c
+N F srv$GuiLogOutputHandler srv$field_1000_d Ljavax/swing/JTextArea; field_1000_d
+F ci d Ljavax/swing/JTextArea; srv$field_1000_d
+N C srv$GuiLogFormatter GuiLogFormatter
+C fi srv$GuiLogFormatter
+N F srv$GuiLogFormatter srv$outputHandler Lci; outputHandler
+F fi a Lci; srv$outputHandler
+C cj dq
+F cj a Lbb; a
+F cj bk [Lna; bk
+F cj bl F bl
+F cj bm I bm
+C ck dt
+M ck a ()I a
+M ck a (Lhz;)Z a
+M ck b ()Lfy; b
+M ck b (Lhz;)Lfy; b
+C cl dw
+F cl a S a
+F cl b Ljava/util/Set; b
+F cl d Ljava/util/List; d
+F cl e Ljava/util/List; e
+F cl f I f
+F cl g Ljava/util/List; g
+M cl a ()V a
+N M dw srv$onCraftGuiOpened (Lcp;)V onCraftGuiOpened
+M cl a (Lcp;)V srv$onCraftGuiOpened
+M cl a (IIZLem;)Lfy; a
+M cl a (Lel;)V a
+N M dw srv$setCanCraft (Lem;Z)V setCanCraft
+M cl a (Lem;Z)V srv$setCanCraft
+M cl a (Lfy;IIZ)V a
+N M dw srv$func_20127_a (Lhp;I)Lel; func_20127_a
+M cl a (Lhp;I)Lel; srv$func_20127_a
+N M dw srv$func_28127_b ()Ljava/util/List; func_28127_b
+M cl b ()Ljava/util/List; srv$func_28127_b
+M cl b (I)Lel; b
+N M dw srv$getCanCraft (Lem;)Z getCanCraft
+M cl c (Lem;)Z srv$getCanCraft
+M cl a (I)Lfy; a
+M cl a (Lem;)V a
+M cl a (Lhp;)V a
+M cl b (Lem;)Z b
+C cm dx
+F cm a [Lcm; a
+F cm b Lcm; b
+F cm c Lcm; c
+F cm d Lcm; d
+F cm e Lcm; e
+F cm f Lcm; f
+F cm g Lcm; g
+F cm h Lcm; h
+F cm i Lcm; i
+F cm j Lcm; j
+F cm k Lcm; k
+F cm l Lcm; l
+F cm m Lcm; m
+F cm n Lcm; n
+F cm o Lcm; o
+F cm p I p
+F cm q I q
+C cn dz
+F cn a Ljava/io/File; a
+F cn b I b
+F cn c I c
+M cn a ()Ljava/io/File; a
+M cn a (Lcn;)I a
+M cn b ()I b
+M cn c ()I c
+C co eb
+F co a Lco; a
+F co b Lco; b
+F co c I c
+F co d [Lco; d
+C cp ec
+M cp a (Lcl;II)V a
+M cp a (Lcl;ILfy;)V a
+N M ec srv$updateCraftingInventory (Lcl;Ljava/util/List;)V updateCraftingInventory
+M cp a (Lcl;Ljava/util/List;)V srv$updateCraftingInventory
+N C net/minecraft/server/MinecraftServer MinecraftServer
+C net/minecraft/server/MinecraftServer net/minecraft/server/MinecraftServer
+N F net/minecraft/server/MinecraftServer srv$logger Ljava/util/logging/Logger; logger
+F net/minecraft/server/MinecraftServer a Ljava/util/logging/Logger; srv$logger
+N F net/minecraft/server/MinecraftServer srv$field_6037_b Ljava/util/HashMap; field_6037_b
+F net/minecraft/server/MinecraftServer b Ljava/util/HashMap; srv$field_6037_b
+N F net/minecraft/server/MinecraftServer srv$networkServer Lcu; networkServer
+F net/minecraft/server/MinecraftServer c Lcu; srv$networkServer
+N F net/minecraft/server/MinecraftServer srv$propertyManagerObj Lky; propertyManagerObj
+F net/minecraft/server/MinecraftServer d Lky; srv$propertyManagerObj
+N F net/minecraft/server/MinecraftServer srv$worldMngr [Ldp; worldMngr
+F net/minecraft/server/MinecraftServer e [Ldp; srv$worldMngr
+N F net/minecraft/server/MinecraftServer srv$configManager Lfc; configManager
+F net/minecraft/server/MinecraftServer f Lfc; srv$configManager
+N F net/minecraft/server/MinecraftServer srv$serverStopped Z serverStopped
+F net/minecraft/server/MinecraftServer g Z srv$serverStopped
+N F net/minecraft/server/MinecraftServer srv$deathTime I deathTime
+F net/minecraft/server/MinecraftServer h I srv$deathTime
+N F net/minecraft/server/MinecraftServer srv$currentTask Ljava/lang/String; currentTask
+F net/minecraft/server/MinecraftServer i Ljava/lang/String; srv$currentTask
+N F net/minecraft/server/MinecraftServer srv$percentDone I percentDone
+F net/minecraft/server/MinecraftServer j I srv$percentDone
+N F net/minecraft/server/MinecraftServer srv$entityTracker [Lnl; entityTracker
+F net/minecraft/server/MinecraftServer k [Lnl; srv$entityTracker
+N F net/minecraft/server/MinecraftServer srv$onlineMode Z onlineMode
+F net/minecraft/server/MinecraftServer l Z srv$onlineMode
+N F net/minecraft/server/MinecraftServer srv$spawnPeacefulMobs Z spawnPeacefulMobs
+F net/minecraft/server/MinecraftServer m Z srv$spawnPeacefulMobs
+N F net/minecraft/server/MinecraftServer srv$pvpOn Z pvpOn
+F net/minecraft/server/MinecraftServer n Z srv$pvpOn
+N F net/minecraft/server/MinecraftServer srv$allowFlight Z allowFlight
+F net/minecraft/server/MinecraftServer o Z srv$allowFlight
+N F net/minecraft/server/MinecraftServer srv$commandHandler Lmc; commandHandler
+F net/minecraft/server/MinecraftServer p Lmc; srv$commandHandler
+N F net/minecraft/server/MinecraftServer srv$serverRunning Z serverRunning
+F net/minecraft/server/MinecraftServer q Z srv$serverRunning
+N F net/minecraft/server/MinecraftServer srv$field_9010_p Ljava/util/List; field_9010_p
+F net/minecraft/server/MinecraftServer r Ljava/util/List; srv$field_9010_p
+N F net/minecraft/server/MinecraftServer srv$commands Ljava/util/List; commands
+F net/minecraft/server/MinecraftServer s Ljava/util/List; srv$commands
+N M net/minecraft/server/MinecraftServer srv$initiateShutdown ()V initiateShutdown
+M net/minecraft/server/MinecraftServer a ()V srv$initiateShutdown
+N M net/minecraft/server/MinecraftServer srv$getWorldManager (I)Ldp; getWorldManager
+M net/minecraft/server/MinecraftServer a (I)Ldp; srv$getWorldManager
+N M net/minecraft/server/MinecraftServer srv$func_6022_a (Ldg;)V func_6022_a
+M net/minecraft/server/MinecraftServer a (Ldg;)V srv$func_6022_a
+N M net/minecraft/server/MinecraftServer srv$initWorld (Lil;Ljava/lang/String;J)V initWorld
+M net/minecraft/server/MinecraftServer a (Lil;Ljava/lang/String;J)V srv$initWorld
+N M net/minecraft/server/MinecraftServer srv$getFile (Ljava/lang/String;)Ljava/io/File; getFile
+M net/minecraft/server/MinecraftServer a (Ljava/lang/String;)Ljava/io/File; srv$getFile
+N M net/minecraft/server/MinecraftServer srv$outputPercentRemaining (Ljava/lang/String;I)V outputPercentRemaining
+M net/minecraft/server/MinecraftServer a (Ljava/lang/String;I)V srv$outputPercentRemaining
+N M net/minecraft/server/MinecraftServer srv$addCommand (Ljava/lang/String;Lmb;)V addCommand
+M net/minecraft/server/MinecraftServer a (Ljava/lang/String;Lmb;)V srv$addCommand
+N M net/minecraft/server/MinecraftServer srv$isServerRunning (Lnet/minecraft/server/MinecraftServer;)Z isServerRunning
+M net/minecraft/server/MinecraftServer a (Lnet/minecraft/server/MinecraftServer;)Z srv$isServerRunning
+N M net/minecraft/server/MinecraftServer srv$commandLineParser ()V commandLineParser
+M net/minecraft/server/MinecraftServer b ()V srv$commandLineParser
+N M net/minecraft/server/MinecraftServer srv$getEntityTracker (I)Lnl; getEntityTracker
+M net/minecraft/server/MinecraftServer b (I)Lnl; srv$getEntityTracker
+N M net/minecraft/server/MinecraftServer srv$startServer ()Z startServer
+M net/minecraft/server/MinecraftServer c ()Z srv$startServer
+N M net/minecraft/server/MinecraftServer srv$logWarning (Ljava/lang/String;)V logWarning
+M net/minecraft/server/MinecraftServer c (Ljava/lang/String;)V srv$logWarning
+N M net/minecraft/server/MinecraftServer srv$clearCurrentTask ()V clearCurrentTask
+M net/minecraft/server/MinecraftServer e ()V srv$clearCurrentTask
+N M net/minecraft/server/MinecraftServer srv$saveServerWorld ()V saveServerWorld
+M net/minecraft/server/MinecraftServer f ()V srv$saveServerWorld
+N M net/minecraft/server/MinecraftServer srv$stopServer ()V stopServer
+M net/minecraft/server/MinecraftServer g ()V srv$stopServer
+N M net/minecraft/server/MinecraftServer srv$doTick ()V doTick
+M net/minecraft/server/MinecraftServer h ()V srv$doTick
+N C srv$ThreadServerApplication ThreadServerApplication
+C bq srv$ThreadServerApplication
+N F srv$ThreadServerApplication srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F bq a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N C srv$ConvertProgressUpdater ConvertProgressUpdater
+C br srv$ConvertProgressUpdater
+N F srv$ConvertProgressUpdater srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F br a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N F srv$ConvertProgressUpdater srv$lastTimeMillis J lastTimeMillis
+F br b J srv$lastTimeMillis
+N C srv$ThreadCommandReader ThreadCommandReader
+C bs srv$ThreadCommandReader
+N F srv$ThreadCommandReader srv$mcServer Lnet/minecraft/server/MinecraftServer; mcServer
+F bs a Lnet/minecraft/server/MinecraftServer; srv$mcServer
+N C srv$ThreadSleepForever ThreadSleepForever
+C bt srv$ThreadSleepForever
+N F srv$ThreadSleepForever srv$mc Lnet/minecraft/server/MinecraftServer; mc
+F bt a Lnet/minecraft/server/MinecraftServer; srv$mc
+P a gt
+P aa bu
+P ab ca
+P ac hj
+P ad jm
+P ae fp u
+P af java/lang/Object
+P ag java/lang/Object
+P ah cj
+P ai java/lang/Object
+P aj os
+P ak jh hp
+P al ej
+P am jm
+P an java/lang/Object
+P ao fp u
+P ap bk
+P aq java/lang/Object
+P ar in
+P as ej
+P at java/lang/Object oe
+P au cl
+P av java/lang/Object oe
+P aw ok dk
+P ax java/lang/Object oe
+P ay java/lang/Object java/lang/Comparable
+P az na
+P b java/lang/Object
+P ba java/lang/Object
+P bb java/lang/Enum
+P bc na
+P bd ao
+P be lq
+P bf px
+P bg gt
+P bh cl
+P bi java/lang/Object
+P bj lq
+P bk ej
+P bl java/lang/Object
+P bm java/lang/Object java/io/FileFilter
+P bn ep
+P bo ej
+P bp java/lang/Object
+P bq java/lang/Thread
+P br java/lang/Object pj
+P bs java/lang/Thread
+P bt java/lang/Thread
+P bu java/lang/Object
+P bv ej
+P bw java/lang/Enum
+P bx jh
+P by np
+P bz lb
+P c pz
+P ca java/lang/Object
+P cb java/lang/Object
+P cc gt
+P cd jm
+P ce ao
+P cf ej
+P cg na
+P ch java/lang/Object
+P ci java/util/logging/Handler
+P cj ej
+P ck java/lang/Object
+P cl java/lang/Object
+P cm java/lang/Object
+P cn java/lang/Object java/lang/Comparable
+P co java/lang/Enum
+P cp java/lang/Object
+P cq na
+P cr jh
+P cs gt
+P ct java/lang/Object
+P cu java/lang/Object
+P cv java/lang/Thread
+P cw bk
+P cx na
+P cy java/lang/Object
+P cz java/lang/Object
+P d java/lang/Object
+P da jm
+P db gt
+P dc fm
+P dd java/lang/Object pb
+P de java/lang/Object
+P df gt
+P dg java/lang/Object
+P dh cx
+P di na
+P dj java/lang/Object pb
+P dk java/lang/Object u
+P dl em cp
+P dm java/lang/Object jp
+P dn na
+P do gh
+P dp dj
+P dq java/lang/Object fl om
+P dr jm
+P ds gt
+P dt lb
+P du java/lang/Object
+P dv ep
+P dw gs
+P dx java/lang/Object
+P dy java/lang/Object
+P dz java/lang/Object
+P e lb
+P ea jm
+P eb lq
+P ec ep
+P ed jm
+P ee me
+P ef gt
+P eg dp
+P eh ao
+P ei na
+P ej java/lang/Object
+P ek bk
+P el java/lang/Object
+P em hl
+P en java/lang/Object
+P eo gt
+P ep fp dk
+P eq java/lang/Object
+P er na
+P es java/lang/Object
+P et ph
+P eu nw
+P ev java/lang/Object
+P ew gt
+P ex mi
+P ey java/lang/Object
+P ez lq
+P f gs
+P fa java/lang/Object
+P fb fo
+P fc java/lang/Object
+P fd gt
+P fe gt
+P ff java/lang/Object
+P fg ej
+P fh java/io/ByteArrayOutputStream
+P fi java/util/logging/Formatter
+P fj java/lang/Object
+P fk ej
+P fl java/lang/Object
+P fm gt
+P fn jm
+P fo java/lang/Object
+P fp hl
+P fq java/lang/Object
+P fr java/lang/Enum
+P fs jm
+P ft java/lang/Object ck
+P fu cl
+P fv fa
+P fw gt
+P fx java/lang/Object hp
+P fy java/lang/Object
+P fz nw
+P g na
+P ga java/lang/Object
+P gb java/lang/Object bl
+P gc gt
+P gd java/lang/Enum
+P ge java/lang/Object
+P gf gt
+P gg java/lang/Object
+P gh na
+P gi na
+P gj na
+P gk jh hp
+P gl lq
+P gm gt
+P gn na
+P go java/lang/Object
+P gp java/lang/Object
+P gq gt
+P gr gt
+P gs java/lang/Object
+P gt java/lang/Object
+P gu ej
+P gv na
+P gw jm
+P gx java/lang/Object java/util/Comparator
+P gy javax/swing/JComponent
+P gz ej
+P h jm
+P ha me mb
+P hb java/lang/Object an
+P hc na
+P hd java/lang/Object
+P he java/lang/Object bl
+P hf fo
+P hg hi
+P hh java/lang/Enum
+P hi java/lang/Object
+P hj java/lang/Object
+P hk ej
+P hl lq
+P hm java/lang/Object java/awt/event/ActionListener
+P hn ej
+P ho hj
+P hp java/lang/Object
+P hq lq
+P hr na
+P hs gt
+P ht java/lang/Object
+P hu gt
+P hv fo
+P hw gt
+P hx ej
+P hy gt
+P hz java/lang/Object hp
+P i javax/swing/JList dg
+P ia bk
+P ib jm
+P ic na
+P id gt
+P ie dq
+P if gt
+P ig ei
+P ih java/lang/Object
+P ii java/lang/Object
+P ij nw
+P ik gh
+P il java/lang/Object
+P im gt
+P in na
+P io gt
+P ip ep
+P iq fo
+P ir java/lang/Object
+P is kv
+P it ns
+P iu na
+P iv gt
+P iw java/lang/Object
+P ix gt
+P iy java/lang/Object hp
+P iz na
+P j na
+P ja gt
+P jb java/lang/Object bl
+P jc kv
+P jd na
+P je na
+P jf na
+P jg hj
+P jh java/lang/Object
+P ji gt
+P jj na
+P jk gt
+P jl java/lang/Object
+P jm java/lang/Object
+P jn jj
+P jo dy
+P jp java/lang/Object
+P jq fo
+P jr lb
+P js el
+P jt jm
+P ju mr
+P jv jm
+P jw ej
+P jx java/lang/Object
+P jy px
+P jz gt
+P k fo
+P ka java/lang/Object bl
+P kb fo
+P kc bk
+P kd java/lang/Object
+P ke gt
+P kf lq
+P kg lq
+P kh java/lang/Object
+P ki java/lang/Object java/lang/Comparable
+P kj ej
+P kk gs
+P kl na
+P km gt
+P kn gt
+P ko na
+P kp os
+P kq java/lang/Object
+P kr ej
+P ks ej
+P kt gt
+P ku na
+P kv na
+P kw java/lang/Object java/io/FilenameFilter
+P kx java/lang/Enum
+P ky java/lang/Object
+P kz nw
+P l gt
+P la gt
+P lb na
+P lc ej
+P ld java/lang/Thread
+P le gs
+P lf na
+P lg ej
+P lh mr
+P li gt
+P lj jm
+P lk hj
+P ll cl
+P lm java/lang/Object
+P ln jh hp
+P lo na
+P lp lq
+P lq java/lang/Object
+P lr fo
+P ls gt
+P lt dy
+P lu na
+P lv java/lang/Object
+P lw mr
+P lx fo
+P ly cj
+P lz lb
+P m gs
+P ma gs
+P mb java/lang/Object
+P mc java/lang/Object
+P md nw
+P me java/lang/Object
+P mf jh
+P mg java/lang/Object an
+P mh java/lang/Object
+P mi java/lang/Object il
+P mj ej
+P mk gt
+P ml java/lang/Object ck
+P mm ns
+P mn gt
+P mo java/lang/Object
+P mp ca
+P mq ca
+P mr gt
+P ms gt
+P mt lb
+P mu jh
+P mv fo
+P mw na
+P mx java/lang/Object
+P my java/lang/RuntimeException
+P mz lb
+P n java/lang/Object
+P na java/lang/Object
+P nb hl dk
+P nc gt
+P nd bk
+P ne ep
+P nf javax/swing/JComponent mb
+P ng ej
+P nh java/lang/Object
+P ni ej
+P nj na
+P nk na
+P nl java/lang/Object
+P nm fm
+P nn java/lang/Object
+P no na
+P np na
+P nq java/lang/Object
+P nr el
+P ns java/lang/Object
+P nt gt
+P nu lq
+P nv gt
+P nw na
+P nx ej
+P ny cj
+P nz os
+P o cl
+P oa java/lang/Object
+P ob java/lang/Object
+P oc ao
+P od java/lang/Object
+P oe java/lang/Object
+P of java/lang/Object hp
+P og java/lang/Object
+P oh java/util/logging/Formatter
+P oi na
+P oj na
+P ok hl
+P ol bo
+P om java/lang/Object
+P on jm
+P oo java/lang/Object
+P op jm
+P oq gt
+P or ao
+P os java/lang/Object
+P ot java/lang/Object
+P ou fo
+P ov na
+P ow java/lang/Thread
+P ox java/lang/Thread
+P oy java/lang/Thread
+P oz java/lang/Thread
+P p na
+P pa lb
+P pb java/lang/Object
+P pc jm
+P pd na
+P pe jm
+P pf ae
+P pg java/lang/Object
+P ph java/lang/Object
+P pi ne
+P pj java/lang/Object
+P pk java/lang/Object bl
+P pl ej
+P pm ns
+P pn jm
+P po na
+P pp gs
+P pq jh
+P pr lq hp
+P ps ej
+P pt na
+P pu java/lang/Object
+P pv gt
+P pw na
+P px ej
+P py el
+P pz lq
+P q java/awt/event/WindowAdapter
+P qa java/lang/Object
+P r java/lang/Object java/awt/event/ActionListener
+P s java/awt/event/FocusAdapter
+P t na
+P u java/lang/Object
+P v fm
+P w gt
+P x bu
+P y java/lang/Object
+P z gh
+P net/minecraft/server/MinecraftServer java/lang/Object java/lang/Runnable mb
