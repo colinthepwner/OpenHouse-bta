@@ -947,6 +947,7 @@ public class Vt {
         boolean frames = frames_needed;
         frames_needed = false;
         frames |= text_args(c);
+        if (BACK) frames |= take_turns(c, mixin);
         if (mixin) { soften(c); frames |= wrap(c); }
         else if (entry.contains(c.name)) frames |= wrap(c, true);
         ClassWriter w = frames ? new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
@@ -8313,6 +8314,91 @@ public class Vt {
                 }
             }
         }
+    }
+
+    static final String GEN_PKG = "net/minecraft/core/world/generate/";
+    static boolean gen_type(String n) { return n.startsWith(GEN_PKG) && !n.startsWith(GEN_PKG + "feature/"); }
+    boolean take_turns(ClassNode c, boolean mixin) {
+        if ((c.access & Opcodes.ACC_INTERFACE) != 0) return false;
+        List<MethodNode> l = new ArrayList<>();
+        if (mixin) {
+            boolean in = false;
+            for (String t : mixin_targets(c)) in |= gen_type(t);
+            if (!in) return false;
+            for (MethodNode m : c.methods) if (shadow_of(m.visibleAnnotations, m.invisibleAnnotations) == null && (hook_handler(m) || overwrites(m))) l.add(m);
+        } else {
+
+            List<String> up = new ArrayList<>();
+            String s = c.superName;
+            Set<String> seen = new HashSet<>();
+            List<String> it = new ArrayList<>(c.interfaces);
+            while (s != null && own.containsKey(s) && seen.add(s)) { it.addAll(own.get(s).interfaces); s = own.get(s).superName; }
+            if (s != null && game(s)) up.addAll(ancestors(s));
+            for (String i : it) if (game(i)) up.addAll(ancestors(i));
+            up.removeIf(n -> !gen_type(n) || n.endsWith("Decorator") || !g7.containsKey(n));
+            if (up.isEmpty() || !keeps(c.name, new HashSet<>())) return false;
+            for (MethodNode m : c.methods) {
+                if ((m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) != 0 || m.name.startsWith("<")) continue;
+                for (String n : up) if (has(g7.get(n), m)) { l.add(m); break; }
+            }
+        }
+        boolean any = false;
+        for (MethodNode m : l) if (m.instructions != null && m.instructions.size() > 0 && !m.name.startsWith("<")) { turn_round(c, m); any = true; }
+        return any;
+    }
+    static boolean has(ClassNode k, MethodNode m) { for (MethodNode e : k.methods) if (e.name.equals(m.name) && e.desc.equals(m.desc)) return true; return false; }
+    static boolean overwrites(MethodNode m) {
+        for (List<AnnotationNode> l : Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) if (l != null)
+            for (AnnotationNode a : l) if (a.desc.equals("Lorg/spongepowered/asm/mixin/Overwrite;")) return true;
+        return false;
+    }
+    static List<String> mixin_targets(ClassNode c) {
+        List<String> r = new ArrayList<>();
+        for (List<AnnotationNode> l : Arrays.asList(c.visibleAnnotations, c.invisibleAnnotations)) if (l != null)
+            for (AnnotationNode a : l) if (a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") && a.values != null)
+                for (int i = 0; i < a.values.size(); i += 2) if (a.values.get(i + 1) instanceof List)
+                    for (Object t : (List<?>) a.values.get(i + 1)) { if (t instanceof Type) r.add(((Type) t).getInternalName()); else if (a.values.get(i).equals("targets")) r.add(((String) t).replace('.', '/')); }
+        return r;
+    }
+
+    boolean keeps(String n, Set<String> seen) {
+        if (!seen.add(n) || !own.containsKey(n)) return false;
+        ClassNode k = own.get(n);
+        for (FieldNode f : k.fields) {
+            if (f.desc.startsWith("Ljava/util/")) return true;
+            Type t = Type.getType(f.desc);
+            if (t.getSort() == Type.OBJECT && keeps(t.getInternalName(), seen)) return true;
+        }
+        for (MethodNode m : k.methods) if (m.instructions != null) for (AbstractInsnNode x : m.instructions) if (x instanceof FieldInsnNode) {
+            FieldInsnNode f = (FieldInsnNode) x;
+            if (f.desc.equals("Ljava/util/Random;") && f.owner.equals(GEN_PKG + "LargeFeature")) return true;
+            if (!m.name.startsWith("<") && (f.getOpcode() == Opcodes.PUTFIELD || f.getOpcode() == Opcodes.PUTSTATIC) && own.containsKey(f.owner)) return true;
+        }
+        return k.superName != null && keeps(k.superName, seen);
+    }
+    void turn_round(ClassNode c, MethodNode m) {
+        int at = Math.max(m.maxLocals, (Type.getArgumentsAndReturnSizes(m.desc) >> 2) + 1);
+        m.maxLocals = at + 2;
+        LabelNode s0 = new LabelNode(), s1 = new LabelNode();
+        for (AbstractInsnNode x : m.instructions.toArray()) if (x.getOpcode() >= Opcodes.IRETURN && x.getOpcode() <= Opcodes.RETURN) {
+            m.instructions.insertBefore(x, new VarInsnNode(Opcodes.ALOAD, at));
+            m.instructions.insertBefore(x, new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "turned", "(Ljava/lang/Object;)V", false));
+        }
+        InsnList go = new InsnList();
+        String[] p = c.name.split("/");
+        go.add(new LdcInsnNode(real_id != null ? real_id : p.length > 2 ? p[0] + "/" + p[1] : c.name));
+        go.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "turn", "(Ljava/lang/String;)Ljava/lang/Object;", false));
+        go.add(new VarInsnNode(Opcodes.ASTORE, at));
+        go.add(s0);
+        m.instructions.insert(go);
+        m.instructions.add(s1);
+        m.instructions.add(new VarInsnNode(Opcodes.ASTORE, at + 1));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, at));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "turned", "(Ljava/lang/Object;)V", false));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, at + 1));
+        m.instructions.add(new InsnNode(Opcodes.ATHROW));
+        m.tryCatchBlocks.add(new TryCatchBlockNode(s0, s1, s1, null));
+        for (AbstractInsnNode i : m.instructions.toArray()) if (i instanceof FrameNode) m.instructions.remove(i);
     }
 
     boolean wrap(ClassNode c) { return wrap(c, false); }

@@ -71,7 +71,9 @@ public final class ScreenDropIn extends Screen {
                     }
                 }
             } catch (Throwable e) {
-                OpenHouseMod.LOG.warn("couldn't get mods/{} ready", DropIn.FOLDER, e);
+
+                if (e instanceof DropIn.Lacking) OpenHouseMod.LOG.info("mods/{}: {}", DropIn.FOLDER, e.getMessage());
+                else OpenHouseMod.LOG.warn("couldn't get mods/{} ready", DropIn.FOLDER, e);
                 if (e instanceof DropIn.Lacking) lack = (DropIn.Lacking) e;
                 err = e.getMessage() == null ? e.toString() : e.getMessage();
             } finally { getting = false; }

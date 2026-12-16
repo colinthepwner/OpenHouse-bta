@@ -24,7 +24,7 @@ public final class Twice {
         for (File j : jars) {
             String[] m = meta(j);
             if (m == null) continue;
-            by.computeIfAbsent(m[0], k -> new ArrayList<>()).add(j);
+            by.computeIfAbsent(Live.pack_id(m[0], j), k -> new ArrayList<>()).add(j);
             ver.put(j, m[1]);
         }
         Map<File, File> out = new LinkedHashMap<>();

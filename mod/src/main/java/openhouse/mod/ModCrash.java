@@ -90,8 +90,16 @@ final class ModCrash {
         for (int i = 0; i < lines.size(); i++) if (lines.get(i).trim().startsWith("Caused by:")) root = i;
         if (classToMod == null) classToMod = classIndex(jars);
         String id = firstModFrame(lines, root >= 0 ? root : 0, classToMod, false);
+        for (int i = root; id == null && (i = outer(lines, i)) >= 0; ) id = firstModFrame(lines, i, classToMod, false);
         if (id != null) out.add(id);
         return out;
+    }
+
+    static int outer(List<String> lines, int i) {
+        if (i <= 0 || !lines.get(i).trim().startsWith("Caused by:")) return -1;
+        int j = i - 1;
+        while (j >= 0 && (lines.get(j).trim().startsWith("at ") || lines.get(j).trim().startsWith("..."))) j--;
+        return j >= 0 && j < i - 1 ? j : -1;
     }
 
     static String firstModFrame(List<String> lines, int from, Map<String, String> classToMod, boolean block) {
@@ -138,6 +146,14 @@ final class ModCrash {
         Set<String> ids = jars.keySet();
         int root = 0;
         for (int i = 0; i < lines.size(); i++) if (lines.get(i).trim().startsWith("Caused by:")) root = i;
+        for (int at = root; at >= 0; at = outer(lines, at)) {
+            String id = crash_from(lines, jars, ids, at);
+            if (id != null) return id;
+        }
+        return null;
+    }
+
+    private static String crash_from(List<String> lines, Map<String, List<File>> jars, Set<String> ids, int root) {
         Map<String, String> classToMod = null;
         String above = "";
         for (int i = root; i < lines.size(); i++) {

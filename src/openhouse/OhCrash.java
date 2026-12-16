@@ -640,6 +640,7 @@ public final class OhCrash {
     static final Map<String, int[]> soft = new LinkedHashMap<>();
     static final java.util.Set<String> softSent = new java.util.HashSet<>();
     static String lastTraceKey;
+    static final Pattern EX_LINE = Pattern.compile("^[a-z][\\w$]*(?:\\.[\\w$]+)+(?:: |$)");
 
     public static void soft(String line) {
         if (line == null || line.isEmpty()) return;
@@ -652,6 +653,12 @@ public final class OhCrash {
             if ((in.startsWith("\tat ") || ws >= 0 && in.startsWith("at ") || in.startsWith("Caused by")) && lastTraceKey != null) {
                 int[] c = soft.get(lastTraceKey);
                 if (c != null && c[2] < 6) { c[2]++; String k = lastTraceKey + "\n    " + l.trim(); soft.remove(lastTraceKey); soft.put(k, c); lastTraceKey = k; }
+                return;
+            }
+
+            if (lastTraceKey != null && EX_LINE.matcher(in).find()) {
+                int[] c = soft.get(lastTraceKey);
+                if (c != null && c[2] == 0) { c[2]++; String k = lastTraceKey + "\n    " + (l.length() > 400 ? l.substring(0, 400) + "..." : l).trim(); soft.remove(lastTraceKey); soft.put(k, c); lastTraceKey = k; }
                 return;
             }
             lastTraceKey = null;

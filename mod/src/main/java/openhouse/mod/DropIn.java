@@ -470,7 +470,7 @@ final class DropIn {
             if (gone.isEmpty()) continue;
             String name = openhouse.Json.str(e.getValue().get("name"));
             List<String> say = new ArrayList<>();
-            for (String g : gone) say.add(shown(g));
+            for (String g : gone) say.add(said(g));
             if (out == null) out = new Lacking((name == null ? e.getKey() : name) + " also needs " + String.join(", ", say) + ". Add " + (gone.size() == 1 ? "it" : "them") + " to mods/" + FOLDER + " too.");
             File mine = at(e.getKey());
             out.need.put(mine.isFile() ? mine : new File(LocalServer.modsFolder(), e.getKey()), gone);
@@ -500,6 +500,7 @@ final class DropIn {
         List<String> out = new ArrayList<>();
         if (!jar.isFile()) return out;
         Set<String> roots = new java.util.LinkedHashSet<>(), guesses = new HashSet<>();
+        java.util.Map<String, Set<String>> lost = new java.util.LinkedHashMap<>();
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
             java.util.Map<String, Object> ep = openhouse.Json.obj(meta.get("entrypoints"));
             if (ep != null) for (java.util.Map.Entry<String, Object> st : ep.entrySet()) {
@@ -548,11 +549,15 @@ final class DropIn {
                     boolean lib = false;
                     for (String[] l : openhouse.vt.Live.LIBS7) lib |= ref.startsWith(l[0]);
                     if (lib || cl.getResource(ref + ".class") != null) continue;
-                    String g = guess(ref);
-
-                    if (optional.contains(g.toLowerCase(java.util.Locale.ROOT))) continue;
-                    if (guesses.add(g)) out.add(g + "@" + ref);
+                    lost.computeIfAbsent(root(ref), k -> new java.util.TreeSet<>()).add(ref);
                 }
+            }
+
+            for (Set<String> l : lost.values()) {
+                String g = guess(shared(l));
+
+                if (optional.contains(g.toLowerCase(java.util.Locale.ROOT))) continue;
+                if (guesses.add(g)) out.add(g + "@" + String.join(",", l));
             }
         } catch (Exception ignored) { }
         return out;
@@ -619,13 +624,43 @@ final class DropIn {
     static final Set<String> PLAIN = new HashSet<>(java.util.Arrays.asList("api", "common", "core", "impl", "util", "utils", "client", "server",
             "mixin", "mixins", "block", "blocks", "item", "items", "lib", "internal", "main", "mod", "event", "events", "entity", "gui", "render",
             "com", "org", "net", "me", "io", "dev", "xyz", "fr", "de", "uk", "co", "github", "gitlab"));
+
+    static String root(String cls) {
+        String[] p = cls.split("/");
+        int n = 2;
+        if (p[0].length() <= 3) n = 3;
+        if (p.length > 1 && (p[1].equals("github") || p[1].equals("gitlab"))) n = 4;
+        return String.join("/", java.util.Arrays.copyOf(p, Math.min(n, Math.max(1, p.length - 1))));
+    }
+
+    static String shared(Set<String> l) {
+        String[] a = null;
+        int n = 0;
+        for (String c : l) {
+            String[] p = c.split("/");
+            if (a == null) { a = p; n = p.length - 1; continue; }
+            int i = 0;
+            while (i < n && i < p.length - 1 && p[i].equals(a[i])) i++;
+            n = i;
+        }
+        return n == 0 ? l.iterator().next() : String.join("/", java.util.Arrays.copyOf(a, n)) + "/X";
+    }
     static String guess(String cls) {
         String[] p = cls.split("/");
         for (int i = p.length - 2; i >= 0; i--) if (!PLAIN.contains(p[i].toLowerCase(java.util.Locale.ROOT)) && p[i].length() > 2) return p[i];
         return p.length > 1 ? p[p.length - 2] : cls;
     }
 
-    static String shown(String need) { int at = need.indexOf('@'); return at < 0 ? need : need.substring(0, at); }
+    static String shown(String need) {
+        for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(need)) return o[1];
+        int at = need.indexOf('@');
+        return at < 0 ? need : need.substring(0, at);
+    }
+
+    static String said(String need) {
+        for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(need) || need.contains("@" + o[0])) return o[1] + " for BTA " + o[3];
+        return shown(need);
+    }
 
     static java.util.Map<String, Object> meta(java.util.zip.ZipFile z, java.util.zip.ZipEntry e) throws java.io.IOException {
         if (e == null) return null;

@@ -115,7 +115,7 @@ final class DropGet {
         boolean any_cls = false;
         for (String g : gone) any_cls |= g.indexOf('@') >= 0;
         if (any_cls) DropIn.names(jar, cls, 0);
-        for (String g : gone) { int at = g.indexOf('@'); if (at >= 0 && cls.contains(g.substring(at + 1))) ids.add(g); }
+        for (String g : gone) { int at = g.indexOf('@'); if (at >= 0 && java.util.Arrays.stream(g.substring(at + 1).split(",")).anyMatch(cls::contains)) ids.add(g); }
         ids.retainAll(gone);
         if (ids.isEmpty()) return false;
         dir.mkdirs();
@@ -126,13 +126,15 @@ final class DropGet {
     }
 
     static void ids(byte[] jar, Set<String> into, int depth) {
+        String own = null, old = null;
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String n = e.getName();
+                for (String[] o : openhouse.vt.Live.OLD_ID) if (n.startsWith(o[0])) old = o[2];
                 if (n.equals("fabric.mod.json")) {
                     JsonObject m = obj(parse(new String(z.readAllBytes(), StandardCharsets.UTF_8)));
                     String id = str(m, "id");
-                    if (id != null) into.add(id);
+                    if (id != null) into.add(own = id);
 
                     for (String[] o : openhouse.vt.Vt.OWN_COPY) if (o[2].equals(id)) into.add(o[3]);
                     if (m != null && m.has("provides") && m.get("provides").isJsonArray())
@@ -140,6 +142,8 @@ final class DropGet {
                 } else if (depth < 2 && n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) ids(z.readAllBytes(), into, depth + 1);
             }
         } catch (IOException | RuntimeException ignored) { }
+
+        for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(old) && o[1].equals(own)) { into.remove(own); into.add(old); }
     }
 
     static List<String> queries(String id) {

@@ -76,6 +76,7 @@ public final class OpenHost {
         File mods = new File(here, "mods");
         if (!mods.isDirectory() && !mods.mkdirs()) say("(can't create " + mods + ", starting without a mods folder)");
 
+        ClientCut.GAME = serverJar;
         setAsideServerCrashers(mods, data);
 
         new File(here, "texturepacks").mkdirs();
@@ -346,6 +347,7 @@ public final class OpenHost {
         Map<String, List<File>> byId = ModCrash.idsOf(jars == null ? java.util.Collections.<File>emptyList() : java.util.Arrays.asList(jars));
         String id = ModCrash.crashMod(story, byId);
         if (id == null) { say("The server crashed. The error is above. (No mod in mods/ to blame for it.)"); return false; }
+        if (relearn(byId, id, story)) return true;
         if (!ModCrash.clientOnlyCrash(story)) {
             say("The server crashed in the mod " + id + ". The error is above. It may hold blocks or items of your world, so it's left in: update or remove it yourself.");
             return false;
@@ -461,6 +463,23 @@ public final class OpenHost {
         return iv != null && iv[1].equals(lo.get(iv[0]));
     }
 
+    static boolean relearn(Map<String, List<File>> byId, String id, List<String> story) {
+        Set<String> f = ServerCopy.client_frames(story, ModCrash.classIndex(byId)).get(id);
+        boolean any = false;
+        if (f != null) for (File j : byId.getOrDefault(id, java.util.Collections.emptyList())) any |= relearn(j, id, f);
+        return any;
+    }
+
+    static boolean relearn(File j, String id, Set<String> what) {
+        String[] iv = ServerCopy.id_version(j);
+        if (DATA == null || iv == null || "false".equals(System.getProperty("openhouse.trimMods")) || !ServerCopy.learn(learnFile(), iv[0], iv[1], what)) return false;
+        ServerCopy.Plan p = ServerCopy.plan(j, ServerCopy.learned(learnFile()).get(iv[0] + "@" + iv[1]));
+        if (p == null) return false;
+        PLANS.put(j.getAbsoluteFile(), p);
+        say("mods/" + j.getName() + " (" + id + "): part of it is for players' own games, so the server runs it without that (" + p.describe() + "). Players still get the whole mod.");
+        return true;
+    }
+
     static boolean setAsideCulprits(File mods, List<String> lines) {
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null || jars.length == 0) return false;
@@ -470,22 +489,14 @@ public final class OpenHost {
         Map<String, Set<String>> lf;
 
         Set<String> gone = new java.util.HashSet<>(left_out().keySet());
-        synchronized (lines) { bad = ModCrash.culprits(new ArrayList<>(lines), byId, gone, why); lf = ServerCopy.load_failures(new ArrayList<>(lines)); }
+        synchronized (lines) { bad = ModCrash.culprits(new ArrayList<>(lines), byId, gone, why); lf = ServerCopy.load_failures(new ArrayList<>(lines));
+            for (Map.Entry<String, Set<String>> e : ServerCopy.client_frames(new ArrayList<>(lines), ModCrash.classIndex(byId)).entrySet()) lf.computeIfAbsent(e.getKey(), k -> new java.util.LinkedHashSet<>()).addAll(e.getValue()); }
         boolean any = false;
         for (String id : bad) {
             for (File j : byId.getOrDefault(id, java.util.Collections.emptyList())) {
                 String[] iv = ServerCopy.id_version(j);
 
-                if (DATA != null && iv != null && lf.containsKey(id) && !"false".equals(System.getProperty("openhouse.trimMods"))
-                        && ServerCopy.learn(learnFile(), iv[0], iv[1], lf.get(id))) {
-                    ServerCopy.Plan p = ServerCopy.plan(j, ServerCopy.learned(learnFile()).get(iv[0] + "@" + iv[1]));
-                    if (p != null) {
-                        PLANS.put(j.getAbsoluteFile(), p);
-                        any = true;
-                        say("mods/" + j.getName() + " (" + id + "): part of its startup is for players' own games, so the server runs it without that (" + p.describe() + "). Players still get the whole mod.");
-                        continue;
-                    }
-                }
+                if (lf.containsKey(id) && relearn(j, id, lf.get(id))) { any = true; continue; }
 
                 if (why.get(id) == null && iv != null && DATA != null) {
                     leave_out(iv);

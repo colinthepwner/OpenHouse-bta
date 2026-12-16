@@ -166,7 +166,15 @@ public final class Up {
         if (g.isEmpty()) return null;
         Map<String, byte[]> files = read(jar);
         Set<String> refs = new HashSet<>();
-        Remapper grab = new Remapper() { @Override public String map(String n) { refs.add(n); return n; } };
+
+        boolean[] old_home = new boolean[1];
+        Remapper grab = new Remapper() {
+            @Override public String map(String n) { refs.add(n); return n; }
+            @Override public String mapFieldName(String owner, String name, String desc) {
+                if ((owner.equals(BLK) || owner.equals(ITEM)) && (desc.equals("L" + BLK + ";") || desc.equals("L" + ITEM + ";")) && !f73(owner, name, desc)) old_home[0] = true;
+                return name;
+            }
+        };
         for (Map.Entry<String, byte[]> e : files.entrySet()) {
             if (!e.getKey().endsWith(".class") || e.getKey().startsWith("META-INF/")) continue;
             try { new ClassReader(e.getValue()).accept(new ClassRemapper(new ClassNode(), grab), ClassReader.SKIP_FRAMES); } catch (RuntimeException ignored) { }
@@ -180,6 +188,7 @@ public final class Up {
 
             if (n > best || n == best && n > 0 && c.equals("71") && json.contains("7.1")) { best = n; v = c; }
         }
+        if (best < 2 && old_home[0]) return json.contains("7.1") ? "71" : "72";
         return best >= 2 ? v : null;
     }
 
@@ -219,6 +228,7 @@ public final class Up {
                 else inv_f.putIfAbsent(t[1] + " " + t[2] + " " + t[3], t[4]);
             }
         } catch (IOException ignored) { }
+        for (String[] e : UP_M) { inv_m.putIfAbsent(e[0] + " " + e[1] + " " + e[2], e[3]); inv_m_any.computeIfAbsent(e[0] + " " + e[1], k -> new HashSet<>()).add(e[3]); }
         for (Object[] e : T71) ADAPT.put(BLK + " " + e[0] + e[1], e);
         for (Object[] e : T_ANY) ADAPT.putIfAbsent(e[0] + " " + e[1] + e[2], Arrays.copyOfRange(e, 1, e.length));
         for (ClassNode c : mine.values()) {
@@ -562,6 +572,12 @@ public final class Up {
         { "net/minecraft/core/world/generate/MapGenCavesHell", "net/minecraft/core/world/generate/CavesLargeFeature" },
     };
 
+    static final String[][] UP_M = {
+        { "net/minecraft/client/gui/GuiScreen", "onClosed", "()V", "removed" },
+        { "net/minecraft/client/gui/GuiScreen", "onGuiClosed", "()V", "removed" },
+        { "net/minecraft/client/gui/GuiScreen", "drawDefaultBackground", "()V", "renderBackground" },
+    };
+
     public static byte[] run(byte[] jar, String v, String modid, Consumer<String> log) throws IOException {
         String ren;
         try (InputStream in = Up.class.getResourceAsStream("/openhouse-ren/" + v + ".txt")) {
@@ -579,6 +595,7 @@ public final class Up {
             where.put(c.name, e.getKey());
         }
         Up u = new Up(v, modid, mine, ren, log);
+        if (Vt.BACK) for (ClassNode c : mine.values()) dragonfly(c);
         for (ClassNode c : mine.values()) u.bridges(c);
         u.narrowed();
         for (ClassNode c : mine.values()) for (MethodNode m : c.methods) { int base = m.maxLocals; u.code(c, m); tidy(m, base); }
@@ -611,6 +628,18 @@ public final class Up {
         u.refmaps(files);
         log.accept("older BTA (" + (v.equals("71") ? "7.1" : "7.2") + ") mod " + modid + " brought up to 7.3: " + u.fixed + " uses moved, " + u.bridged + " methods bridged, " + u.left + " left as they were");
         return write(files);
+    }
+
+    static final String RB = "net/minecraft/client/render/block/model/BlockModelRenderBlocks", DF7 = "openhouse/v8/DfModel7";
+    static void dragonfly(ClassNode c) {
+        if (!c.name.equals("useless/dragonfly/model/block/BlockModelDragonFly") || !RB.equals(c.superName)) return;
+        c.superName = DF7;
+        c.methods.removeIf(m -> m.name.equals("render") || m.name.equals("renderNoCulling") || m.name.equals("renderWithOverrideTexture"));
+        for (MethodNode m : c.methods) if (m.name.equals("<init>")) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof MethodInsnNode) || !((MethodInsnNode) x).owner.equals(RB)) continue;
+            m.instructions.insertBefore(x, new InsnNode(Opcodes.POP));
+            m.instructions.set(x, new MethodInsnNode(Opcodes.INVOKESPECIAL, DF7, "<init>", "()V", false));
+        }
     }
 
     List<String> parents(String n) {
@@ -839,7 +868,10 @@ public final class Up {
             if (e == null) continue;
             String nn = (String) e[2], nd = (String) e[3];
             boolean have = false;
-            for (MethodNode o : c.methods) if (o.name.equals(nn) && o.desc.equals(nd)) have = true;
+
+            String ud = up_desc(nd);
+            for (MethodNode o : c.methods) if (up_desc(o.desc).equals(ud)) { String on = member(c.name, o.name, o.desc, true); have |= o.name.equals(nn) || nn.equals(on); }
+            for (MethodNode o : add) have |= o.name.equals(nn) && up_desc(o.desc).equals(ud);
             if (have) continue;
             MethodNode b = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, nn, nd, null, null);
             Type[] na = Type.getArgumentTypes(nd), oa = Type.getArgumentTypes(m.desc);
@@ -944,6 +976,7 @@ public final class Up {
                 if (mi.name.equals("<init>") && mi.getOpcode() == Opcodes.INVOKESPECIAL) {
                     boolean sup_call = in_ctor && !supered && mi.owner.equals(c.superName);
                     if (sup_call) supered = true;
+                    if (f != null) block_args(m, mi, f);
                     if (!mine.containsKey(mi.owner)) init(c, m, mi, sup_call);
                     continue;
                 }
@@ -1062,6 +1095,29 @@ public final class Up {
         for (int k = 0; k < a.length; k++) { loc[k] = m.maxLocals; m.maxLocals += a[k].getSize(); }
         for (int k = a.length - 1; k >= 0; k--) at.add(new VarInsnNode(a[k].getOpcode(Opcodes.ISTORE), loc[k]));
         return loc;
+    }
+
+    void block_args(MethodNode m, MethodInsnNode mi, Frame<BasicValue> f) {
+        Type[] a = Type.getArgumentTypes(mi.desc);
+        InsnList[] fix = new InsnList[a.length];
+        boolean any = false;
+        for (int k = 0; k < a.length; k++) {
+            if (a[k].getSort() != Type.OBJECT) continue;
+            int have = rep(top(f, a.length - 1 - k));
+            String want = a[k].getInternalName();
+            if (want.equals(BLK) && have == LOGIC) fix[k] = to_block();
+            else if (blocky(want) && have == BLOCK) { fix[k] = to_logic(); fix[k].add(new TypeInsnNode(Opcodes.CHECKCAST, want)); }
+            any |= fix[k] != null;
+        }
+        if (!any) return;
+        InsnList pre = new InsnList();
+        int[] loc = spill(m, pre, a);
+        for (int k = 0; k < a.length; k++) {
+            pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
+            if (fix[k] != null) pre.add(fix[k]);
+        }
+        m.instructions.insertBefore(mi, pre);
+        fixed++;
     }
 
     void call(ClassNode c, MethodNode m, MethodInsnNode mi, Frame<BasicValue> f) {
@@ -1412,6 +1468,14 @@ public final class Up {
         if (hit == null) {
             String w = words(fi.name);
             for (String[] e : fs) if (e[2].equals("s") && words(e[0]).equals(w)) { hit = e[0]; break; }
+
+            String sq = w.replace(" ", "");
+            if (hit == null) for (String[] e : fs) if (e[2].equals("s") && words(e[0]).replace(" ", "").equals(sq)) { hit = e[0]; break; }
+            if (hit == null && sq.length() > 4) {
+                int n = 0;
+                for (String[] e : fs) if (e[2].equals("s") && (" " + words(e[0])).endsWith(" " + w)) { hit = e[0]; n++; }
+                if (n > 1) hit = null;
+            }
         }
         if (hit == null) { left++; log.accept("  older BTA: no 7.3 " + many + " field for " + owner + "." + fi.name); return; }
         fi.owner = many; fi.name = hit;
@@ -1688,6 +1752,14 @@ public final class Up {
             Matcher x = p.matcher(e.getKey());
             if (!x.matches()) continue;
             String to = "assets/" + x.group(1) + "/textures/" + x.group(2) + "/" + x.group(3);
+            if (!files.containsKey(to)) add.put(to, e.getValue());
+        }
+
+        Pattern j = Pattern.compile("^assets/(?!minecraft/)([^/]+)/model/(.+\\.json)$");
+        for (Map.Entry<String, byte[]> e : files.entrySet()) {
+            Matcher x = j.matcher(e.getKey());
+            if (!x.matches()) continue;
+            String to = "assets/" + x.group(1) + "/models/" + x.group(2);
             if (!files.containsKey(to)) add.put(to, e.getValue());
         }
         files.putAll(add);

@@ -390,7 +390,7 @@ public final class Live {
             }
 
             if (COPY.equals("8")) {
-                byte[] raw = Files.readAllBytes(in.toPath()), oc = own_copy(raw);
+                byte[] raw = Files.readAllBytes(in.toPath()), oc = old_id(own_copy(raw));
                 if (oc != raw) {
                     File re = File.createTempFile("ohvt", ".jar");
                     Files.write(re.toPath(), oc);
@@ -785,6 +785,76 @@ public final class Live {
             }
         }
         return any ? zip(m) : jar;
+    }
+
+    public static final String[][] OLD_ID = { { "useless/dragonfly/", "dragonfly", "dragonfly71", "7.1" } };
+    static byte[] old_id(byte[] jar) throws IOException {
+        if (COPY.equals("8")) for (String[] o : OLD_ID) jar = old_id(jar, o);
+        return jar;
+    }
+    private static byte[] old_id(byte[] jar, String[] o) throws IOException {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        boolean it = false, any = false;
+        boolean[] on = new boolean[1];
+        Remapper look = new Remapper() { @Override public String map(String n) { on[0] |= n.startsWith(o[0]); return n; } };
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                if (e.isDirectory()) continue;
+                byte[] b = z.readAllBytes();
+                String n = e.getName();
+                if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) { byte[] in = old_id(b, o); any |= in != b; b = in; }
+                else if (n.endsWith(".class") && !n.startsWith("META-INF/") && new String(b, StandardCharsets.ISO_8859_1).contains(o[0])) {
+                    it |= n.startsWith(o[0]);
+                    new ClassReader(b).accept(new ClassRemapper(new ClassNode(), look), 0);
+                }
+                m.put(n, b);
+            }
+        }
+        if (!on[0]) return any ? zip(m) : jar;
+        Map<String, byte[]> out = new LinkedHashMap<>();
+        Map<String, String> moved = new LinkedHashMap<>();
+
+        if (it) for (String n : m.keySet()) if (n.indexOf('/') < 0 && n.endsWith(".json") && n.startsWith(o[1])) moved.put(n, o[2] + n.substring(o[1].length()));
+        for (Map.Entry<String, byte[]> e : m.entrySet()) {
+            String n = e.getKey();
+            byte[] b = e.getValue();
+            if (n.indexOf('/') < 0 && n.endsWith(".json")) {
+                String t = new String(b, StandardCharsets.UTF_8);
+                for (Map.Entry<String, String> r : moved.entrySet()) t = t.replace("\"" + r.getKey() + "\"", "\"" + r.getValue() + "\"");
+                if (n.equals("fabric.mod.json")) {
+                    if (it) t = t.replaceFirst("(\"id\"\\s*:\\s*)\"" + o[1] + "\"", "$1\"" + o[2] + "\"");
+                    t = t.replaceAll("\"" + o[1] + "\"(\\s*:)", "\"" + o[2] + "\"$1");
+                }
+                b = t.getBytes(StandardCharsets.UTF_8);
+            } else if (n.endsWith(".class")) b = asks_id(b, o);
+            out.put(moved.getOrDefault(n, n), b);
+        }
+        return zip(out);
+    }
+
+    private static byte[] asks_id(byte[] b, String[] o) {
+        String s = new String(b, StandardCharsets.ISO_8859_1);
+        if (!s.contains("getModContainer") && !s.contains("isModLoaded")) return b;
+        ClassNode c = new ClassNode();
+        new ClassReader(b).accept(c, 0);
+        boolean hit = false;
+        for (org.objectweb.asm.tree.MethodNode mn : c.methods) for (org.objectweb.asm.tree.AbstractInsnNode i : mn.instructions) {
+            if (!(i instanceof org.objectweb.asm.tree.MethodInsnNode) || !(i.getPrevious() instanceof org.objectweb.asm.tree.LdcInsnNode)) continue;
+            String mname = ((org.objectweb.asm.tree.MethodInsnNode) i).name;
+            org.objectweb.asm.tree.LdcInsnNode l = (org.objectweb.asm.tree.LdcInsnNode) i.getPrevious();
+            if ((mname.equals("getModContainer") || mname.equals("isModLoaded")) && o[1].equals(l.cst)) { l.cst = o[2]; hit = true; }
+        }
+        if (!hit) return b;
+        ClassWriter w = new ClassWriter(0);
+        c.accept(w);
+        return w.toByteArray();
+    }
+
+    public static String pack_id(String id, File jar) {
+        for (String[] o : OLD_ID) if (o[1].equals(id)) try (ZipFile z = new ZipFile(jar)) {
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) if (e.nextElement().getName().startsWith(o[0])) return o[2];
+        } catch (IOException ignored) { }
+        return id;
     }
     static String own_name(String n) {
         for (String[] o : Vt.OWN_COPY) if (n.startsWith(o[0])) return o[1] + n.substring(o[0].length());

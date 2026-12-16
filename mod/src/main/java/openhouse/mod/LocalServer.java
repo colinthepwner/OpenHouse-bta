@@ -52,6 +52,7 @@ public final class LocalServer {
     public volatile String crashMod;
 
     public volatile String crashLeftOut;
+    public volatile boolean crash_learned;
     volatile boolean crashShown;
 
     volatile boolean hostIn;
@@ -547,7 +548,13 @@ public final class LocalServer {
             String id = ServerMods.crashMod(story, serverMods);
             if (id != null) for (ServerMods.Entry e : serverMods) if (e.id.equals(id)) mod = e.name;
 
-            if (id != null && ModCrash.clientOnlyCrash(story)) {
+            boolean learned = false;
+            if (id != null) {
+                Map<String, Set<String>> lf = ServerCopy.client_frames(story, ServerMods.classIndex(serverMods));
+                for (ServerMods.Entry e : serverMods) if (e.id.equals(id) && lf.containsKey(id)) learned |= ServerMods.learn(e, lf.get(id));
+            }
+            crash_learned = learned;
+            if (id != null && !learned && ModCrash.clientOnlyCrash(story)) {
                 for (ServerMods.Entry e : serverMods) if (e.id.equals(id)) {
                     ServerMods.remember(java.util.Collections.singletonMap(e.id, e.version));
                     crashLeftOut = e.name;

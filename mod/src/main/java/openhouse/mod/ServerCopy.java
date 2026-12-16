@@ -23,7 +23,8 @@ public final class ServerCopy {
         public final Map<String, List<String>> mixins = new LinkedHashMap<>();
         public final Set<String> drop_entry = new LinkedHashSet<>();
         public final Map<String, Set<String>> strip = new LinkedHashMap<>();
-        public boolean empty() { return mixins.isEmpty() && drop_entry.isEmpty() && strip.isEmpty(); }
+        public final Map<String, Set<String>> cut = new LinkedHashMap<>();
+        public boolean empty() { return mixins.isEmpty() && drop_entry.isEmpty() && strip.isEmpty() && cut.isEmpty(); }
 
         public String describe() {
             List<String> l = new ArrayList<>();
@@ -33,7 +34,11 @@ public final class ServerCopy {
                 String c = e.getKey().substring(e.getKey().lastIndexOf('/') + 1).replace(".class", "");
                 for (String m : e.getValue()) l.add(c + "." + m);
             }
-            return String.join(", ", l);
+            for (Map.Entry<String, Set<String>> e : cut.entrySet()) {
+                String c = e.getKey().substring(e.getKey().lastIndexOf('/') + 1).replace(".class", "");
+                for (String m : e.getValue()) l.add("part of " + c + "." + m.substring(0, m.indexOf('(')));
+            }
+            return l.size() <= 8 ? String.join(", ", l) : String.join(", ", l.subList(0, 7)) + " and " + (l.size() - 7) + " more";
         }
     }
 
@@ -44,14 +49,21 @@ public final class ServerCopy {
         Plan p = cached(jar);
         if (learned == null || learned.isEmpty()) return p;
         Plan q = new Plan();
-        if (p != null) { q.mixins.putAll(p.mixins); q.drop_entry.addAll(p.drop_entry); q.strip.putAll(p.strip); }
+        if (p != null) { q.mixins.putAll(p.mixins); q.drop_entry.addAll(p.drop_entry); for (Map.Entry<String, Set<String>> e : p.strip.entrySet()) q.strip.put(e.getKey(), new LinkedHashSet<>(e.getValue())); for (Map.Entry<String, Set<String>> e : p.cut.entrySet()) q.cut.put(e.getKey(), new LinkedHashSet<>(e.getValue())); }
         try (ZipFile z = new ZipFile(jar)) {
             Map<String, Object> eps = openhouse.Json.obj(openhouse.Json.obj(openhouse.Json.parse(ClientCode.text(z, "fabric.mod.json"))).get("entrypoints"));
             for (String l : learned) {
 
                 int h = l.indexOf('#');
-                if (h > 0 && l.endsWith("!")) { q.drop_entry.add(l.substring(0, h)); continue; }
-                if (h > 0) { if (!learned.contains(l + "!")) q.strip.computeIfAbsent(l.substring(0, h).replace('.', '/') + ".class", k -> new LinkedHashSet<>()).add(l.substring(h + 1)); continue; }
+                if (h > 0 && l.endsWith("!!")) { q.drop_entry.add(l.substring(0, h)); continue; }
+                if (h > 0) {
+                    if (learned.contains(l + "!")) continue;
+                    String c = l.substring(0, h).replace('.', '/');
+                    Set<String> some = l.endsWith("!") ? null : ClientCut.lesson(z, c, l.substring(h + 1));
+                    if (some != null) q.cut.computeIfAbsent(c + ".class", k -> new LinkedHashSet<>()).addAll(some);
+                    else q.strip.computeIfAbsent(c + ".class", k -> new LinkedHashSet<>()).add(l.substring(h + 1).replace("!", ""));
+                    continue;
+                }
                 if (l.endsWith("!")) { q.drop_entry.add(l.substring(0, l.length() - 1)); continue; }
                 if (!l.startsWith("stage:")) {
                     if (learned.contains(l + "!")) continue;
@@ -88,7 +100,7 @@ public final class ServerCopy {
         return o == NONE ? null : (Plan) o;
     }
 
-    static final String CACHE_V = "# openhouse server copies 3";
+    static final String CACHE_V = "# openhouse server copies 4";
 
     @SuppressWarnings("unchecked")
     static void load_cache() {
@@ -109,6 +121,8 @@ public final class ServerCopy {
                 if (mx != null) for (Map.Entry<String, Object> e : mx.entrySet()) { List<String> n = new ArrayList<>(); for (Object o : ClientCode.list(e.getValue())) n.add(String.valueOf(o)); p.mixins.put(e.getKey(), n); }
                 for (Object o : ClientCode.list(m.get("d"))) p.drop_entry.add(String.valueOf(o));
                 if (st != null) for (Map.Entry<String, Object> e : st.entrySet()) { Set<String> n = new LinkedHashSet<>(); for (Object o : ClientCode.list(e.getValue())) n.add(String.valueOf(o)); p.strip.put(e.getKey(), n); }
+                Map<String, Object> cu = openhouse.Json.obj(m.get("c"));
+                if (cu != null) for (Map.Entry<String, Object> e : cu.entrySet()) { Set<String> n = new LinkedHashSet<>(); for (Object o : ClientCode.list(e.getValue())) n.add(String.valueOf(o)); p.cut.put(e.getKey(), n); }
                 MEM.put(l.substring(0, t), p);
             }
         } catch (Throwable ignored) { MEM.clear(); }
@@ -130,6 +144,9 @@ public final class ServerCopy {
                 Map<String, Object> st = new LinkedHashMap<>();
                 for (Map.Entry<String, Set<String>> s : p.strip.entrySet()) st.put(s.getKey(), new ArrayList<Object>(s.getValue()));
                 m.put("s", st);
+                Map<String, Object> cu = new LinkedHashMap<>();
+                for (Map.Entry<String, Set<String>> s : p.cut.entrySet()) cu.put(s.getKey(), new ArrayList<Object>(s.getValue()));
+                m.put("c", cu);
                 out.add(e.getKey() + "\t" + openhouse.Json.write(m));
             }
             f.getParentFile().mkdirs();
@@ -185,6 +202,8 @@ public final class ServerCopy {
             if (!in) continue;
             java.util.regex.Matcher m = FRAME.matcher(l);
             if (!m.find()) { String t = l.trim(); if (!t.startsWith("at ") && !t.startsWith("...") && !t.isEmpty()) in = false; continue; }
+
+            if (ModCrash.HANDLER.matcher(m.group(2)).find()) { in = false; continue; }
             String cls = m.group(1), id = classes.get(cls.replace('.', '/'));
             if (id == null || "openhouse".equals(id)) continue;
             out.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(cls + "#" + m.group(2));
@@ -217,7 +236,7 @@ public final class ServerCopy {
         Set<String> s = all.computeIfAbsent(id + "@" + version, k -> new LinkedHashSet<>());
 
         boolean got = false;
-        for (String c : classes) got |= c.startsWith("stage:") || c.endsWith("!") || !s.contains(c) ? s.add(c) : s.add(c + "!");
+        for (String c : classes) got |= c.startsWith("stage:") || c.endsWith("!") || !s.contains(c) ? s.add(c) : s.add(c + "!") || c.indexOf('#') > 0 && s.add(c + "!!");
         if (!got) return false;
         write_learned(f, all);
         return true;
@@ -254,7 +273,8 @@ public final class ServerCopy {
                 if (b != null && cant_load(b)) p.drop_entry.add(cls);
                 else if (b != null) startups.add(cls);
             }
-            for (String cls : startups) if (!p.drop_entry.contains(cls)) { dead_ends(z, cls, p); unverifiable(z, cls, p.strip); }
+            if (!"openhouse".equals(openhouse.Json.str(fmj.get("id")))) ClientCut.scan(z, p, fmj);
+            for (String cls : startups) if (!p.drop_entry.contains(cls)) { dead_ends(z, cls, p); unverifiable(z, cls, p); }
             poisoned(z, p);
 
             for (java.util.Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
@@ -265,6 +285,10 @@ public final class ServerCopy {
                 ClientCode.Pool cp = ClientCode.pool(b);
                 if (cp == null || !implements_(cp, b, NET_MSG)) continue;
                 if (client_refs(cp) && method_named(cp, b, "handleClientEnv")) p.strip.computeIfAbsent(ze.getName(), k -> new LinkedHashSet<>()).add("handleClientEnv");
+            }
+            for (Map.Entry<String, Set<String>> e : p.strip.entrySet()) {
+                Set<String> c = p.cut.get(e.getKey());
+                if (c != null && c.removeIf(m -> e.getValue().contains(m.substring(0, m.indexOf('(')))) && c.isEmpty()) p.cut.remove(e.getKey());
             }
         } catch (IOException | RuntimeException ignored) {
             return null;
@@ -315,13 +339,13 @@ public final class ServerCopy {
             if (c != null && walk_client(p, c, true)) out.add(name);
             return false;
         });
-        Map<String, Set<String>> v = new LinkedHashMap<>();
+        Plan v = new Plan();
         unverifiable(z, cls, v);
-        for (Set<String> s : v.values()) out.addAll(s);
+        for (Set<String> s : v.strip.values()) out.addAll(s);
         return out;
     }
 
-    static void unverifiable(ZipFile z, String cls, Map<String, Set<String>> strip) throws IOException {
+    static void unverifiable(ZipFile z, String cls, Plan plan) throws IOException {
         String file = cls.replace('.', '/') + ".class";
         byte[] b = ClientCode.bytes(z, file);
         ClientCode.Pool p = b == null ? null : ClientCode.pool(b);
@@ -329,7 +353,8 @@ public final class ServerCopy {
         methods(p, b, (name, desc, acc, at) -> {
             if (name.startsWith("<") || (acc & 0x0500) != 0) return false;
             byte[] c = code_at(p, b, at);
-            if (c != null && mismatch(p, c, desc)) strip.computeIfAbsent(file, k -> new LinkedHashSet<>()).add(name);
+            Set<String> had = plan.cut.get(file);
+            if (c != null && (had == null || !had.contains(name + desc)) && mismatch(p, c, desc)) plan.strip.computeIfAbsent(file, k -> new LinkedHashSet<>()).add(name);
             return false;
         });
     }
@@ -663,7 +688,7 @@ public final class ServerCopy {
             i += 6;
             int ac = ClientCode.u2(b, i);
             i += 2;
-            if (!names.contains(name) || (access & 0x0500) != 0) {
+            if (!names.contains(name) && !names.contains(name + desc) || (access & 0x0500) != 0) {
                 for (int j = 0; j < ac; j++) i += 6 + (int) ClientCode.u4(b, i + 2);
                 o.write(b, start, i - start);
                 continue;
@@ -718,7 +743,8 @@ public final class ServerCopy {
                 List<String> off = plan.mixins.get(z.getName());
                 if (off != null) b = ClientCode.trim_config(new String(b, StandardCharsets.UTF_8), off).getBytes(StandardCharsets.UTF_8);
                 if (z.getName().equals("fabric.mod.json") && !plan.drop_entry.isEmpty()) b = drop_entries(new String(b, StandardCharsets.UTF_8), plan.drop_entry).getBytes(StandardCharsets.UTF_8);
-                Set<String> st = plan.strip.get(z.getName());
+                Set<String> cu = plan.cut.get(z.getName()), st = plan.strip.get(z.getName());
+                if (cu != null) b = ClientCut.apply(in, z.getName(), b, cu);
                 if (st != null) b = strip(b, st);
                 ZipEntry n = new ZipEntry(z.getName());
                 n.setTime(z.getTime());

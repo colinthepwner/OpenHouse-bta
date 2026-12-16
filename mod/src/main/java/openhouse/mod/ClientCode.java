@@ -155,6 +155,7 @@ public final class ClientCode {
                     i += 2;
                     break;
                 case 15:
+                    p.a[k] = u2(b, i + 1);
                     i += 3;
                     break;
                 case 9: case 10: case 11: case 12: case 17: case 18:
@@ -199,7 +200,7 @@ public final class ClientCode {
         return a != null && a.clientOnly;
     }
 
-    private static final class Ann {
+    static final class Ann {
         final List<String> mixinTargets = new ArrayList<>();
         boolean clientOnly;
     }
@@ -242,7 +243,7 @@ public final class ClientCode {
         return out;
     }
 
-    private static int annotation(Pool p, byte[] b, int i, Ann out) {
+    static int annotation(Pool p, byte[] b, int i, Ann out) {
         if (i + 4 > b.length) return -1;
         String type = p.utf8[u2(b, i)];
         int pairs = u2(b, i + 2);

@@ -110,6 +110,9 @@ public final class ScreenOpenToFriends extends Screen {
             if (out != null) {
                 drawStringCenteredShadow(fontRenderer, t.translateKeyAndFormat("gui.openhouse.lan.crashed.leftout", out), cx, ly + 6, 0xFFFFFF);
                 ly += 17;
+            } else if (server.crash_learned && mod != null) {
+                drawStringCenteredShadow(fontRenderer, t.translateKeyAndFormat("gui.openhouse.lan.crashed.learned", mod), cx, ly + 6, 0xFFFFFF);
+                ly += 17;
             }
             drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.lan.crashed.details"), cx, ly + 6, 0xA0A0A0);
             if (CrashReports.caught_at >= opened_at) { ly += 11; drawStringCenteredShadow(fontRenderer, t.translateKey("gui.openhouse.tryagain"), cx, ly + 6, 0xA0A0A0); }

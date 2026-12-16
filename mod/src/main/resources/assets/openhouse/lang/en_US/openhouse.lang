@@ -43,6 +43,7 @@ gui.openhouse.lan.announce=Room online! - %s
 gui.openhouse.lan.announce.streamer=Room online!
 gui.openhouse.lan.crashed=Your world crashed
 gui.openhouse.lan.crashed.mod=It happened in %s.
+gui.openhouse.lan.crashed.learned=Fixed for next time: the part of %s that crashed won't run on the server.
 gui.openhouse.lan.crashed.leftout=%s only works in your own game, so next time it stays out of the server.
 gui.openhouse.lan.crashed.details=Everything it printed is in openhouse/server/console.log
 gui.openhouse.mods.checking=Checking the host's mods...
