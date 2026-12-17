@@ -31,7 +31,7 @@ import java.util.zip.ZipOutputStream;
 public final class Live {
     private Live() { }
 
-    private static Map<String, ClassNode> g7, shim;
+    private static Map<String, ClassNode> g7; static Map<String, ClassNode> shim;
     private static String g7_key;
 
     public static final class Result {

@@ -870,6 +870,13 @@ public final class Up {
     boolean blocky(String n) { return n != null && !n.equals(BLK) && !n.startsWith("[") && under(n, BLK); }
     boolean itemy(String n) { return n != null && !n.startsWith("[") && under(n, ITEM); }
 
+    boolean takes_any(MethodInsnNode mi) {
+        String o = up_type(mi.owner);
+        ClassNode s = Live.shim == null ? null : Live.shim.get("openhouse/v7/S" + o.substring(o.lastIndexOf('/') + 1));
+        if (s != null) for (MethodNode m : s.methods) if (m.name.equals("over_" + mi.name) && m.desc.contains("Ljava/lang/Object;")) return true;
+        return false;
+    }
+
     static final int NONE = 0, LOGIC = 1, BLOCK = 2, NOBODY = 3;
     int rep(BasicValue bv) {
         if (bv == null || bv.getType() == null || bv.getType().getSort() != Type.OBJECT) return NONE;
@@ -1411,7 +1418,7 @@ public final class Up {
             BasicValue bv = top(f, a.length - 1 - k);
             arep[k] = rep(bv);
 
-            if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(ENT) && bv != null && bv.getType() != null && bv.getType().getSort() == Type.OBJECT && under(bv.getType().getInternalName(), FX)) { arep[k] = NOBODY; args_fix = true; }
+            if (Vt.BACK && !takes_any(mi) && a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(ENT) && bv != null && bv.getType() != null && bv.getType().getSort() == Type.OBJECT && under(bv.getType().getInternalName(), FX)) { arep[k] = NOBODY; args_fix = true; }
             if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(BLK) && arep[k] == LOGIC) args_fix = true;
             else if (a[k].getSort() == Type.OBJECT && blocky(a[k].getInternalName()) && arep[k] == BLOCK) args_fix = true;
         }
@@ -1761,6 +1768,8 @@ public final class Up {
 
     String game_owner(String n) { for (String o = n; o != null; o = sup(o)) if (modc(o) == null) return o; return null; }
 
+    static final Set<String> SHUT = Set.of("id", "key", "blockMaterial");
+
     void field(MethodNode m, FieldInsnNode fi, Frame<BasicValue> f) {
         int op = fi.getOpcode();
         if (op == Opcodes.PUTFIELD || op == Opcodes.PUTSTATIC) {
@@ -1770,7 +1779,7 @@ public final class Up {
         if (op != Opcodes.GETFIELD && op != Opcodes.PUTFIELD) return;
         boolean get = op == Opcodes.GETFIELD;
         int rr = rep(top(f, get ? 0 : 1));
-        if (rr == NONE || !(fi.owner.equals(BLK) || blocky(fi.owner)) || modc(fi.owner) == null && f73(up_type(fi.owner), fi.name, up_fd(fi.desc))) return;
+        if (rr == NONE || !(fi.owner.equals(BLK) || blocky(fi.owner)) || modc(fi.owner) == null && !(get && SHUT.contains(fi.name)) && f73(up_type(fi.owner), fi.name, up_fd(fi.desc))) return;
         if (mod_declares(fi.owner, fi.name, fi.desc, false)) return;
         String own73 = rr == LOGIC ? BL : BLK;
         InsnList l = new InsnList();
@@ -2287,6 +2296,7 @@ public final class Up {
         Set<ClassNode> touched = new HashSet<>();
         for (ClassNode c : own.values()) for (MethodNode m : new ArrayList<>(c.methods)) if (f.method(c, m)) touched.add(c);
         for (ClassNode c : own.values()) if (f.abstracts(c)) touched.add(c);
+        for (ClassNode c : own.values()) if (grid73(c)) touched.add(c);
         for (ClassNode c : touched) {
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
                 @Override protected String getCommonSuperClass(String a, String b) { return common(own, a, b); }
@@ -2333,6 +2343,19 @@ public final class Up {
         log.accept("finished for this 7.3 game: " + f.narrowed + " fields retyped, " + f.trimmed + " calls trimmed, " + f.bridged + " methods 7.3 wants bridged, " + f.gone.values().stream().mapToInt(Integer::intValue).sum() + " uses of things 7.3 hasn't got left out, " + f.guarded + " methods guarded");
         f.gone.forEach((k, n) -> log.accept("  not on this BTA: " + k + " x" + n));
         return write(files);
+    }
+
+    static boolean grid73(ClassNode c) {
+        String g = "openhouse/v7/Grid7";
+        boolean on = false;
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions) on |= x instanceof MethodInsnNode && ((MethodInsnNode) x).owner.equals(g);
+        if (on) for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof MethodInsnNode)) continue;
+            MethodInsnNode y = (MethodInsnNode) x;
+            if (y.name.equals("addVertexWithUV") && y.desc.equals("(DDDDD)V") && y.owner.startsWith("net/minecraft/client/render/")) m.instructions.set(y, new MethodInsnNode(Opcodes.INVOKESTATIC, g, "vertex", "(Ljava/lang/Object;DDDDD)V", false));
+            else if (y.name.equals("glPopMatrix")) m.instructions.insert(y, new MethodInsnNode(Opcodes.INVOKESTATIC, g, "popped", "()V", false));
+        }
+        return on;
     }
 
     static final class Fit {
