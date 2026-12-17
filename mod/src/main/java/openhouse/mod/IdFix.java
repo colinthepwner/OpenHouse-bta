@@ -119,6 +119,7 @@ public final class IdFix {
         Object[] l = net.minecraft.core.item.Item.itemsList;
 
         for (Object o : l) if (o != null && key.equals(String.valueOf(((net.minecraft.core.item.Item) o).namespaceID))) return id;
+        own_ids = game_items();
         return pick(id, key, l, null, 16385, "item");
     }
 
@@ -127,6 +128,7 @@ public final class IdFix {
         net.minecraft.core.block.Block<?>[] bl = net.minecraft.core.block.Blocks.blocksList;
 
         for (net.minecraft.core.block.Block<?> b : bl) if (b != null && key.equals(String.valueOf(b.namespaceId()))) return id;
+        own_ids = java.util.Set.of();
 
         return pick(id, key, net.minecraft.core.block.Blocks.blocksList, net.minecraft.core.item.Item.itemsList, 1, "block");
     }
@@ -143,12 +145,12 @@ public final class IdFix {
         if (m != null && free(m, l, also) && !host_by_id.containsKey(m)) { remember(key, m); return m; }
         String owner = host_by_id.get(id), had = known_by_id.get(id);
         boolean reserved = owner != null && !owner.equals(key) || had != null && !had.equals(key);
-        if (id >= 0 && id < l.length && l[id] == null && !reserved) { remember(key, id); return id; }
+        if (id >= 0 && id < l.length && l[id] == null && !reserved && !own_ids.contains(id)) { remember(key, id); return id; }
         if (id < 0 || id >= l.length) return id;
         for (int i = l.length - 1; i >= low; i--) {
             if (!free(i, l, also) || host_by_id.containsKey(i) || known_by_id.containsKey(i)) continue;
 
-            String why = l[id] != null ? "taken by " + name(l[id]) : owner != null ? "the host's " + owner + " has it" : "it's " + had + "'s in this game's worlds";
+            String why = l[id] != null ? "taken by " + name(l[id]) : own_ids.contains(id) ? "the game's own" : owner != null ? "the host's " + owner + " has it" : "it's " + had + "'s in this game's worlds";
             String ns = key.indexOf(':') > 0 ? key.substring(0, key.indexOf(':')) : key;
             if (told.add(ns)) LOG.info("{} {} wanted id {} ({}): it gets {}. more of {}'s may move too, all kept in {}", what, key, id, why, i, ns, known_file().getName());
             else LOG.debug("{} {} wanted id {} ({}): it gets {}", what, key, id, why, i);
@@ -158,6 +160,23 @@ public final class IdFix {
         return id;
     }
 
+    static java.util.Set<Integer> own_ids = java.util.Set.of(), items_soon;
+    static java.util.Set<Integer> game_items() {
+        try {
+            Class<?> k = net.minecraft.core.item.Items.class;
+            java.lang.reflect.Field f = k.getDeclaredField("hasInit");
+            f.setAccessible(true);
+            if (f.getBoolean(null)) return java.util.Set.of();
+            if (items_soon != null) return items_soon;
+            items_soon = new java.util.HashSet<>();
+            org.objectweb.asm.tree.ClassNode c = new org.objectweb.asm.tree.ClassNode();
+            try (java.io.InputStream in = k.getClassLoader().getResourceAsStream("net/minecraft/core/item/Items.class")) { new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(c, 0); }
+            for (org.objectweb.asm.tree.MethodNode m : c.methods) for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions)
+                if (x.getOpcode() == org.objectweb.asm.Opcodes.SIPUSH && ((org.objectweb.asm.tree.IntInsnNode) x).operand >= 16384) items_soon.add(((org.objectweb.asm.tree.IntInsnNode) x).operand);
+            return items_soon;
+        } catch (Exception | LinkageError e) { return java.util.Set.of(); }
+    }
+
     static String name(Object o) {
         if (o instanceof net.minecraft.core.block.Block) return String.valueOf(((net.minecraft.core.block.Block<?>) o).namespaceId());
         if (o instanceof net.minecraft.core.item.Item) return String.valueOf(((net.minecraft.core.item.Item) o).namespaceID);
@@ -165,6 +184,6 @@ public final class IdFix {
     }
 
     static boolean free(int i, Object[] l, Object[] also) {
-        return i >= 0 && i < l.length && l[i] == null && (also == null || i >= also.length || also[i] == null);
+        return i >= 0 && i < l.length && l[i] == null && !own_ids.contains(i) && (also == null || i >= also.length || also[i] == null);
     }
 }

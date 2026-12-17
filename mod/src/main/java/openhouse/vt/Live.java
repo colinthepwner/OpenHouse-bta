@@ -67,8 +67,63 @@ public final class Live {
     public static synchronized void begin(List<File> jars) throws IOException {
         Vt.STUBS.clear(); Vt.LIB_REFS.clear(); Vt.PACK.clear(); Vt.PACK_FLAT.clear();
         for (File f : jars) Vt.scan(own_copy(Files.readAllBytes(f.toPath())));
+        Up.THEM.clear();
+        older_todo = new java.util.ArrayList<>(jars);
         in_pack = true;
         if (COPY.equals("8") || COPY.equals("7")) BetaSet.begin(jars);
+    }
+
+    private static List<File> older_todo;
+    private static void older_ones() throws IOException {
+        List<File> jars = older_todo;
+        older_todo = null;
+        if (jars == null || !COPY.equals("8") && !COPY.equals("7")) return;
+        Map<String, Map<String, ClassNode>> by = new HashMap<>();
+        for (File f : jars) older(Files.readAllBytes(f.toPath()), by, 0);
+        for (Map.Entry<String, Map<String, ClassNode>> e : by.entrySet()) for (ClassNode c : Up.shape(e.getValue(), e.getKey())) Vt.PACK.put(c.name, c);
+    }
+    private static void older(byte[] jar, Map<String, Map<String, ClassNode>> by, int depth) throws IOException {
+        Map<String, byte[]> fs = Up.read(jar);
+        if (hl(fs)) return;
+        for (Map.Entry<String, byte[]> e : fs.entrySet()) if (depth < 3 && e.getKey().startsWith("META-INF/jars/") && e.getKey().endsWith(".jar")) older(e.getValue(), by, depth + 1);
+        String sv = Up.source(jar, g7::containsKey);
+        if (sv == null) return;
+        for (Map.Entry<String, byte[]> e : fs.entrySet()) if (e.getKey().endsWith(".class") && !e.getKey().startsWith("META-INF/")) {
+            ClassNode c = new ClassNode(), o = new ClassNode();
+            new ClassReader(e.getValue()).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+            Up.THEM.putIfAbsent(c.name, c);
+
+            new ClassReader(own_class(e.getValue())).accept(o, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+            by.computeIfAbsent(sv, k -> new LinkedHashMap<>()).putIfAbsent(o.name, o);
+        }
+    }
+    private static boolean no_code(byte[] jar) throws IOException { for (String n : Up.read(jar).keySet()) if (n.endsWith(".class")) return false; return true; }
+
+    private static boolean hl(Map<String, byte[]> fs) { for (String n : fs.keySet()) if (n.startsWith("turniplabs/halplibe/")) return true; return false; }
+
+    private static byte[] up_nested(byte[] jar, Consumer<String> log, int depth) throws IOException {
+        Map<String, byte[]> fs = Up.read(jar);
+        boolean any = false;
+        for (Map.Entry<String, byte[]> e : fs.entrySet()) {
+            if (!e.getKey().startsWith("META-INF/jars/") || !e.getKey().endsWith(".jar")) continue;
+            byte[] b = e.getValue(), in = depth < 3 ? up_nested(b, log, depth + 1) : b;
+            Map<String, byte[]> nf = Up.read(b);
+            String sv = hl(nf) ? null : Up.source(b, g7::containsKey);
+            if (sv != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(new String(nf.getOrDefault("fabric.mod.json", new byte[0]), StandardCharsets.UTF_8));
+                in = up(in, sv, m.find() ? m.group(1) : e.getKey().substring(14).replaceAll("[-+].*", ""), log);
+            }
+            if (in != b) { any = true; e.setValue(in); }
+        }
+        return any ? Up.write(fs) : jar;
+    }
+    private static byte[] up(byte[] raw, String sv, String id, Consumer<String> log) throws IOException {
+        byte[] up = Up.run(raw, sv, id, log);
+        if (COPY.equals("8")) return up;
+
+        return Up.fit73(Up.write(remap_jar(up, new Remapper() {
+            @Override public String map(String n) { return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring(13) : n; }
+        })), g7, log);
     }
 
     public static final String PACK_LIBS = "openhouse-v7-libs.jar";
@@ -306,7 +361,7 @@ public final class Live {
             }
             write(out, files);
             Vt.STUBS.clear();
-            Vt.PACK.clear(); Vt.PACK_FLAT.clear();
+            Vt.PACK.clear(); Vt.PACK_FLAT.clear(); Up.THEM.clear(); older_todo = null;
         } finally {
             stubs.delete();
         }
@@ -336,6 +391,7 @@ public final class Live {
 
     public static synchronized Result mod(File in, File out, List<File> game, Consumer<String> log) throws IOException {
         maps(game, log);
+        older_ones();
 
         byte[] head = Files.readAllBytes(in.toPath());
         if (BetaIn.is_beta(head) || BetaSet.has(head)) {
@@ -366,23 +422,19 @@ public final class Live {
             }
 
             if (COPY.equals("8") || COPY.equals("7")) {
-                byte[] raw = Files.readAllBytes(in.toPath());
+                byte[] was = Files.readAllBytes(in.toPath()), raw = up_nested(was, log, 0);
                 String sv = Up.source(raw, g7::containsKey);
-                if (sv != null) {
-                    File re = File.createTempFile("ohvt", ".jar");
-                    byte[] up = Up.run(raw, sv, id, log);
-                    if (!COPY.equals("8")) {
+                if (sv != null) raw = up(raw, sv, id, log);
 
-                        Map<String, byte[]> fs = remap_jar(up, new Remapper() {
-                            @Override public String map(String n) { return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring(13) : n; }
-                        });
-                        re.delete();
-                        Files.write(out.toPath(), Up.fit73(Up.write(fs), g7, log));
-                        Result res = new Result();
-                        res.id = id;
-                        return res;
-                    }
-                    Files.write(re.toPath(), up);
+                if (COPY.equals("7") && (sv != null || raw != was && no_code(raw))) {
+                    Files.write(out.toPath(), raw);
+                    Result res = new Result();
+                    res.id = id;
+                    return res;
+                }
+                if (raw != was) {
+                    File re = File.createTempFile("ohvt", ".jar");
+                    Files.write(re.toPath(), raw);
                     if (moved != null) moved.delete();
                     moved = re;
                     in = re;

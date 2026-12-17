@@ -46,6 +46,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -57,7 +59,8 @@ import java.util.zip.ZipOutputStream;
 public final class Up {
     static final String BLK = "net/minecraft/core/block/Block", BL = "net/minecraft/core/block/BlockLogic", ITEM = "net/minecraft/core/item/Item",
             SIDE = "net/minecraft/core/util/helper/Side", AABB = "net/minecraft/core/util/phys/AABB", WORLD = "net/minecraft/core/world/World",
-            H = "openhouse/v8/Block71", HL3 = "openhouse/v8/Hl3", HB = "turniplabs/halplibe/helper/BlockBuilder";
+            H = "openhouse/v8/Block71", HL3 = "openhouse/v8/Hl3", HB = "turniplabs/halplibe/helper/BlockBuilder", HI = "turniplabs/halplibe/helper/ItemBuilder",
+            V7 = "openhouse/v7/", FX = "net/minecraft/client/entity/fx/EntityFX", ENT = "net/minecraft/core/entity/Entity";
 
     static final Map<String, Map<String, ClassNode>> TREES = new HashMap<>();
 
@@ -140,7 +143,22 @@ public final class Up {
         } catch (IOException ignored) { }
         return CTORS;
     }
-    static ClassNode node73(String n) { return g73().get(n); }
+
+    static final String DYN = "net/minecraft/client/render/dynamictexture/DynamicTexture";
+    static final Map<String, String> MADE = Map.ofEntries(
+            Map.entry(V7 + "BlockTile71", BL), Map.entry(V7 + "BlockRot71", "net/minecraft/core/block/BlockLogicRotatable"),
+            Map.entry(V7 + "BlockTileRot71", V7 + "BlockRot71"), Map.entry(V7 + "BlockVeryRot71", "net/minecraft/core/block/BlockLogicVeryRotatable"),
+            Map.entry(V7 + "Cmd71", "java/lang/Object"), Map.entry(V7 + "CmdHandler71", "java/lang/Object"), Map.entry(V7 + "CmdSender71", "java/lang/Object"),
+            Map.entry(V7 + "CmdPlayer71", "java/lang/Object"), Map.entry(V7 + "CmdClient71", "java/lang/Object"), Map.entry(V7 + "CmdServer71", "java/lang/Object"),
+            Map.entry(V7 + "CmdError71", "java/lang/RuntimeException"), Map.entry(V7 + "AchPage71", "java/lang/Object"), Map.entry(V7 + "Dyn71", DYN), Map.entry(V7 + "Color71", "java/lang/Object"));
+    static final Set<String> MADE_M = Set.of("getNewBlockEntity", "setDefaultDirection");
+    static ClassNode node73(String n) {
+        String up = MADE.get(n);
+        if (up == null) return g73().get(n);
+        ClassNode c = new ClassNode();
+        c.name = n; c.superName = up;
+        return c;
+    }
 
     static boolean m73(String owner, String name, String desc) {
         Set<String> s = m73set();
@@ -229,6 +247,7 @@ public final class Up {
             }
         } catch (IOException ignored) { }
         for (String[] e : UP_M) { inv_m.putIfAbsent(e[0] + " " + e[1] + " " + e[2], e[3]); inv_m_any.computeIfAbsent(e[0] + " " + e[1], k -> new HashSet<>()).add(e[3]); }
+        for (String[] e : UP_F) inv_f.putIfAbsent(e[0] + " " + e[1] + " " + e[2], e[3]);
         for (Object[] e : T71) ADAPT.put(BLK + " " + e[0] + e[1], e);
         for (Object[] e : T_ANY) ADAPT.putIfAbsent(e[0] + " " + e[1] + e[2], Arrays.copyOfRange(e, 1, e.length));
         for (ClassNode c : mine.values()) {
@@ -251,7 +270,7 @@ public final class Up {
             cls.put(old, n73);
         }
 
-        for (String[] o : UP_C) if (has73.test(o[1])) cls.put(o[0], o[1]);
+        for (String[] o : UP_C) if (has73.test(o[1]) || MADE.containsKey(o[1])) cls.put(o[0], o[1]);
 
         String bp = "net/minecraft/core/block/Block";
         for (String o : olds) if (o.startsWith(bp) && o.indexOf('/', bp.length()) < 0 && !cls.containsKey(o) && !has73.test(o) && has73.test(bp + "Logic" + o.substring(bp.length()))) cls.put(o, bp + "Logic" + o.substring(bp.length()));
@@ -567,23 +586,97 @@ public final class Up {
         return l;
     }
 
+    static final String BC = "net/minecraft/client/render/block/color/BlockColor", CZ = "net/minecraft/client/render/colorizer/Colorizer";
     static final String[][] UP_C = {
         { "net/minecraft/core/world/generate/MapGenCaves", "net/minecraft/core/world/generate/CavesLargeFeature" },
         { "net/minecraft/core/world/generate/MapGenCavesHell", "net/minecraft/core/world/generate/CavesLargeFeature" },
+        { "net/minecraft/core/block/BlockTileEntity", V7 + "BlockTile71" },
+        { "net/minecraft/core/block/BlockTileEntityRotatable", V7 + "BlockTileRot71" },
+        { "net/minecraft/core/block/BlockRotatableHorizontal", V7 + "BlockRot71" },
+        { "net/minecraft/core/block/BlockRotatable", V7 + "BlockVeryRot71" },
+
+        { "net/minecraft/client/render/entity/MobRenderer", "net/minecraft/client/render/entity/MobRendererBiped" },
+        { BC + "Grass", BC + "Custom" },
+        { BC + "Leaves", BC + "Custom" },
+        { "net/minecraft/core/block/BlockDirtPath", "net/minecraft/core/block/BlockLogicPathDirt" },
+        { "net/minecraft/core/item/block/ItemBlockLeaves", "net/minecraft/core/item/block/ItemBlock" },
+        { "net/minecraft/core/item/ItemFoodStackable", "net/minecraft/core/item/ItemFood" },
+
+        { "net/minecraft/core/net/command/Command", V7 + "Cmd71" },
+        { "net/minecraft/core/net/command/CommandHandler", V7 + "CmdHandler71" },
+        { "net/minecraft/core/net/command/ClientCommandHandler", V7 + "CmdClient71" },
+        { "net/minecraft/core/net/command/ServerCommandHandler", V7 + "CmdServer71" },
+        { "net/minecraft/core/net/command/CommandSender", V7 + "CmdSender71" },
+        { "net/minecraft/core/net/command/PlayerCommandSender", V7 + "CmdPlayer71" },
+        { "net/minecraft/core/net/command/CommandError", V7 + "CmdError71" },
+        { "turniplabs/halplibe/util/achievements/AchievementPage", V7 + "AchPage71" },
+        { "org/lwjgl/util/Color", V7 + "Color71" },
+        { "org/lwjgl/util/ReadableColor", V7 + "Color71" },
     };
 
     static final String[][] UP_M = {
+        { "net/minecraft/core/block/BlockRail", "func_4031_h", "(Lnet/minecraft/core/world/World;IIIZ)V", "performRailTurn" },
         { "net/minecraft/client/gui/GuiScreen", "onClosed", "()V", "removed" },
         { "net/minecraft/client/gui/GuiScreen", "onGuiClosed", "()V", "removed" },
         { "net/minecraft/client/gui/GuiScreen", "drawDefaultBackground", "()V", "renderBackground" },
+        { "net/minecraft/core/player/inventory/IInventory", "getSizeInventory", "()I", "getContainerSize" },
+        { "net/minecraft/core/player/inventory/IInventory", "getInventoryStackLimit", "()I", "getMaxStackSize" },
+        { "net/minecraft/core/player/inventory/IInventory", "onInventoryChanged", "()V", "setChanged" },
+        { "net/minecraft/core/player/inventory/IInventory", "sortInventory", "()V", "sortContainer" },
+        { "net/minecraft/core/block/entity/TileEntity", "onInventoryChanged", "()V", "setChanged" },
+
+        { "net/minecraft/core/entity/Entity", "init", "()V", "defineSynchedData" },
+        { "net/minecraft/core/world/World", "isBlockGettingPowered", "(III)Z", "hasDirectSignal" },
+
+        { "net/minecraft/core/player/inventory/Container", "isUsableByPlayer", "(" + Up.EP + ")Z", "stillValid" },
+        { "net/minecraft/core/player/inventory/slot/Slot", "onPickupFromSlot", "(Lnet/minecraft/core/item/ItemStack;)V", "onTake" },
+        { "net/minecraft/core/block/BlockFlower", "canThisPlantGrowOnThisBlockID", "(I)Z", "mayPlaceOn" },
+        { "net/minecraft/core/net/packet/Packet", "getPacketSize", "()I", "getEstimatedSize" },
+        { "net/minecraft/core/entity/EntityLiving", "dropFewItems", "()V", "dropDeathItems" },
+        { "net/minecraft/client/render/entity/LivingRenderer", "shouldRenderPass", "(" + Up.EL + "IF)Z", "prepareArmor" },
+        { "net/minecraft/client/render/entity/EntityRenderer", "doRenderPreview", "(Lnet/minecraft/client/render/tessellator/Tessellator;" + Up.E + "DDDFF)V", "renderPreview" },
+        { "net/minecraft/core/world/World", "isBlockIndirectlyGettingPowered", "(III)Z", "hasNeighborSignal" },
     };
 
-    public static byte[] run(byte[] jar, String v, String modid, Consumer<String> log) throws IOException {
-        String ren;
+    static final String[][] UP_F = {
+        { "net/minecraft/core/entity/EntityLiving", "prevLimbYaw", "F", "walkAnimSpeedO" },
+        { "net/minecraft/core/entity/EntityLiving", "limbYaw", "F", "walkAnimSpeed" },
+        { "net/minecraft/core/entity/EntityLiving", "limbSwing", "F", "walkAnimPos" },
+        { "net/minecraft/core/world/World", "editingBlocks", "Z", "noNeighborUpdate" },
+    };
+
+    static String ren(String v) throws IOException {
         try (InputStream in = Up.class.getResourceAsStream("/openhouse-ren/" + v + ".txt")) {
             if (in == null) throw new IOException("no name table for " + v);
-            ren = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    static final Map<String, ClassNode> THEM = new HashMap<>();
+
+    static List<ClassNode> shape(Map<String, ClassNode> cs, String v) throws IOException {
+        Up u = new Up(v, "", cs, ren(v), l -> { });
+        Remapper rm = u.remapper();
+        List<ClassNode> out = new ArrayList<>();
+        for (ClassNode c : cs.values()) {
+            String sup = c.superName;
+            if (u.was_block(c)) c.superName = BL;
+            ClassNode o = new ClassNode();
+            c.accept(new ClassRemapper(o, rm));
+            c.superName = sup;
+            out.add(o);
+        }
+        return out;
+    }
+
+    boolean was_block(ClassNode c) {
+        if (!BLK.equals(c.superName)) return false;
+        List<String> ts = mix.get(c.name);
+        return ts == null || ts.stream().allMatch(this::blocky);
+    }
+
+    public static byte[] run(byte[] jar, String v, String modid, Consumer<String> log) throws IOException {
+        String ren = ren(v);
         Map<String, byte[]> files = read(jar);
         Map<String, ClassNode> mine = new LinkedHashMap<>();
         Map<String, String> where = new HashMap<>();
@@ -596,12 +689,14 @@ public final class Up {
         }
         Up u = new Up(v, modid, mine, ren, log);
         if (Vt.BACK) for (ClassNode c : mine.values()) dragonfly(c);
+        u.sounds(files);
         for (ClassNode c : mine.values()) u.bridges(c);
         u.narrowed();
         for (ClassNode c : mine.values()) for (MethodNode m : c.methods) { int base = m.maxLocals; u.code(c, m); tidy(m, base); }
         for (ClassNode c : mine.values()) { u.redirects(c); u.terrain_api(c); u.mixin_strings(c); }
+        for (ClassNode c : mine.values()) dyn(c);
 
-        for (ClassNode c : mine.values()) if (BLK.equals(c.superName) && !u.mix.containsKey(c.name)) c.superName = BL;
+        for (ClassNode c : mine.values()) if (u.was_block(c)) c.superName = BL;
         Remapper rm = u.remapper();
         Map<String, ClassNode> out = new HashMap<>();
         for (ClassNode c : mine.values()) {
@@ -630,22 +725,69 @@ public final class Up {
         return write(files);
     }
 
-    static final String RB = "net/minecraft/client/render/block/model/BlockModelRenderBlocks", DF7 = "openhouse/v8/DfModel7";
+    final Set<String> noises = new HashSet<>();
+    void sounds(Map<String, byte[]> files) {
+        String dir = "assets/" + modid + "/sound/", to = "assets/" + modid + "/sounds/";
+        if (files.containsKey(to + "sounds.json")) return;
+        Set<String> stream = new HashSet<>();
+        for (ClassNode c : mine.values()) for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions)
+            if (x instanceof MethodInsnNode && ((MethodInsnNode) x).owner.startsWith(SH) && ((MethodInsnNode) x).name.equals("addStreaming") && x.getPrevious() instanceof LdcInsnNode) stream.add(String.valueOf(((LdcInsnNode) x.getPrevious()).cst));
+        Map<String, List<String>> by = new TreeMap<>();
+        Map<String, byte[]> add = new HashMap<>();
+        for (Map.Entry<String, byte[]> e : files.entrySet()) {
+            if (!e.getKey().startsWith(dir) || !e.getKey().matches(".*\\.(ogg|wav|mus)")) continue;
+            String f = e.getKey().substring(dir.length());
+            add.put(to + f, e.getValue());
+            by.computeIfAbsent(f.substring(0, f.lastIndexOf('.')).replaceAll("[0-9]+$", "").replace('/', '.'), z -> new ArrayList<>()).add(stream.contains(f) ? "{\"name\": \"" + f + "\", \"stream\": true}" : "\"" + f + "\"");
+        }
+        if (by.isEmpty()) return;
+        noises.addAll(by.keySet());
+        StringJoiner j = new StringJoiner(",\n", "{\n", "\n}\n");
+        for (Map.Entry<String, List<String>> e : by.entrySet()) j.add("  \"" + e.getKey() + "\": {\"sounds\": [" + String.join(", ", e.getValue()) + "]}");
+        add.put(to + "sounds.json", j.toString().getBytes(StandardCharsets.UTF_8));
+        files.putAll(add);
+    }
+
+    static void dyn(ClassNode c) {
+        if (!DYN.equals(c.superName)) return;
+        for (MethodNode m : c.methods) if (m.name.equals("<init>")) for (AbstractInsnNode x : m.instructions)
+            if (x instanceof MethodInsnNode && ((MethodInsnNode) x).owner.equals(DYN) && ((MethodInsnNode) x).name.equals("<init>") && ((MethodInsnNode) x).desc.equals("()V")) { ((MethodInsnNode) x).owner = V7 + "Dyn71"; c.superName = V7 + "Dyn71"; }
+    }
+
+    boolean dyn_list(MethodNode m, FieldInsnNode fi) {
+        if (fi.getOpcode() == Opcodes.GETSTATIC && fi.name.equals("instance") && fi.owner.startsWith("net/minecraft/core/crafting/LookupFuelFurnace")) {
+            m.instructions.insert(fi, new TypeInsnNode(Opcodes.CHECKCAST, fi.owner));
+            m.instructions.set(fi, new MethodInsnNode(Opcodes.INVOKESTATIC, O71, fi.owner.endsWith("Blast") ? "blast_fuels" : "fuels", "()Ljava/lang/Object;", false));
+            fixed++;
+            return true;
+        }
+        if (fi.getOpcode() != Opcodes.GETFIELD || !fi.name.equals("dynamicTextures") || !fi.desc.equals("Ljava/util/List;")) return false;
+        if (!fi.owner.equals("net/minecraft/client/render/RenderEngine") && !parents(fi.owner).contains("net/minecraft/client/render/RenderEngine")) return false;
+        m.instructions.set(fi, new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "dynamic_textures", "(Ljava/lang/Object;)Ljava/util/List;", false));
+        fixed++;
+        return true;
+    }
+
+    static final String RB = "net/minecraft/client/render/block/model/BlockModelRenderBlocks", BMS = "net/minecraft/client/render/block/model/BlockModelStandard", DF7 = "openhouse/v8/DfModel7";
     static void dragonfly(ClassNode c) {
-        if (!c.name.equals("useless/dragonfly/model/block/BlockModelDragonFly") || !RB.equals(c.superName)) return;
+
+        boolean std = BMS.equals(c.superName);
+        if (!c.name.endsWith("useless/dragonfly/model/block/BlockModelDragonFly") || !std && !RB.equals(c.superName)) return;
+        String par = c.superName;
         c.superName = DF7;
-        c.methods.removeIf(m -> m.name.equals("render") || m.name.equals("renderNoCulling") || m.name.equals("renderWithOverrideTexture"));
+        c.signature = null;
+        Set<String> out = Set.of("render", "renderNoCulling", "renderWithOverrideTexture", "renderBlockOnInventory", "getParticleTexture");
+        c.methods.removeIf(m -> out.contains(m.name));
         for (MethodNode m : c.methods) if (m.name.equals("<init>")) for (AbstractInsnNode x : m.instructions.toArray()) {
-            if (!(x instanceof MethodInsnNode) || !((MethodInsnNode) x).owner.equals(RB)) continue;
-            m.instructions.insertBefore(x, new InsnNode(Opcodes.POP));
-            m.instructions.set(x, new MethodInsnNode(Opcodes.INVOKESPECIAL, DF7, "<init>", "()V", false));
+            if (!(x instanceof MethodInsnNode) || !((MethodInsnNode) x).owner.equals(par)) continue;
+            if (!std) m.instructions.insertBefore(x, new InsnNode(Opcodes.POP));
+            m.instructions.set(x, new MethodInsnNode(Opcodes.INVOKESPECIAL, DF7, "<init>", std ? "(Ljava/lang/Object;)V" : "()V", false));
         }
     }
 
     List<String> parents(String n) {
         List<String> p = new ArrayList<>();
-        ClassNode c = mine.get(n);
-        if (c == null) c = t71.get(n);
+        ClassNode c = node71(n);
         if (c == null) return p;
         if (c.superName != null) p.add(c.superName);
         p.addAll(c.interfaces);
@@ -653,8 +795,25 @@ public final class Up {
         if (ts != null) p.addAll(ts);
         return p;
     }
+    static final Map<String, String> HAND = new HashMap<>();
+    static { for (String[] e : UP_M) HAND.put(e[0] + " " + e[1] + " " + e[2], e[3]); }
+
+    String hand(String owner, String name, String desc) {
+        Deque<String> q = new ArrayDeque<>(); Set<String> seen = new HashSet<>();
+        q.add(owner);
+        while (!q.isEmpty()) {
+            String o = q.poll();
+            if (!seen.add(o)) continue;
+            if (desc != null) { String r = HAND.get(o + " " + name + " " + desc); if (r != null) return r; }
+            else for (String[] e : UP_M) if (e[0].equals(o) && e[1].equals(name)) return e[3];
+            q.addAll(parents(o));
+        }
+        return null;
+    }
     String member(String owner, String name, String desc, boolean method) {
         Map<String, String> t = method ? inv_m : inv_f;
+
+        if (method) { String h = hand(owner, name, desc); if (h != null) return h; }
         Deque<String> q = new ArrayDeque<>();
         Set<String> seen = new HashSet<>();
         q.add(owner);
@@ -682,6 +841,7 @@ public final class Up {
         };
     }
     String up_desc(String d) { return remapper().mapMethodDesc(d); }
+    String up_fd(String d) { return remapper().mapDesc(d); }
     String up_type(String n) { return cls.getOrDefault(n, n); }
 
     static String common(Map<String, ClassNode> out, String a, String b) {
@@ -701,22 +861,24 @@ public final class Up {
         return null;
     }
 
-    ClassNode node71(String n) { ClassNode c = mine.get(n); return c != null ? c : t71.get(n); }
+    ClassNode node71(String n) { ClassNode c = modc(n); return c != null ? c : t71.get(n); }
+
+    ClassNode modc(String n) { ClassNode c = mine.get(n); return c != null ? c : THEM.get(n); }
     String sup(String n) { ClassNode c = node71(n); return c == null ? null : c.superName; }
     boolean under(String n, String anc) { for (String o = n; o != null; o = sup(o)) if (o.equals(anc)) return true; return false; }
 
     boolean blocky(String n) { return n != null && !n.equals(BLK) && !n.startsWith("[") && under(n, BLK); }
     boolean itemy(String n) { return n != null && !n.startsWith("[") && under(n, ITEM); }
 
-    static final int NONE = 0, LOGIC = 1, BLOCK = 2;
+    static final int NONE = 0, LOGIC = 1, BLOCK = 2, NOBODY = 3;
     int rep(BasicValue bv) {
         if (bv == null || bv.getType() == null || bv.getType().getSort() != Type.OBJECT) return NONE;
         String n = bv.getType().getInternalName();
         return n.equals(BLK) ? BLOCK : blocky(n) ? LOGIC : NONE;
     }
     boolean mod_declares(String owner, String name, String desc, boolean method) {
-        for (String o = owner; o != null && mine.containsKey(o); o = sup(o)) {
-            ClassNode c = mine.get(o);
+        for (String o = owner; o != null && modc(o) != null; o = sup(o)) {
+            ClassNode c = modc(o);
             if (method) { for (MethodNode m : c.methods) if (m.name.equals(name) && m.desc.equals(desc)) return true; }
             else for (FieldNode f : c.fields) if (f.name.equals(name) && f.desc.equals(desc)) return true;
         }
@@ -790,6 +952,7 @@ public final class Up {
             E = "Lnet/minecraft/core/entity/Entity;", EL = "Lnet/minecraft/core/entity/EntityLiving;", S = "L" + SIDE + ";", R = "Ljava/util/Random;",
             TE = "Lnet/minecraft/core/block/entity/TileEntity;", DC = "Lnet/minecraft/core/enums/EnumDropCause;", IT = "Lnet/minecraft/core/item/Item;",
             AB = "Lnet/minecraft/core/util/phys/AABB;", V3 = "Lnet/minecraft/core/util/phys/Vec3d;", HR = "Lnet/minecraft/core/util/phys/HitResult;";
+    static final String NE = "net/minecraft/core/net/entity/", OTE = "Lnet/minecraft/server/entity/EntityTrackerEntry;", IS = "Lnet/minecraft/core/item/ItemStack;";
     static final Object[][] T71 = {
         { "tickRate", "()I", "tickDelay", "()I", new int[0] },
         { "randomDisplayTick", "(" + W + "III" + R + ")V", "animationTick", "(" + W + "III" + R + ")V", new int[] { 0, 1, 2, 3, 4 } },
@@ -814,14 +977,15 @@ public final class Up {
         { "collisionRayTrace", "(" + W + "III" + V3 + V3 + ")" + HR, "collisionRayTrace", "(" + W + "III" + V3 + V3 + "Z)" + HR, new int[] { 0, 1, 2, 3, 4, 5 } },
     };
 
-    Object[] adapt(String owner, String name, String desc) {
+    Object[] adapt(String owner, String name, String desc) { return adapt(ADAPT, owner, name, desc); }
+    Object[] adapt(Map<String, Object[]> t, String owner, String name, String desc) {
         Deque<String> q = new ArrayDeque<>();
         Set<String> seen = new HashSet<>();
         q.add(owner);
         while (!q.isEmpty()) {
             String o = q.poll();
             if (!seen.add(o)) continue;
-            Object[] e = ADAPT.get(o + " " + name + desc);
+            Object[] e = t.get(o + " " + name + desc);
             if (e != null) return e;
             q.addAll(parents(o));
         }
@@ -844,7 +1008,22 @@ public final class Up {
 
     static final Object[][] T_ANY = {
         { "net/minecraft/client/entity/fx/EntityFX", "renderParticle", "(Lnet/minecraft/client/render/Tessellator;FFFFFF)V", "render", "(Lnet/minecraft/client/render/Tessellator;FDDDFFFFF)V", new int[] { 0, 1, 5, 6, 7, 8, 9 } },
+        { "net/minecraft/client/entity/fx/EntityFX", "renderParticle", "(Lnet/minecraft/client/render/tessellator/Tessellator;FFFFFF)V", "render", "(Lnet/minecraft/client/render/tessellator/Tessellator;FDDDFFFFF)V", new int[] { 0, 1, 5, 6, 7, 8, 9 } },
+        { NE + "IVehicleEntry", "getSpawnPacket", "(" + OTE + "Ljava/lang/Object;)Lnet/minecraft/core/net/packet/Packet23VehicleSpawn;", "getSpawnPacket", "(L" + NE + "EntityTrackerEntry;Ljava/lang/Object;)Lnet/minecraft/core/net/packet/Packet23VehicleSpawn;", new int[] { 0, 1 } },
+        { NE + "IVehicleEntry", "getSpawnPacket", "(" + OTE + "Ljava/lang/Object;)Lnet/minecraft/core/net/packet/Packet;", "getSpawnPacket", "(L" + NE + "EntityTrackerEntry;Ljava/lang/Object;)Lnet/minecraft/core/net/packet/Packet;", new int[] { 0, 1 } },
+        { NE + "ITrackedEntry", "onEntityTracked", "(Lnet/minecraft/server/entity/EntityTracker;" + OTE + "Ljava/lang/Object;)V", "onEntityTracked", "(L" + NE + "EntityTracker;L" + NE + "EntityTrackerEntry;Ljava/lang/Object;)V", new int[] { 0, 1, 2 } },
+        { "net/minecraft/core/world/World", "isBlockProvidingPowerTo", "(IIII)Z", "getDirectSignal", "(III" + S + ")Z", new int[] { 0, 1, 2, 3 } },
+        { "net/minecraft/core/world/World", "isBlockIndirectlyProvidingPowerTo", "(IIII)Z", "getSignal", "(III" + S + ")Z", new int[] { 0, 1, 2, 3 } },
     };
+
+    static final Object[][] T_OVER = {
+        { ITEM, "getPlacedBlockMetadata", "(I)I", "getPlacedBlockMetadata", "(" + EP + IS + W + "III" + S + "DD)I", new int[] { 1 } },
+
+        { BLK, "setBlockBoundsBasedOnState", "(" + WS + "III)V", "getBlockBoundsFromState", "(" + WS + "III)" + AB, new int[] { 0, 1, 2, 3 } },
+        { BLK, "setBlockBoundsBasedOnState", "(" + W + "III)V", "getBlockBoundsFromState", "(" + WS + "III)" + AB, new int[] { 0, 1, 2, 3 } },
+    };
+    static final Map<String, Object[]> OVER = new HashMap<>();
+    static { for (Object[] e : T_OVER) OVER.put(e[0] + " " + e[1] + e[2], Arrays.copyOfRange(e, 1, e.length)); }
     static AbstractInsnNode push(Type t, Object v) {
         if (v == null) return dflt(t).getFirst();
         if (t.getSort() == Type.FLOAT) return new LdcInsnNode(((Number) v).floatValue());
@@ -857,14 +1036,15 @@ public final class Up {
     static final Set<String> BOUNDS = Set.of("minX", "minY", "minZ", "maxX", "maxY", "maxZ");
 
     void bridges(ClassNode c) {
-        if (mix.containsKey(c.name) || c.superName == null) return;
+        if (mix.containsKey(c.name) || c.superName == null || (c.access & Opcodes.ACC_INTERFACE) != 0) return;
         boolean blk = blocky(c.name);
         List<MethodNode> add = new ArrayList<>();
         for (MethodNode m : c.methods) {
             if ((m.access & Opcodes.ACC_STATIC) != 0 || m.name.startsWith("<")) continue;
 
             if (blk && (m.access & Opcodes.ACC_PROTECTED) != 0 && m73(BL, m.name, up_desc(m.desc))) m.access = (m.access & ~Opcodes.ACC_PROTECTED) | Opcodes.ACC_PUBLIC;
-            Object[] e = adapt(c.superName, m.name, m.desc);
+            Object[] e = adapt(c.name, m.name, m.desc);
+            if (e == null) e = adapt(OVER, c.name, m.name, m.desc);
             if (e == null) continue;
             String nn = (String) e[2], nd = (String) e[3];
             boolean have = false;
@@ -886,6 +1066,7 @@ public final class Up {
                 b.instructions.add(conv(na[j], oa[k]));
             }
             b.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, c.name, m.name, m.desc, false));
+            if (m.desc.endsWith(")V") && nd.endsWith(AB)) { b.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0)); b.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, BL, "getBounds", "()" + AB, false)); }
             b.instructions.add(new InsnNode(Type.getReturnType(nd).getOpcode(Opcodes.IRETURN)));
             add.add(b);
             made.add(b);
@@ -901,6 +1082,9 @@ public final class Up {
         else if (a.getSort() == Type.DOUBLE && b.getSort() == Type.FLOAT) l.add(new InsnNode(Opcodes.D2F));
 
         else if (a.getSort() == Type.INT && b.getDescriptor().equals(S)) l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, "side", "(I)" + S, false));
+        else if (a.getDescriptor().equals(IS) && b.getSort() == Type.INT) l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, a.getInternalName(), "getMetadata", "()I", false));
+
+        else if (a.getDescriptor().equals(WS) && b.getDescriptor().equals(W)) { l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world", "(Ljava/lang/Object;)Ljava/lang/Object;", false)); l.add(new TypeInsnNode(Opcodes.CHECKCAST, b.getInternalName())); }
         else if (a.getDescriptor().equals(S) && b.getSort() == Type.INT) l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, "side_id", "(" + S + ")I", false));
 
         else if (b.getSort() == Type.ARRAY && b.getDimensions() == 1 && b.getElementType().getSort() == Type.OBJECT && a.getSort() == Type.OBJECT && !a.getInternalName().equals("java/lang/Object")) {
@@ -955,6 +1139,35 @@ public final class Up {
         return "";
     }
 
+    void there(MethodNode m, AbstractInsnNode x) {
+        InsnList il = new InsnList();
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "there", "(Ljava/lang/Object;)Ljava/lang/Object;", false));
+        il.add(new TypeInsnNode(Opcodes.CHECKCAST, BLK));
+        m.instructions.insert(x, il);
+    }
+
+    Set<String> blocks_have, mixed;
+    boolean on_game(String n) {
+        if (blocks_have == null) {
+            blocks_have = new HashSet<>(); mixed = new HashSet<>();
+            Map<String, ClassNode> all = new HashMap<>(THEM);
+            all.putAll(mine);
+            for (ClassNode c : all.values()) {
+                if ((c.access & Opcodes.ACC_INTERFACE) != 0) continue;
+                boolean mx = !mix_targets(c).isEmpty();
+                if (!mx && !blocky(c.name)) continue;
+                Deque<String> q = new ArrayDeque<>(c.interfaces);
+                while (!q.isEmpty()) {
+                    String o = q.poll();
+                    ClassNode i = modc(o);
+                    if (i == null || !(mx ? mixed : blocks_have).add(o)) continue;
+                    q.addAll(i.interfaces);
+                }
+            }
+        }
+        return blocks_have.contains(n) || mixed.contains(n);
+    }
+
     void code(ClassNode c, MethodNode m) {
         if (m.instructions.size() == 0 || made.contains(m)) return;
         chains(m);
@@ -976,29 +1189,64 @@ public final class Up {
                 if (mi.name.equals("<init>") && mi.getOpcode() == Opcodes.INVOKESPECIAL) {
                     boolean sup_call = in_ctor && !supered && mi.owner.equals(c.superName);
                     if (sup_call) supered = true;
+                    if (sup_call && mi.owner.equals(DYN) && mi.desc.equals("()V")) continue;
+                    if (sup_call && world_ctor(m, mi) || color_ctor(m, mi)) continue;
                     if (f != null) block_args(m, mi, f);
-                    if (!mine.containsKey(mi.owner)) init(c, m, mi, sup_call);
+                    if (modc(mi.owner) == null) init(c, m, mi, sup_call);
                     continue;
                 }
                 if (halp(m, mi) || grid(c, m, mi)) continue;
+                if (mi.name.equals("getBlock") && mi.desc.endsWith("I)L" + BLK + ";") && t71.containsKey(mi.owner)) there(m, mi);
                 statics(mi);
                 if (f != null) call(c, m, mi, f);
+            } else if (x instanceof LdcInsnNode) {
+
+                LdcInsnNode l = (LdcInsnNode) x;
+                if (l.cst instanceof String && ((String) l.cst).startsWith(modid + ".") && noises.contains(((String) l.cst).substring(modid.length() + 1))) l.cst = modid + ":" + ((String) l.cst).substring(modid.length() + 1);
             } else if (x instanceof FieldInsnNode) {
                 FieldInsnNode fi = (FieldInsnNode) x;
-                if (grid_f(m, fi)) continue;
+                if (grid_f(m, fi) || dyn_list(m, fi)) continue;
+                if (gone_f(m, fi)) continue;
                 statics(fi);
+
+                if (fi.getOpcode() == Opcodes.GETSTATIC && fi.owner.equals(ITEM + "s") && fi.desc.equals("L" + ITEM + ";") && !fi.name.startsWith("BUCKET") && !m.name.equals("<clinit>")) {
+                    InsnList il = new InsnList();
+                    il.add(new LdcInsnNode(fi.name));
+                    il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "item", "(" + fi.desc + "Ljava/lang/String;)" + fi.desc, false));
+                    m.instructions.insert(fi, il);
+                }
                 if (f != null) field(m, fi, f);
             } else if (x instanceof TypeInsnNode) {
                 TypeInsnNode t = (TypeInsnNode) x;
                 if (t.getOpcode() == Opcodes.CHECKCAST || t.getOpcode() == Opcodes.INSTANCEOF) {
 
                     if (blocky(t.desc)) { m.instructions.insertBefore(t, new MethodInsnNode(Opcodes.INVOKESTATIC, H, "logic", "(Ljava/lang/Object;)Ljava/lang/Object;", false)); fixed++; }
+                    else if (on_game(t.desc)) {
+                        InsnList il = new InsnList();
+                        il.add(new LdcInsnNode(Type.getObjectType(t.desc)));
+                        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, t.getOpcode() == Opcodes.CHECKCAST && mixed.contains(t.desc) ? "stand" : "face", "(Ljava/lang/Object;Ljava/lang/Class;)Ljava/lang/Object;", false));
+                        m.instructions.insertBefore(t, il);
+                        fixed++;
+                    }
                     else if (t.desc.equals(BLK)) { m.instructions.insertBefore(t, new MethodInsnNode(Opcodes.INVOKESTATIC, H, "block", "(Ljava/lang/Object;)Ljava/lang/Object;", false)); fixed++; }
+
+                    else if (t.getOpcode() == Opcodes.INSTANCEOF && t.desc.startsWith("net/minecraft/server/entity/player/")) {
+                        m.instructions.insertBefore(t, new LdcInsnNode(up_type(t.desc).replace('/', '.')));
+                        m.instructions.set(t, new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "is", "(Ljava/lang/Object;Ljava/lang/String;)Z", false));
+                        fixed++;
+                    }
                 } else if (t.getOpcode() == Opcodes.NEW && t.desc.equals("net/minecraft/client/render/block/model/BlockModelRenderBlocks")) {
                     new_to_factory(m, t, HL3, "renderBlocks");
                 }
+            } else if (f != null && x.getOpcode() == Opcodes.AALOAD && top(f, 1) != null && ("[L" + BLK + ";").equals(String.valueOf(top(f, 1).getType()))) {
+                there(m, x);
             } else if (f != null && x.getOpcode() == Opcodes.ARETURN && ret.getSort() == Type.OBJECT && ret.getInternalName().equals(BLK)) {
                 if (rep(top(f, 0)) == LOGIC) { m.instructions.insertBefore(x, to_block()); fixed++; }
+            } else if (f != null && (x.getOpcode() == Opcodes.IF_ACMPEQ || x.getOpcode() == Opcodes.IF_ACMPNE)) {
+
+                int l = rep(top(f, 1)), rr = rep(top(f, 0));
+                if (l == LOGIC && rr == BLOCK) m.instructions.insertBefore(x, new InsnNode(Opcodes.SWAP));
+                if (l + rr == LOGIC + BLOCK && l != NONE && rr != NONE) { m.instructions.insertBefore(x, a_block()); fixed++; }
             } else if (f != null && x.getOpcode() == Opcodes.AASTORE) {
                 BasicValue arr = top(f, 2);
                 if (arr != null && arr.getType() != null && arr.getType().getDescriptor().equals("[L" + BLK + ";") && rep(top(f, 0)) == LOGIC) { m.instructions.insertBefore(x, to_block()); fixed++; }
@@ -1010,18 +1258,34 @@ public final class Up {
     void init(ClassNode c, MethodNode m, MethodInsnNode mi, boolean sup_call) {
         Type[] a = Type.getArgumentTypes(mi.desc);
         boolean blk = mi.owner.equals(BLK) || blocky(mi.owner), itm = !blk && itemy(mi.owner);
-        if (!blk && !itm) { if (!mine.containsKey(mi.owner)) other_init(m, mi); return; }
+        if (!blk && !itm) { if (modc(mi.owner) == null) other_init(m, mi); return; }
         String head = a.length >= 2 ? a[0].getDescriptor() + a[1].getDescriptor() : "";
+        if (blk && sup_call && mi.owner.equals(BLK) && mix.containsKey(c.name)) {
+
+            InsnList pre = new InsnList();
+            for (int k = a.length - 1; k >= 0; k--) pre.add(new InsnNode(a[k].getSize() == 2 ? Opcodes.POP2 : Opcodes.POP));
+            pre.add(new InsnNode(Opcodes.ACONST_NULL)); pre.add(new InsnNode(Opcodes.ACONST_NULL));
+            m.instructions.insertBefore(mi, pre);
+            mi.owner = BL; mi.desc = "(L" + BLK + ";Lnet/minecraft/core/block/material/Material;)V";
+            fixed++;
+            return;
+        }
         if (blk) {
 
-            if (!head.equals("Ljava/lang/String;I")) { left++; log.accept("  older BTA: block constructor not (key, id, ..): " + mi.owner + mi.desc + " in " + c.name); return; }
+            boolean cut = head.equals("L" + BLK + ";I");
+            String up = up_type(mi.owner);
+            if (!head.equals("Ljava/lang/String;I") && !(cut && (up.contains("Slab") || up.contains("Stairs")))) { left++; log.accept("  older BTA: block constructor not (key, id, ..): " + mi.owner + mi.desc + " in " + c.name); return; }
             InsnList pre = new InsnList();
             int[] loc = spill(m, pre, a);
             pre.add(new LdcInsnNode(modid));
+            if (cut) pre.add(new LdcInsnNode(up.contains("Slab") ? "slab." : "stairs."));
             pre.add(new VarInsnNode(Opcodes.ALOAD, loc[0]));
             pre.add(new VarInsnNode(Opcodes.ILOAD, loc[1]));
-            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, "make", "(Ljava/lang/String;Ljava/lang/String;I)L" + BLK + ";", false));
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, cut ? "make_of" : "make", cut ? "(Ljava/lang/String;Ljava/lang/String;L" + BLK + ";I)L" + BLK + ";" : "(Ljava/lang/String;Ljava/lang/String;I)L" + BLK + ";", false));
             StringBuilder nd = new StringBuilder("(L" + BLK + ";");
+            if (cut) { pre.add(new VarInsnNode(Opcodes.ALOAD, loc[0])); nd.append("L" + BLK + ";"); }
+
+            else if (a.length == 2 && !have73(up, nd + ")V") && have73(up, nd + "L" + BLK + ";)V")) { pre.add(new InsnNode(Opcodes.DUP)); nd.append("L" + BLK + ";"); }
             for (int k = 2; k < a.length; k++) { pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k])); nd.append(a[k].getDescriptor()); }
             m.instructions.insertBefore(mi, pre);
             boolean plain = mi.owner.equals(BLK);
@@ -1058,15 +1322,31 @@ public final class Up {
             rest = mi.desc.substring(1 + "Ljava/lang/String;".length());
 
             for (int k = 1; k < a.length; k++) pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
-            m.instructions.insertBefore(mi, pre);
             mi.desc = "(Ljava/lang/String;Ljava/lang/String;" + rest;
+            food(mi, pre);
+            m.instructions.insertBefore(mi, pre);
             fixed++;
             return;
         } else { left++; return; }
         for (int k = 0; k < a.length; k++) pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
-        m.instructions.insertBefore(mi, pre);
         mi.desc = "(Ljava/lang/String;Ljava/lang/String;" + rest;
+        food(mi, pre);
+        m.instructions.insertBefore(mi, pre);
         fixed++;
+    }
+
+    static boolean have73(String owner, String desc) { List<String> l = ctors73().get(owner); return l != null && l.contains(desc); }
+
+    void food(MethodInsnNode mi, InsnList pre) {
+        if (!up_type(mi.owner).equals("net/minecraft/core/item/ItemFood")) return;
+        String h = "(Ljava/lang/String;Ljava/lang/String;II", want = h + "IZI)V";
+        if (!have73("net/minecraft/core/item/ItemFood", want)) return;
+        if (mi.desc.equals(h + "Z)V")) { pre.add(new InsnNode(Opcodes.ICONST_0)); pre.add(new InsnNode(Opcodes.SWAP)); pre.add(new InsnNode(Opcodes.ICONST_1)); mi.desc = want; }
+        else if (mi.desc.equals(h + "ZI)V")) {
+
+            pre.add(new InsnNode(Opcodes.ICONST_0)); pre.add(new InsnNode(Opcodes.DUP_X2)); pre.add(new InsnNode(Opcodes.POP));
+            mi.desc = want;
+        }
     }
 
     static void tidy(MethodNode m, int base) {
@@ -1120,6 +1400,8 @@ public final class Up {
         fixed++;
     }
 
+    static MethodInsnNode a_block() { return new MethodInsnNode(Opcodes.INVOKESTATIC, H, "block", "(Ljava/lang/Object;)Ljava/lang/Object;", false); }
+
     void call(ClassNode c, MethodNode m, MethodInsnNode mi, Frame<BasicValue> f) {
         Type[] a = Type.getArgumentTypes(mi.desc);
         boolean stat = mi.getOpcode() == Opcodes.INVOKESTATIC;
@@ -1128,6 +1410,8 @@ public final class Up {
         for (int k = 0; k < a.length; k++) {
             BasicValue bv = top(f, a.length - 1 - k);
             arep[k] = rep(bv);
+
+            if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(ENT) && bv != null && bv.getType() != null && bv.getType().getSort() == Type.OBJECT && under(bv.getType().getInternalName(), FX)) { arep[k] = NOBODY; args_fix = true; }
             if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(BLK) && arep[k] == LOGIC) args_fix = true;
             else if (a[k].getSort() == Type.OBJECT && blocky(a[k].getInternalName()) && arep[k] == BLOCK) args_fix = true;
         }
@@ -1135,7 +1419,8 @@ public final class Up {
         String owner = mi.owner;
         boolean blockish = !stat && (owner.equals(BLK) || blocky(owner)) && !mod_declares(owner, mi.name, mi.desc, true);
 
-        boolean from_old_block = blockish && (owner.equals(BLK) || mine.containsKey(owner)) && rr != NONE;
+        boolean from_old_block = blockish && rr != NONE && (owner.equals(BLK) || modc(owner) != null
+                || !MADE_M.contains(mi.name) && member(owner, mi.name, mi.desc, true) == null && !m73(up_type(owner), mi.name, up_desc(mi.desc)));
         int op = mi.getOpcode();
         String nown = owner, nname = mi.name, ndesc = mi.desc;
         int[] map = null;
@@ -1157,8 +1442,11 @@ public final class Up {
             if (rr == LOGIC) {
                 if (e != null && m73(BL, (String) e[2], up_desc((String) e[3]))) { nname = (String) e[2]; ndesc = (String) e[3]; map = (int[]) e[4]; if (owner.equals(BLK)) nown = BL; }
                 else if (m73(BL, mi.name, up)) { if (owner.equals(BLK)) nown = BL; }
-                else if (on_block73) { recv = to_block(); nown = BLK; op = Opcodes.INVOKEVIRTUAL; }
-                else { left++; return; }
+                else {
+
+                    if (!on_block73) { left++; if (!owner.equals(BLK)) return; }
+                    recv = to_block(); nown = BLK; op = Opcodes.INVOKEVIRTUAL;
+                }
             } else {
                 if (on_block73) { if (!args_fix) return; }
                 else if (e != null && m73(BL, (String) e[2], up_desc((String) e[3]))) { recv = to_logic(); nown = BL; nname = (String) e[2]; ndesc = (String) e[3]; map = (int[]) e[4]; op = Opcodes.INVOKEVIRTUAL; }
@@ -1177,6 +1465,7 @@ public final class Up {
         for (int j = 0; j < na.length; j++) {
             int k = from[j];
             if (k < 0) { if (extra != null && j < extra.length && extra[j] != null) pre.add(push(na[j], extra[j])); else pre.add(dflt(na[j])); continue; }
+            if (arep[k] == NOBODY) { pre.add(new InsnNode(Opcodes.ACONST_NULL)); continue; }
             pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
             if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(BLK) && arep[k] == LOGIC) pre.add(to_block());
             else if (a[k].getSort() == Type.OBJECT && blocky(a[k].getInternalName()) && arep[k] == BLOCK) { pre.add(to_logic()); pre.add(new TypeInsnNode(Opcodes.CHECKCAST, a[k].getInternalName())); }
@@ -1184,7 +1473,8 @@ public final class Up {
         }
         m.instructions.insertBefore(mi, pre);
         if (op == Opcodes.INVOKESPECIAL && !nown.equals(owner) && !nown.equals(c.superName) && !nown.equals(BL)) op = Opcodes.INVOKEVIRTUAL;
-        mi.setOpcode(op); mi.owner = nown; mi.name = nname; mi.desc = ndesc; mi.itf = false;
+        mi.itf &= nown.equals(owner);
+        mi.setOpcode(op); mi.owner = nown; mi.name = nname; mi.desc = ndesc;
         fixed++;
     }
 
@@ -1219,7 +1509,73 @@ public final class Up {
         {"net/minecraft/core/world/generate/feature/WorldFeatureOre (IIZ)V", "openhouse/v8/Ore71", "map", "(IZ)Ljava/lang/Object;",
          "net/minecraft/core/world/generate/feature/WorldFeatureOre$OreMap", "(Lnet/minecraft/core/world/generate/feature/WorldFeatureOre$OreMap;I)V", "0 2", "1"},
     };
+
+    static final Map<String, String> COLORS = Map.of("Grass", "grass", "TallGrass", "grass", "LeavesOak", "oak", "Water", "water");
+    boolean color_ctor(MethodNode m, MethodInsnNode mi) {
+        if (!mi.owner.startsWith(BC)) return false;
+        String n = mi.desc.equals("()V") ? COLORS.get(mi.owner.substring(BC.length())) : null;
+        if (n != null) m.instructions.insertBefore(mi, new LdcInsnNode(n));
+        else if (!mi.owner.equals(BC + "Leaves") || !mi.desc.equals("(Ljava/lang/String;)V")) return false;
+        colorizer(m, mi);
+        mi.desc = "(L" + CZ + ";)V";
+        return true;
+    }
+    void colorizer(MethodNode m, AbstractInsnNode at) {
+        m.instructions.insertBefore(at, new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "colorizer", "(Ljava/lang/String;)Ljava/lang/Object;", false));
+        m.instructions.insertBefore(at, new TypeInsnNode(Opcodes.CHECKCAST, CZ));
+        fixed++;
+    }
+
+    static final String ACH = "net/minecraft/core/achievement/Achievement", STAT = "net/minecraft/core/achievement/stat/Stat", A71 = "openhouse/v8/Ach71",
+            NS = "net/minecraft/core/util/collection/NamespaceID";
+    boolean stat_ctor(MethodNode m, MethodInsnNode mi) {
+        boolean ach = mi.owner.equals(ACH) && mi.desc.startsWith("(ILjava/lang/String;II"), stat = mi.owner.equals(STAT) && mi.desc.startsWith("(ILjava/lang/String;"),
+                mob = mi.owner.equals(STAT + "Mob") && mi.desc.equals("(ILjava/lang/String;Ljava/lang/String;)V");
+        if (!ach && !stat && !mob) return false;
+        Type[] a = Type.getArgumentTypes(mi.desc);
+        InsnList pre = new InsnList();
+        int[] loc = spill(m, pre, a);
+        pre.add(new LdcInsnNode(modid));
+        pre.add(new VarInsnNode(Opcodes.ALOAD, loc[1]));
+        if (ach) { pre.add(new VarInsnNode(Opcodes.ILOAD, loc[2])); pre.add(new VarInsnNode(Opcodes.ILOAD, loc[3])); }
+        pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, A71, ach ? "id" : "stat_id", "(Ljava/lang/String;Ljava/lang/String;" + (ach ? "II" : "") + ")L" + NS + ";", false));
+        pre.add(new VarInsnNode(Opcodes.ALOAD, loc[1]));
+        if (ach) {
+            pre.add(new VarInsnNode(a[4].getOpcode(Opcodes.ILOAD), loc[4]));
+            if (a[4].getSort() == Type.INT) pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false));
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, A71, "icon", "(Ljava/lang/Object;)Lnet/minecraft/core/item/IItemConvertible;", false));
+            pre.add(new VarInsnNode(Opcodes.ALOAD, loc[5]));
+            mi.desc = "(L" + NS + ";Ljava/lang/String;Lnet/minecraft/core/item/IItemConvertible;L" + ACH + ";)V";
+        } else if (mob) {
+            pre.add(new LdcInsnNode(modid)); pre.add(new VarInsnNode(Opcodes.ALOAD, loc[2]));
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HL3, "entity_id", "(Ljava/lang/String;Ljava/lang/String;)L" + NS + ";", false));
+            mi.desc = "(L" + NS + ";Ljava/lang/String;L" + NS + ";)V";
+        } else {
+            for (int k = 2; k < a.length; k++) pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
+            mi.desc = "(L" + NS + ";" + mi.desc.substring(2);
+        }
+        m.instructions.insertBefore(mi, pre);
+        fixed++;
+        return true;
+    }
+
+    static final String WT = "net/minecraft/core/world/type/WorldType";
+    boolean world_ctor(MethodNode m, MethodInsnNode mi) {
+        if (!mi.owner.equals(WT) || !mi.desc.startsWith("(Ljava/lang/String;Lnet/minecraft/core/world/weather/Weather;Lnet/minecraft/core/world/wind/WindManager;Z[F")) return false;
+        InsnList pre = new InsnList();
+        pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_props", "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Z[FLjava/lang/Object;)Ljava/lang/Object;", false));
+        pre.add(new TypeInsnNode(Opcodes.CHECKCAST, WT + "$Properties"));
+        m.instructions.insertBefore(mi, pre);
+        mi.desc = "(L" + WT + "$Properties;)V";
+        InsnList post = new InsnList();
+        post.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        post.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_fill", "(Ljava/lang/Object;)V", false));
+        m.instructions.insert(mi, post);
+        fixed++;
+        return true;
+    }
     boolean old_ctor(MethodNode m, MethodInsnNode mi) {
+        if (stat_ctor(m, mi)) return true;
         String key = up_type(mi.owner) + " " + mi.desc;
         for (String[] r : OLD_CTORS) {
             if (!r[0].equals(key)) continue;
@@ -1259,7 +1615,9 @@ public final class Up {
     String narrow73(String owner, String name, String desc) {
         Type t = Type.getType(desc);
         if (t.getSort() != Type.OBJECT) return null;
-        String want = up_type(t.getInternalName());
+        String want = up_type(t.getInternalName()), nn = member(owner, name, desc, false);
+
+        if (nn != null) name = nn;
         for (String o = up_type(owner); o != null; ) {
             List<String[]> fs = f73(o);
             if (fs != null) for (String[] f : fs) {
@@ -1268,7 +1626,7 @@ public final class Up {
                 if (t73.getSort() != Type.OBJECT || t73.getInternalName().equals(want) || !under73(t73.getInternalName(), want)) return null;
                 String n73 = t73.getInternalName(), b = null;
                 for (Map.Entry<String, String> e : cls.entrySet()) if (e.getValue().equals(n73)) { if (b != null) return null; b = e.getKey(); }
-                return "L" + (b != null ? b : n73) + ";";
+                return name + " L" + (b != null ? b : n73) + ";";
             }
             ClassNode c = node73(o);
             o = c == null ? null : c.superName;
@@ -1288,14 +1646,15 @@ public final class Up {
                 if (nd == null) continue;
                 shadow.put(c.name + " " + f.name + " " + f.desc, nd);
                 log.accept("  older BTA: @Shadow " + c.name + "." + f.name + " " + f.desc + " -> " + nd);
-                f.desc = nd; f.signature = null;
+                f.name = nd.substring(0, nd.indexOf(' ')); f.desc = nd.substring(nd.indexOf(' ') + 1); f.signature = null;
             }
         }
         for (ClassNode c : mine.values()) for (MethodNode m : c.methods) if (m.instructions != null) for (AbstractInsnNode x : m.instructions.toArray()) {
             if (!(x instanceof FieldInsnNode fi)) continue;
             String nd = shadow.get(fi.owner + " " + fi.name + " " + fi.desc);
-            if (nd == null && !mine.containsKey(fi.owner)) nd = narrow73(fi.owner, fi.name, fi.desc);
+            if (nd == null && modc(fi.owner) == null) nd = narrow73(fi.owner, fi.name, fi.desc);
             if (nd == null) continue;
+            fi.name = nd.substring(0, nd.indexOf(' ')); nd = nd.substring(nd.indexOf(' ') + 1);
             if (fi.getOpcode() == Opcodes.PUTFIELD || fi.getOpcode() == Opcodes.PUTSTATIC) m.instructions.insertBefore(fi, new TypeInsnNode(Opcodes.CHECKCAST, Type.getType(nd).getInternalName()));
             fi.desc = nd;
             fixed++;
@@ -1400,7 +1759,7 @@ public final class Up {
         return e;
     }
 
-    String game_owner(String n) { for (String o = n; o != null; o = sup(o)) if (!mine.containsKey(o)) return o; return null; }
+    String game_owner(String n) { for (String o = n; o != null; o = sup(o)) if (modc(o) == null) return o; return null; }
 
     void field(MethodNode m, FieldInsnNode fi, Frame<BasicValue> f) {
         int op = fi.getOpcode();
@@ -1411,7 +1770,7 @@ public final class Up {
         if (op != Opcodes.GETFIELD && op != Opcodes.PUTFIELD) return;
         boolean get = op == Opcodes.GETFIELD;
         int rr = rep(top(f, get ? 0 : 1));
-        if (rr == NONE || !(fi.owner.equals(BLK) || mine.containsKey(fi.owner) && blocky(fi.owner))) return;
+        if (rr == NONE || !(fi.owner.equals(BLK) || blocky(fi.owner)) || modc(fi.owner) == null && f73(up_type(fi.owner), fi.name, up_fd(fi.desc))) return;
         if (mod_declares(fi.owner, fi.name, fi.desc, false)) return;
         String own73 = rr == LOGIC ? BL : BLK;
         InsnList l = new InsnList();
@@ -1443,10 +1802,34 @@ public final class Up {
         fixed++;
     }
 
+    boolean gone_f(MethodNode m, FieldInsnNode fi) {
+        boolean get = fi.getOpcode() == Opcodes.GETFIELD;
+        InsnList l = new InsnList();
+        if (get && fi.name.equals("blockID") && fi.desc.equals("I") && under(fi.owner, "net/minecraft/core/item/block/ItemBlock")) {
+            if (mod_declares(fi.owner, fi.name, fi.desc, false)) return false;
+            l.add(new FieldInsnNode(Opcodes.GETFIELD, fi.owner, "block", "L" + BLK + ";"));
+            l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, BLK, "id", "()I", false));
+        } else if (get && fi.name.equals("difficultySetting") && fi.desc.equals("I") && under(fi.owner, WORLD)) {
+            l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, WORLD, "getDifficulty", "()Lnet/minecraft/core/enums/Difficulty;", false));
+            l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/core/enums/Difficulty", "id", "()I", false));
+        } else if (fi.getOpcode() == Opcodes.GETSTATIC && fi.name.equals("dyeColors") && fi.owner.equals("net/minecraft/core/item/ItemDye")) {
+            fi.owner = O71;
+            fixed++;
+            return true;
+        }
+        if (l.size() == 0) return false;
+        m.instructions.insertBefore(fi, l);
+        m.instructions.remove(fi);
+        fixed++;
+        return true;
+    }
     void statics(AbstractInsnNode x) {
         String owner = x instanceof MethodInsnNode ? ((MethodInsnNode) x).owner : ((FieldInsnNode) x).owner;
         int op = x.getOpcode();
         if (op != Opcodes.GETSTATIC && op != Opcodes.PUTSTATIC && op != Opcodes.INVOKESTATIC) return;
+
+        if (x instanceof FieldInsnNode && modc(owner) == null && !owner.equals(BLK) && !owner.equals(ITEM) && !f73(up_type(owner), ((FieldInsnNode) x).name, up_fd(((FieldInsnNode) x).desc)))
+            owner = blocky(owner) ? BLK : itemy(owner) ? ITEM : owner;
         if (!owner.equals(BLK) && !owner.equals(ITEM)) return;
         String many = owner + "s";
         if (node73(many) == null) return;
@@ -1486,17 +1869,88 @@ public final class Up {
         return n.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase();
     }
 
+    static final String EH = "turniplabs/halplibe/helper/EntityHelper", O71 = "openhouse/v8/Old71", SH = "turniplabs/halplibe/helper/SoundHelper";
+
+    static final String[][] OLD_CALLS = {
+        { "net/minecraft/client/render/RenderEngine", "getTexture", "(Ljava/lang/String;)I", O71, "texture" },
+        { "turniplabs/halplibe/helper/CommandHelper", "createCommand", "(Lnet/minecraft/core/net/command/Command;)V", "openhouse/v8/Cmd71", "createCommand" },
+        { "turniplabs/halplibe/helper/CommandHelper$Core", "createCommand", "(Lnet/minecraft/core/net/command/Command;)V", "openhouse/v8/Cmd71", "createCommand" },
+        { "turniplabs/halplibe/helper/AchievementHelper", "addPage", "(Lturniplabs/halplibe/util/achievements/AchievementPage;)V", "openhouse/v8/Ach71", "addPage" },
+        { SH, "addSound", "(Ljava/lang/String;Ljava/lang/String;)V", O71, "sound" },
+        { SH + "$Client", "addSound", "(Ljava/lang/String;Ljava/lang/String;)V", O71, "sound" },
+        { SH, "addStreaming", "(Ljava/lang/String;Ljava/lang/String;)V", O71, "sound" },
+        { SH + "$Client", "addStreaming", "(Ljava/lang/String;Ljava/lang/String;)V", O71, "sound" },
+
+        { "net/minecraft/core/crafting/LookupFuelFurnaceBlast", "addFuelEntry", "(II)V", O71, "blast_fuel" },
+        { "net/minecraft/core/crafting/LookupFuelFurnace", "addFuelEntry", "(II)V", O71, "fuel" },
+        { "net/minecraft/core/world/Dimension", "setDefaultWorldType", "(Lnet/minecraft/core/world/type/WorldType;)Lnet/minecraft/core/world/Dimension;", O71, "default_type" },
+        { ACH, "registerAchievement", "()L" + ACH + ";", A71, "reg_ach" },
+        { ACH, "registerStat", "()L" + STAT + ";", A71, "reg" },
+        { STAT, "registerStat", "()L" + STAT + ";", A71, "reg" },
+        { "turniplabs/halplibe/helper/CreativeHelper", "setParent", "(Lnet/minecraft/core/item/IItemConvertible;Lnet/minecraft/core/item/IItemConvertible;)V", O71, "parent" },
+        { "turniplabs/halplibe/helper/CreativeHelper", "setParent", "(Lnet/minecraft/core/item/IItemConvertible;ILnet/minecraft/core/item/IItemConvertible;I)V", O71, "parent" },
+        { "turniplabs/halplibe/helper/CreativeHelper", "setParent", "(Lnet/minecraft/core/item/ItemStack;Lnet/minecraft/core/item/ItemStack;)V", O71, "parent" },
+        { "turniplabs/halplibe/helper/CreativeHelper", "setPriority", "(Lnet/minecraft/core/item/IItemConvertible;I)V", O71, "priority" },
+        { "turniplabs/halplibe/helper/CreativeHelper", "setPriority", "(Lnet/minecraft/core/item/IItemConvertible;II)V", O71, "priority" },
+        { "turniplabs/halplibe/helper/CreativeHelper", "setPriority", "(Lnet/minecraft/core/item/ItemStack;I)V", O71, "priority" },
+        { "net/minecraft/core/world/data/SynchedEntityData", "define", "(ILjava/lang/Object;)V", O71, "define" },
+
+        { "net/minecraft/core/block/BlockRail", "func_27044_a", "(Lnet/minecraft/core/world/World;IIIIZI)Z", O71, "rail_powered" },
+
+        { "com/mojang/nbt/CompoundTag", "put", "(Ljava/lang/String;Lcom/mojang/nbt/Tag;)V", O71, "put" },
+        { "java/nio/file/FileSystems", "newFileSystem", "(Ljava/net/URI;Ljava/util/Map;)Ljava/nio/file/FileSystem;", O71, "open_zip" },
+        { EH + "$Client", "assignEntityRenderer", "(Ljava/lang/Class;Lnet/minecraft/client/render/entity/EntityRenderer;)V", HL3, "entity_renderer" },
+    };
     boolean halp(MethodNode m, MethodInsnNode mi) {
         if (mi.owner.equals(HB) && mi.getOpcode() == Opcodes.INVOKEVIRTUAL) {
             String d = null;
             if (mi.name.equals("build") && mi.desc.equals("(L" + BLK + ";)L" + BLK + ";")) d = "(L" + HB + ";L" + BLK + ";)L" + BLK + ";";
-            else if (mi.name.equals("setBlockModel") && mi.desc.endsWith(")L" + HB + ";") && Type.getArgumentTypes(mi.desc).length == 1) d = "(L" + HB + ";Ljava/lang/Object;)L" + HB + ";";
-            else if (mi.name.startsWith("set") && mi.name.contains("Texture") && mi.desc.matches("\\((Ljava/lang/String;)+\\)L" + HB + ";")) d = "(L" + HB + ";" + mi.desc.substring(1);
+            else if (Set.of("setBlockModel", "setBlockColor", "setItemModel", "setItemBlock").contains(mi.name) && mi.desc.endsWith(")L" + HB + ";") && Type.getArgumentTypes(mi.desc).length == 1) d = "(L" + HB + ";Ljava/lang/Object;)L" + HB + ";";
+            else if (mi.name.startsWith("set") && (mi.name.contains("Texture") || mi.name.equals("setIcon")) && mi.desc.matches("\\((II|(Ljava/lang/String;)+)\\)L" + HB + ";")) d = "(L" + HB + ";" + mi.desc.substring(1);
             if (d == null) return false;
 
             if (mi.name.equals("build")) m.instructions.insertBefore(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, H, "block", "(Ljava/lang/Object;)Ljava/lang/Object;", false));
             if (mi.name.equals("build")) m.instructions.insertBefore(mi, new TypeInsnNode(Opcodes.CHECKCAST, BLK));
             mi.setOpcode(Opcodes.INVOKESTATIC); mi.owner = HL3; mi.desc = d; mi.itf = false;
+            fixed++;
+            return true;
+        }
+        if (mi.owner.equals(HI) && mi.getOpcode() == Opcodes.INVOKEVIRTUAL && Set.of("setIcon", "setItemModel", "setContainerItem", "build").contains(mi.name) && Type.getArgumentTypes(mi.desc).length == 1) {
+            mi.desc = "(L" + HI + ";" + (mi.name.equals("setItemModel") ? "Ljava/lang/Object;)L" + HI + ";" : mi.desc.substring(1));
+            mi.setOpcode(Opcodes.INVOKESTATIC); mi.owner = HL3; mi.itf = false;
+            fixed++;
+            return true;
+        }
+        if (mi.owner.equals("turniplabs/halplibe/helper/ModVersionHelper") && mi.name.equals("isModPresent")) {
+            String fl = "net/fabricmc/loader/api/FabricLoader";
+            m.instructions.insertBefore(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, fl, "getInstance", "()L" + fl + ";", true));
+            m.instructions.insertBefore(mi, new InsnNode(Opcodes.SWAP));
+            m.instructions.set(mi, new MethodInsnNode(Opcodes.INVOKEINTERFACE, fl, "isModLoaded", "(Ljava/lang/String;)Z", true));
+            fixed++;
+            return true;
+        }
+        for (String[] r : OLD_CALLS) {
+            if (!r[1].equals(mi.name) || !r[2].equals(mi.desc) || !(mi.owner.equals(r[0]) || mi.getOpcode() != Opcodes.INVOKESTATIC && (under(mi.owner, r[0]) || mix.getOrDefault(mi.owner, List.of()).contains(r[0])))) continue;
+            if (mi.getOpcode() == Opcodes.INVOKESPECIAL && mi.owner.equals(STAT)) return false;
+            mi.desc = (mi.getOpcode() == Opcodes.INVOKESTATIC ? "(" : "(Ljava/lang/Object;") + mi.desc.substring(1);
+            mi.desc = mi.desc.replace("Lnet/minecraft/client/render/entity/EntityRenderer;", "Ljava/lang/Object;").replace("Lcom/mojang/nbt/Tag;", "Ljava/lang/Object;");
+            mi.setOpcode(Opcodes.INVOKESTATIC); mi.owner = r[3]; mi.name = r[4]; mi.itf = false;
+            fixed++;
+            return true;
+        }
+
+        if (mi.getOpcode() == Opcodes.INVOKESTATIC && mi.owner.startsWith(EH) && mi.name.equals("createEntity") && mi.desc.startsWith("(Ljava/lang/Class;ILjava/lang/String;")) {
+            m.instructions.insertBefore(mi, new LdcInsnNode(modid));
+            mi.desc = mi.desc.replace(")V", "Ljava/lang/String;)V");
+            mi.owner = HL3; mi.itf = false;
+            fixed++;
+            return true;
+        }
+
+        if (mi.getOpcode() == Opcodes.INVOKESTATIC && mi.owner.startsWith("turniplabs/halplibe/helper/EntityHelper") && mi.name.matches("create(Special)?TileEntity") && mi.desc.contains("Ljava/lang/String;")) {
+            m.instructions.insertBefore(mi, new LdcInsnNode(modid));
+            mi.desc = mi.desc.replace("Lnet/minecraft/client/render/tileentity/TileEntityRenderer;", "Ljava/lang/Object;").replace(")V", "Ljava/lang/String;)V");
+            mi.owner = HL3; mi.itf = false;
             fixed++;
             return true;
         }
@@ -1533,11 +1987,23 @@ public final class Up {
     }
 
     boolean own_tex(String owner, String name, String desc) {
-        for (String o = owner; o != null && mine.containsKey(o); o = mine.get(o).superName)
-            for (MethodNode x : mine.get(o).methods) if (x.name.equals(name) && x.desc.equals(desc)) return true;
+        for (String o = owner; o != null && modc(o) != null; o = modc(o).superName)
+            for (MethodNode x : modc(o).methods) if (x.name.equals(name) && x.desc.equals(desc)) return true;
         return false;
     }
     boolean grid_f(MethodNode m, FieldInsnNode fi) {
+
+        if (fi.getOpcode() == Opcodes.GETSTATIC && fi.owner.equals(CZ + "s") && fi.desc.equals("L" + CZ + ";")) {
+            m.instructions.insertBefore(fi, new LdcInsnNode(fi.name));
+            colorizer(m, fi);
+            m.instructions.remove(fi);
+            return true;
+        }
+        if (fi.getOpcode() == Opcodes.GETFIELD && fi.name.equals("atlasIndices") && fi.desc.equals("[I") && (fi.owner.equals(BLK) || blocky(fi.owner))) {
+            m.instructions.set(fi, new MethodInsnNode(Opcodes.INVOKESTATIC, GRID, "indices", "(Ljava/lang/Object;)[I", false));
+            fixed++;
+            return true;
+        }
         if (fi.getOpcode() != Opcodes.GETSTATIC || !fi.desc.equals("I")) return false;
         boolean w = fi.owner.equals("net/minecraft/core/Global") && fi.name.equals("TEXTURE_ATLAS_WIDTH_TILES"),
                 t = fi.owner.equals("net/minecraft/client/render/TextureFX") && (fi.name.equals("tileWidthTerrain") || fi.name.equals("tileWidthItems"));
@@ -1645,6 +2111,7 @@ public final class Up {
                 q.add(t);
                 while (!q.isEmpty()) { String o = q.poll(); if (!seen.add(o)) continue; Set<String> g = inv_m_any.get(o + " " + n); if (g != null) got.addAll(g); q.addAll(parents(o)); }
                 if (got.size() == 1) nn = got.iterator().next();
+                else if (got.size() > 1) nn = hand(t, n, null);
             }
             if (nn != null) return nn + (d == null ? "" : up_desc(d));
         }

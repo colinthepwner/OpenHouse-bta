@@ -299,6 +299,11 @@ public final class MissingKeep {
 
     static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
     static void OpenHouseMod_log(String s) { LOG.info(s); }
+
+    static final java.util.Set<String> BAD_TILES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public static void bad_tile(Object te, Throwable t) {
+        if (BAD_TILES.add(te.getClass().getName())) LOG.warn("{} couldn't be saved whole, the rest of its chunk was", te.getClass().getName(), t);
+    }
     static volatile boolean oopsed;
     public static void oops(Throwable t) {
         if (!oopsed) { oopsed = true; LOG.warn("keeping missing mods' blocks broke, BTA's own handling from here", t); }

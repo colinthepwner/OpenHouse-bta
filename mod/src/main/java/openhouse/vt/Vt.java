@@ -2473,6 +2473,11 @@ public class Vt {
         }
 
         if (o != null && shim.containsKey(o)) for (MethodNode e : shim.get(o).methods) if (e.name.equals(x.name + SEVEN) && e.desc.equals(x.desc)) { x.name = x.name + SEVEN; rewired++; return true; }
+
+        while (BACK && o != null && Up.MADE.containsKey(o) && shim.containsKey(o) && !g7.containsKey(o)) {
+            for (MethodNode e : shim.get(o).methods) if (e.name.equals(x.name) && e.desc.equals(x.desc)) return false;
+            o = shim.get(o).superName;
+        }
         if (o == null || !g7.containsKey(o)) return false;
         Fwd w = fwd_of(ancestors(o), x.name, x.desc);
         if (w == null) return false;
@@ -8863,6 +8868,8 @@ public class Vt {
                 if (a.values.get(i).equals("value") && a.values.get(i + 1) instanceof List && !((List<?>) a.values.get(i + 1)).isEmpty())
                     tgt = ((Type) ((List<?>) a.values.get(i + 1)).get(0)).getInternalName();
         ClassNode t = tgt == null ? null : g7.get(tgt);
+
+        if (t == null && tgt != null && BACK) t = g7.get(tgt = moved(tgt));
         if (t == null) return false;
         for (List<AnnotationNode> l : Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
             if (l == null) continue;
@@ -9502,15 +9509,16 @@ public class Vt {
         return false;
     }
 
+    static String small(String s) { return s.equals(s.toUpperCase(Locale.ROOT)) ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1); }
     static String accessor_field(String m) {
         for (String p : new String[] { "get", "set", "is" })
-            if (m.startsWith(p) && m.length() > p.length()) return Character.toLowerCase(m.charAt(p.length())) + m.substring(p.length() + 1);
+            if (m.startsWith(p) && m.length() > p.length()) return small(m.substring(p.length()));
         return m;
     }
 
     static String accessor_method(String m) {
         for (String p : new String[] { "invoke", "call" })
-            if (m.startsWith(p) && m.length() > p.length()) return Character.toLowerCase(m.charAt(p.length())) + m.substring(p.length() + 1);
+            if (m.startsWith(p) && m.length() > p.length()) return small(m.substring(p.length()));
         return m;
     }
 

@@ -38,4 +38,8 @@ public final class Bucket7Hook {
             return null;
         }
     }
+
+    public static Object early(int id) {
+        try { return Class.forName("openhouse.v8.Old71").getMethod("early_id", int.class).invoke(null, id); } catch (ReflectiveOperationException | LinkageError e) { return null; }
+    }
 }

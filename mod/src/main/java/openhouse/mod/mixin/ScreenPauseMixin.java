@@ -27,9 +27,12 @@ public abstract class ScreenPauseMixin {
     private static final int ICON = 20;
     private static long copiedUntil;
 
+    private boolean openhouse$shared, openhouse$stacked;
+
     @Inject(method = "init", at = @At("TAIL"))
     private void openhouse$init(CallbackInfo ci) {
         Screen s = (Screen) (Object) this;
+        openhouse$shared = openhouse$stacked = false;
         I18n t = I18n.getInstance();
         int x = s.width / 2 - 100, y = s.height / 4 + 56;
         if ((!s.mc.isMultiplayerWorld() || LocalServer.solo_on()) && s.mc.currentWorld != null) {
@@ -101,7 +104,8 @@ public abstract class ScreenPauseMixin {
         }
         if (code != null && code.visible && mx >= code.xPosition && mx < code.xPosition + code.width && my >= code.yPosition && my < code.yPosition + code.height)
             s.drawStringCenteredShadow(s.fontRenderer, I18n.getInstance().translateKey(openhouse.mod.Streamer.on() && !openhouse.mod.Streamer.revealed(CODE, true)
-                    ? "gui.openhouse.lan.button.code.tip.streamer" : openhouse.mod.OpenHouseDiscord.shareCode ? "gui.openhouse.lan.button.code.tip.public" : "gui.openhouse.lan.button.code.tip"), s.width / 2, s.height - 14, 0xA0A0A0);
+                    ? "gui.openhouse.lan.button.code.tip.streamer" : openhouse.mod.OpenHouseDiscord.shareCode ? "gui.openhouse.lan.button.code.tip.public" : "gui.openhouse.lan.button.code.tip"),
+                    s.width / 2, code.yPosition + code.height > s.height - 16 ? 4 : s.height - 14, 0xA0A0A0);
         for (ButtonElement b : s.buttons) {
             if (b.id == VOICE && b.visible) {
                 boolean off = !openhouse.mod.voice.VoiceCfg.on || openhouse.mod.voice.VoiceCfg.muted;
@@ -127,39 +131,76 @@ public abstract class ScreenPauseMixin {
             if (b.id == VOICE) mic = b;
         }
         if (ours == null) return;
+
+        if (openhouse$shared && !openhouse$stacked && (covered(s, ours) || covered(s, copy) || covered(s, mic))) openhouse$stacked = true;
+        if (!openhouse$stacked && !openhouse$shared) openhouse$share(s, ours, copy, mic);
+        if (openhouse$stacked) stack(s, ours, copy, mic);
+    }
+
+    private void openhouse$share(Screen s, ButtonElement ours, ButtonElement copy, ButtonElement mic) {
         int cx = s.width / 2;
-        int full = copy != null ? 200 - ICON - 2 : 200;
-        if (ours.width == full && ours.xPosition == cx - 100) {
-            ButtonElement other = null;
-            for (ButtonElement b : s.buttons) {
-                if (b == ours || b == copy || b == mic || !b.visible) continue;
-                if (overlaps(b, ours)) { other = b; break; }
-            }
-            if (other != null) {
+        ButtonElement other = under(s, ours);
+        if (other == null) other = under(s, copy);
+        if (other != null) {
 
-                other.width = 98;
-                other.xPosition = cx - 100;
-                int x = cx + 2, w = 98;
-                if (mic != null) { mic.xPosition = x; mic.yPosition = ours.yPosition; x += ICON + 2; w -= ICON + 2; }
-                if (copy != null) { copy.xPosition = cx + 2 + 98 - ICON; w -= ICON + 2; }
-                ours.xPosition = x;
-                ours.width = w;
-                relabel(s, ours);
-                return;
-            }
-        }
+            if (other.width > 200) { openhouse$stacked = true; return; }
+            openhouse$shared = true;
 
-        if (mic != null && mic.xPosition < ours.xPosition) {
-            for (ButtonElement b : s.buttons) {
-                if (b == ours || b == copy || b == mic || !b.visible || !overlaps(b, mic)) continue;
-                mic.xPosition = ours.xPosition;
-                ours.xPosition += ICON + 2;
-                ours.width -= ICON + 2;
-                relabel(s, ours);
-                return;
-            }
+            other.width = 98;
+            other.xPosition = cx - 100;
+            int x = cx + 2, w = 98;
+            if (mic != null) { mic.xPosition = x; mic.yPosition = ours.yPosition; x += ICON + 2; w -= ICON + 2; }
+            if (copy != null) { copy.xPosition = cx + 2 + 98 - ICON; w -= ICON + 2; }
+            ours.xPosition = x;
+            ours.width = w;
+            relabel(s, ours);
+        } else if (covered(s, mic)) {
+
+            openhouse$shared = true;
+            mic.xPosition = ours.xPosition;
+            ours.xPosition += ICON + 2;
+            ours.width -= ICON + 2;
+            relabel(s, ours);
         }
     }
+
+    private static void stack(Screen s, ButtonElement ours, ButtonElement copy, ButtonElement mic) {
+        ButtonElement col = null;
+        for (ButtonElement b : s.buttons) if (b.visible && !is_ours(b) && (col == null || b.width > col.width)) col = b;
+        if (col == null) return;
+        int x = col.xPosition, w = col.width, top = col.yPosition, bottom = top + col.height;
+        for (ButtonElement b : s.buttons) {
+            if (!b.visible || is_ours(b) || b.xPosition >= x + w || b.xPosition + b.width <= x) continue;
+            top = Math.min(top, b.yPosition);
+            bottom = Math.max(bottom, b.yPosition + b.height);
+        }
+        ButtonElement rep = buttonById(s, REPLACE);
+        if (rep != null && covered(s, rep)) {
+            rep.xPosition = x; rep.width = w;
+            rep.yPosition = bottom + 24 <= s.height ? bottom + 4 : Math.max(0, top - 24);
+        }
+        if (rep != null) { top = Math.min(top, rep.yPosition); bottom = Math.max(bottom, rep.yPosition + rep.height); }
+        int y = bottom + 24 <= s.height ? bottom + 4 : Math.max(0, top - 24);
+        ours.yPosition = y;
+        if (mic != null) {
+            mic.yPosition = y;
+            mic.xPosition = x - ICON - 2;
+            if (mic.xPosition < 0 || covered(s, mic)) { mic.xPosition = x; x += ICON + 2; w -= ICON + 2; }
+        }
+        if (copy != null) { copy.yPosition = y; copy.xPosition = x + w - ICON; w -= ICON + 2; }
+        ours.xPosition = x;
+        ours.width = w;
+        relabel(s, ours);
+    }
+
+    private static boolean is_ours(ButtonElement b) { return b.id >= OPEN && b.id <= REPLACE; }
+
+    private static ButtonElement under(Screen s, ButtonElement ours) {
+        if (ours != null) for (ButtonElement b : s.buttons) if (b.visible && !is_ours(b) && overlaps(b, ours)) return b;
+        return null;
+    }
+
+    private static boolean covered(Screen s, ButtonElement b) { return under(s, b) != null; }
 
     private static boolean overlaps(ButtonElement a, ButtonElement b) {
         return a.xPosition < b.xPosition + b.width && a.xPosition + a.width > b.xPosition

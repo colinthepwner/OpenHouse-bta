@@ -4,6 +4,7 @@ import com.mojang.nbt.tags.CompoundTag;
 import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -16,8 +17,17 @@ public abstract class Bucket7Mixin {
         if (item == null && openhouse.mod.Bucket7Hook.is(id)) return new CompoundTag();
 
         if (item == null && id >= 0 && id < net.minecraft.core.block.Blocks.blocksList.length && net.minecraft.core.block.Blocks.blocksList[id] != null) return new CompoundTag();
+
+        if (item == null && id >= 0 && net.minecraft.core.item.Items.STICK == null) return new CompoundTag();
         return item.getDefaultTag();
     }
+
+    @Redirect(method = "getItem()Lnet/minecraft/core/item/Item;", at = @At(value = "INVOKE", target = "Ljava/util/Objects;requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;"), require = 0)
+    private Object openhouse$early(Object i) {
+        return java.util.Objects.requireNonNull(i != null ? i : openhouse.mod.Bucket7Hook.early(itemID));
+    }
+
+    @Shadow public int itemID;
 
     @Inject(method = "<init>(IIILcom/mojang/nbt/tags/CompoundTag;)V", at = @At("RETURN"), require = 0)
     private void openhouse$twin(int id, int n, int meta, CompoundTag tag, CallbackInfo ci) {
