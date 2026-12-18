@@ -134,7 +134,7 @@ final class SortPre {
             if (beta(x)) return takes_beta(copy) ? "b1.7.3" : "";
             String id = DropIn.mod_id(x);
 
-            if (id == null || OWN.equals(id) || openhouse.vt.Live.is_lib(x)) return "";
+            if (id == null || openhouse.gate.Gate.ours(id) || openhouse.vt.Live.is_lib(x)) return "";
             if (copy.isEmpty() && DropIn.rubeb(x)) return "";
             String up = openhouse.vt.Up.source(Files.readAllBytes(x.toPath()), g::has);
             if (up != null) return up.equals("71") ? "7.1" : "7.2";

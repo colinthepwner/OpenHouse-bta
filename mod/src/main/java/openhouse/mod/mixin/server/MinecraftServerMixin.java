@@ -1,5 +1,7 @@
 package openhouse.mod.mixin.server;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import openhouse.mod.server.ServerRoom;
 import net.minecraft.core.world.chunk.Chunk;
 import net.minecraft.server.MinecraftServer;
@@ -7,7 +9,6 @@ import net.minecraft.server.world.chunk.provider.ChunkProviderServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.slf4j.Logger;
@@ -55,8 +56,8 @@ public abstract class MinecraftServerMixin {
         if (ServerRoom.STATS_MS > 0) ServerRoom.statsTickEnd((MinecraftServer) (Object) this);
     }
 
-    @Redirect(method = "commandLineParser", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/command/CommandManager;execute(Ljava/lang/String;Lnet/minecraft/core/net/command/CommandSource;)I"), require = 0)
-    private int openhouse$lazy(net.minecraft.core.net.command.CommandManager commands, String command, net.minecraft.core.net.command.CommandSource source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    @WrapOperation(method = "commandLineParser", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/command/CommandManager;execute(Ljava/lang/String;Lnet/minecraft/core/net/command/CommandSource;)I"), require = 0)
+    private int openhouse$lazy(net.minecraft.core.net.command.CommandManager commands, String command, net.minecraft.core.net.command.CommandSource source, Operation<Integer> op) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         if (ServerRoom.OPENHOST) {
             try {
                 openhouse.mod.server.LazyCommands.Result r = openhouse.mod.server.LazyCommands.resolve((MinecraftServer) (Object) this, command);
@@ -66,14 +67,14 @@ public abstract class MinecraftServerMixin {
                 }
             } catch (Throwable ignored) { }
         }
-        return commands.execute(command, source);
+        return op.call(commands, command, source);
     }
 
-    @Redirect(method = "run", at = @At(value = "INVOKE", target = "Ljava/lang/System;exit(I)V"), require = 0)
-    private void openhouse$exitCode(int code) {
+    @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Ljava/lang/System;exit(I)V"), require = 0)
+    private void openhouse$exitCode(int code, Operation<Void> op) {
 
         try { openhouse.mod.server.ServerBackups.atStop((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
-        System.exit(!ServerRoom.OPENHOST ? code : ServerRoom.updateRequested ? openhouse.mod.OpenHost.UPDATE_EXIT
+        op.call(!ServerRoom.OPENHOST ? code : ServerRoom.updateRequested ? openhouse.mod.OpenHost.UPDATE_EXIT
                 : ServerRoom.restartRequested ? openhouse.mod.OpenHost.RESTART_EXIT : code);
     }
 
@@ -91,29 +92,29 @@ public abstract class MinecraftServerMixin {
         try { openhouse.mod.server.ServerBackups.atStart((MinecraftServer) (Object) this); } catch (Throwable ignored) { }
     }
 
-    @Redirect(method = "initWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/chunk/provider/ChunkProviderServer;prepareChunk(II)Lnet/minecraft/core/world/chunk/Chunk;"), require = 0)
-    private Chunk openhouse$spawnArea(ChunkProviderServer chunks, int x, int z) {
+    @WrapOperation(method = "initWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/chunk/provider/ChunkProviderServer;prepareChunk(II)Lnet/minecraft/core/world/chunk/Chunk;"), require = 0)
+    private Chunk openhouse$spawnArea(ChunkProviderServer chunks, int x, int z, Operation<Chunk> op) {
 
-        return ServerRoom.LAN && !"173".equals(openhouse.gate.Gate.copy()) ? null : chunks.prepareChunk(x, z);
+        return ServerRoom.LAN && !"173".equals(openhouse.gate.Gate.copy()) ? null : op.call(chunks, x, z);
     }
 
-    @Redirect(method = "doTick", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
-    private void openhouse$tickError(Logger log, String msg, Object a, Object b) {
-        log.error(msg, a, b);
+    @WrapOperation(method = "doTick", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
+    private void openhouse$tickError(Logger log, String msg, Object a, Object b, Operation<Void> op) {
+        op.call(log, msg, a, b);
         if (b instanceof Throwable) ServerRoom.lastTickError = (Throwable) b;
     }
 
-    @Redirect(method = "doTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;initiateShutdown()V"), require = 0)
-    private void openhouse$tickCrash(MinecraftServer self) {
+    @WrapOperation(method = "doTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;initiateShutdown()V"), require = 0)
+    private void openhouse$tickCrash(MinecraftServer self, Operation<Void> op) {
         try {
             ServerRoom.get().crashed(ServerRoom.lastTickError);
         } catch (Throwable ignored) { }
-        self.initiateShutdown();
+        op.call(self);
     }
 
-    @Redirect(method = "run", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Throwable;)V"), require = 0)
-    private void openhouse$unexpected(Logger log, String msg, Throwable t) {
-        log.error(msg, t);
+    @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Throwable;)V"), require = 0)
+    private void openhouse$unexpected(Logger log, String msg, Throwable t, Operation<Void> op) {
+        op.call(log, msg, t);
         if (!ServerRoom.LAN || !"Unexpected exception".equals(msg)) return;
         try {
             ServerRoom.get().crashed(t);

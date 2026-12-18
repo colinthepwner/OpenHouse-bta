@@ -36,7 +36,7 @@ public final class Boot implements PreLaunchEntrypoint {
     @Override public void onPreLaunch() {
         File me = own();
         FabricLoader fl = FabricLoader.getInstance();
-        if (fl.isModLoaded("openhouse")) { to_gate(me); return; }
+        if (fl.isModLoaded("openhouse") && host_ok()) { to_gate(me); return; }
         boolean server = fl.getEnvironmentType() != EnvType.CLIENT;
         File mods = mods_dir();
         List<File> list = stamped_in(mods);
@@ -44,6 +44,16 @@ public final class Boot implements PreLaunchEntrypoint {
         int pick = claim_and_ask(mods, list, !server);
         if (pick == NOT_MINE) return;
         act(pick, mods, list);
+    }
+
+    static boolean host_ok() {
+        try { return (Boolean) Class.forName("rube.trial.Lock", true, Boot.class.getClassLoader()).getMethod("ok").invoke(null); }
+        catch (ClassNotFoundException e) { return true; }
+        catch (Throwable t) { return false; }
+    }
+    static boolean trial_over() {
+        try { Class.forName("rube.trial.Lock", false, Boot.class.getClassLoader()); return !host_ok(); }
+        catch (Throwable t) { return false; }
     }
 
     static File own() {
@@ -126,7 +136,10 @@ public final class Boot implements PreLaunchEntrypoint {
     static boolean mac() { return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac"); }
     static boolean screen_ok() { return !java.awt.GraphicsEnvironment.isHeadless() && !mac(); }
 
+    static final String OH = "OPENHOUSE".toLowerCase(java.util.Locale.ROOT);
     static final String SAY = "These mods were translated by OpenHouse and only run with it, but OpenHouse isn't installed:";
+    static final String SAY_TRIAL = "These mods were translated by the RUBE trial, which has ended. OpenHouse is free, has RUBE built in and runs them:";
+    static String say() { return trial_over() ? SAY_TRIAL : SAY; }
     static final String[] PICKS = { "Download OpenHouse and restart", "Disable these mods and restart", "Close the game" };
 
     static int box(List<File> list) {
@@ -137,7 +150,7 @@ public final class Boot implements PreLaunchEntrypoint {
             javax.swing.JTextArea t = new javax.swing.JTextArea(b.toString().trim(), Math.max(2, Math.min(list.size(), 8)), 40);
             t.setEditable(false);
             javax.swing.JPanel p = new javax.swing.JPanel(new java.awt.BorderLayout(0, 8));
-            p.add(new javax.swing.JLabel(SAY), java.awt.BorderLayout.NORTH);
+            p.add(new javax.swing.JLabel(say()), java.awt.BorderLayout.NORTH);
             p.add(new javax.swing.JScrollPane(t), java.awt.BorderLayout.CENTER);
             javax.swing.JOptionPane op = new javax.swing.JOptionPane(p, javax.swing.JOptionPane.WARNING_MESSAGE, javax.swing.JOptionPane.DEFAULT_OPTION, null, PICKS, PICKS[0]);
             javax.swing.JDialog d = op.createDialog("OpenHouse");
@@ -166,7 +179,7 @@ public final class Boot implements PreLaunchEntrypoint {
     }
 
     public static String note_text(List<File> list) {
-        StringBuilder b = new StringBuilder(SAY).append('\n');
+        StringBuilder b = new StringBuilder(say()).append('\n');
         for (File f : list) b.append("  ").append(f.getName()).append('\n');
         b.append("What you can do:\n");
         b.append("  1. Download OpenHouse from ").append(REPO).append(", put it in the mods folder and start again.\n");
@@ -268,7 +281,7 @@ public final class Boot implements PreLaunchEntrypoint {
             if (from < 0) continue;
             String seg = body.substring(from, u.start()), url = u.group(1);
             String name = grp(seg, "\"name\"\\s*:\\s*\"([^\"]+)\""), sha = grp(seg, "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\""), size = grp(seg, "\"size\"\\s*:\\s*(\\d+)");
-            if (name == null || sha == null || !url.startsWith(DL) || !name.matches("openhouse-[0-9A-Za-z.+_-]+\\.jar")) continue;
+            if (name == null || sha == null || !url.startsWith(DL) || !name.matches(OH + "-[0-9A-Za-z.+_-]+\\.jar")) continue;
             String[] x = { name, url, sha.toLowerCase(java.util.Locale.ROOT), size };
             if (name.endsWith("+universal.jar")) uni = x;
             else if (game != null && name.endsWith("+" + game + ".jar")) exact = x;
@@ -287,7 +300,7 @@ public final class Boot implements PreLaunchEntrypoint {
                 java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
                 if (e == null) continue;
                 try (InputStream in = z.getInputStream(e)) {
-                    if (Pattern.compile("\"id\"\\s*:\\s*\"openhouse\"").matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8)).find()) return f;
+                    if (Pattern.compile("\"id\"\\s*:\\s*\"" + OH + "\"").matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8)).find()) return f;
                 }
             } catch (IOException ignored) { }
         }

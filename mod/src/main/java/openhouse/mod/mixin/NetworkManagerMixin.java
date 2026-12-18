@@ -1,5 +1,7 @@
 package openhouse.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.List;
 import net.minecraft.core.net.NetworkManager;
 import net.minecraft.core.net.handler.PacketHandler;
@@ -11,7 +13,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = NetworkManager.class, remap = false)
 public abstract class NetworkManagerMixin implements openhouse.mod.LastRead {
@@ -19,8 +20,8 @@ public abstract class NetworkManagerMixin implements openhouse.mod.LastRead {
     @org.spongepowered.asm.mixin.Unique private volatile long openhouse$read = System.currentTimeMillis();
     @Override public long openhouse$lastRead() { return openhouse$read; }
 
-    @Redirect(method = "readPacket", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"), require = 0)
-    private boolean openhouse$voice(List<Object> list, Object p) {
+    @WrapOperation(method = "readPacket", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"), require = 0)
+    private boolean openhouse$voice(List<Object> list, Object p, Operation<Boolean> op) {
         openhouse.mod.PacketTrail.seen(p);
         openhouse$read = System.currentTimeMillis();
         if (p instanceof PacketCustomPayload && openhouse.bridge.Bridge.BRIDGED.equals(((PacketCustomPayload) p).channel)) {
@@ -36,7 +37,7 @@ public abstract class NetworkManagerMixin implements openhouse.mod.LastRead {
             }
             return true;
         }
-        return list.add(p);
+        return op.call(list, p);
     }
 
     @org.spongepowered.asm.mixin.injection.Inject(method = "onNetworkError", at = @At("HEAD"), require = 0)
@@ -44,10 +45,10 @@ public abstract class NetworkManagerMixin implements openhouse.mod.LastRead {
         if (e instanceof java.io.IOException) System.out.println("[openhouse] connection broke reading (" + e.getMessage() + "); last packets read: " + openhouse.mod.PacketTrail.dump());
     }
 
-    @Redirect(method = "processReadPackets", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/packet/Packet;handlePacket(Lnet/minecraft/core/net/handler/PacketHandler;)V"), require = 0)
-    private void openhouse$payload_guard(Packet p, PacketHandler h) {
-        if (!(p instanceof PacketCustomPayload)) { if (openhouse.mod.StrangeItems.pass(p)) p.handlePacket(h); return; }
-        try { p.handlePacket(h); }
+    @WrapOperation(method = "processReadPackets", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/packet/Packet;handlePacket(Lnet/minecraft/core/net/handler/PacketHandler;)V"), require = 0)
+    private void openhouse$payload_guard(Packet p, PacketHandler h, Operation<Void> op) {
+        if (!(p instanceof PacketCustomPayload)) { if (openhouse.mod.StrangeItems.pass(p)) op.call(p, h); return; }
+        try { op.call(p, h); }
         catch (RuntimeException e) {
             PacketCustomPayload c = (PacketCustomPayload) p;
             String ch = String.valueOf(c.channel);

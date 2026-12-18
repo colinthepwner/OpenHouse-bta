@@ -1,5 +1,7 @@
 package openhouse.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.world.WorldClientMP;
 import net.minecraft.core.block.Block;
 import net.minecraft.core.block.entity.TileEntity;
@@ -12,7 +14,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -29,11 +30,11 @@ public abstract class BetaGuessMixin {
     @Unique private final Map<TilePos, TileEntity> openhouse$had = new HashMap<>();
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    @Redirect(method = { "setBlockData", "setBlockTypeData", "setBlockType" }, at = @At(value = "INVOKE", target = "Ljava/util/LinkedList;add(Ljava/lang/Object;)Z"), require = 0)
-    private boolean openhouse$beta_guess(LinkedList l, Object o) {
+    @WrapOperation(method = { "setBlockData", "setBlockTypeData", "setBlockType" }, at = @At(value = "INVOKE", target = "Ljava/util/LinkedList;add(Ljava/lang/Object;)Z"), require = 0)
+    private boolean openhouse$beta_guess(LinkedList l, Object o, Operation<Boolean> op) {
         TilePosc at = ((BetaGuessAt) o).oh_at();
         for (Object e : l) if (((BetaGuessAt) e).oh_at().equals(at)) { ((BetaGuessAt) e).oh_wait(80); return false; }
-        return l.add(o);
+        return op.call(l, o);
     }
     @Inject(method = "setBlockTypeData", at = @At("HEAD"), require = 0)
     private void openhouse$beta_had(TilePosc p, Block<?> b, int data, CallbackInfoReturnable<Boolean> ci) { openhouse$keep(p, b); }

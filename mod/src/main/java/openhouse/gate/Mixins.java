@@ -12,6 +12,7 @@ public final class Mixins implements IMixinConfigPlugin {
 
     static boolean handler;
     @Override public void onLoad(String pkg) {
+        if (Gate.off()) { mine = false; return; }
 
         if (!handler) { handler = true; try { org.spongepowered.asm.mixin.Mixins.registerErrorHandlerClass("openhouse.gate.MixinErrors"); } catch (Throwable ignored) { } }
         MixinPrecheck.run();
@@ -22,9 +23,14 @@ public final class Mixins implements IMixinConfigPlugin {
     }
     @Override public String getRefMapperConfig() { return null; }
 
+    static final String[] SOCIAL = { ".Voice", ".E4Voice", ".ScreenPauseMixin", ".ScreenSelectServerMixin", ".ScreenSelectServerRoomMixin",
+        ".ScreenRightClickMixin", ".RichPresenceMixin" };
+    static boolean social(String mixin) { for (String x : SOCIAL) if (mixin.contains(x)) return true; return false; }
+
     static final String[] MIXOFF = System.getProperty("openhouse.mixoff", "").split(",");
     @Override public boolean shouldApplyMixin(String target, String mixin) {
         if (!mine) return false;
+        if (Gate.rube() && social(mixin)) return false;
         for (String o : MIXOFF) if (!o.isEmpty() && mixin.contains(o)) return false;
 
         if (mixin.contains(".Sov") && net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sovryncmds")) return false;

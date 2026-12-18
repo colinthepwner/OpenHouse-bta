@@ -1,5 +1,8 @@
 package openhouse.mod.mixin.server;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import openhouse.mod.server.LoginFlags;
 import openhouse.mod.server.ServerRoom;
 import net.minecraft.core.net.packet.PacketHandshake;
@@ -12,7 +15,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = PacketHandlerLogin.class, remap = false)
@@ -56,9 +58,9 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
         if (!ServerRoom.isHostToken(packet.username)) openhouse.mod.beta.server.Door.ask(((PacketHandlerLogin) (Object) this).netManager);
     }
 
-    @Redirect(method = "handleLogin", at = @At(value = "FIELD", target = "Lnet/minecraft/server/MinecraftServer;onlineMode:Z", opcode = Opcodes.GETFIELD))
-    private boolean openhouse$checkUnlessHost(MinecraftServer server) {
-        return server.onlineMode && !openhouse$host;
+    @ModifyExpressionValue(method = "handleLogin", at = @At(value = "FIELD", target = "Lnet/minecraft/server/MinecraftServer;onlineMode:Z", opcode = Opcodes.GETFIELD))
+    private boolean openhouse$checkUnlessHost(boolean online) {
+        return online && !openhouse$host;
     }
 
     @Inject(method = "lambda$handleLogin$0", at = @At("HEAD"), require = 0)
@@ -66,9 +68,9 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
         openhouse$checking = packet;
     }
 
-    @Redirect(method = "lambda$handleLogin$0", at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"), require = 0)
-    private boolean openhouse$verifiedOrNoAccount(String answer, Object yes) {
-        if (answer != null && answer.equals(yes)) return true;
+    @WrapOperation(method = "lambda$handleLogin$0", at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"), require = 0)
+    private boolean openhouse$verifiedOrNoAccount(String answer, Object yes, Operation<Boolean> op) {
+        if (answer != null && op.call(answer, yes)) return true;
         PacketLogin p = openhouse$checking;
         if (!ServerRoom.LAN || p == null || p.username == null) return false;
         Boolean account = ServerRoom.mojangAccount(p.username);
@@ -81,11 +83,11 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
         return true;
     }
 
-    @Redirect(method = "lambda$handleLogin$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/util/helper/UUIDHelper;getUUIDFromName(Ljava/lang/String;)Ljava/util/UUID;"), require = 0)
-    private java.util.UUID openhouse$idOfNoAccount(String name) {
+    @WrapOperation(method = "lambda$handleLogin$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/util/helper/UUIDHelper;getUUIDFromName(Ljava/lang/String;)Ljava/util/UUID;"), require = 0)
+    private java.util.UUID openhouse$idOfNoAccount(String name, Operation<java.util.UUID> op) {
         PacketLogin p = openhouse$checking;
         if (openhouse$noAccount && p != null) return p.uuid;
-        return UUIDHelper.getUUIDFromName(name);
+        return op.call(name);
     }
 
     @Inject(method = "doLogin", at = @At("HEAD"), cancellable = true)
@@ -110,8 +112,8 @@ public abstract class PacketHandlerLoginMixin implements LoginFlags {
         } catch (RuntimeException ignored) { }
     }
 
-    @Redirect(method = "doLogin", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/net/PlayerList;sendPacketToAllPlayers(Lnet/minecraft/core/net/packet/Packet;)V", ordinal = 0), require = 0)
-    private void openhouse$joinedQuietly(net.minecraft.server.net.PlayerList list, net.minecraft.core.net.packet.Packet p) {
-        try { openhouse.mod.server.Seamless.joined(list, p); } catch (Throwable t) { list.sendPacketToAllPlayers(p); }
+    @WrapOperation(method = "doLogin", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/net/PlayerList;sendPacketToAllPlayers(Lnet/minecraft/core/net/packet/Packet;)V", ordinal = 0), require = 0)
+    private void openhouse$joinedQuietly(net.minecraft.server.net.PlayerList list, net.minecraft.core.net.packet.Packet p, Operation<Void> op) {
+        try { openhouse.mod.server.Seamless.joined(list, p); } catch (Throwable t) { op.call(list, p); }
     }
 }

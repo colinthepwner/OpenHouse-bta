@@ -20,9 +20,9 @@ public final class FrameCache {
     public static byte[] col_res = new byte[0];
     public static long col_checked, col_wrong, cols_ns, cols_builds, vis_calls, n_out, n_in, n_x;
 
-    public static boolean visible(net.minecraft.client.render.culling.CameraFrustum f, org.joml.primitives.AABBdc bb, float pt) {
+    public static boolean visible(net.minecraft.client.render.culling.CameraFrustum f, org.joml.primitives.AABBdc bb, float pt, java.util.function.BooleanSupplier real) {
         if (FRUSTUM_OFF || !in_cull || pt != cull_pt || !DirtyFast.main() || !(cull_cam instanceof net.minecraft.client.render.camera.ICamera))
-            return f.isVisible(bb, pt);
+            return real.getAsBoolean();
         vis_calls++;
         if (!(Boolean) net.minecraft.client.option.GameSettings.FRUSTUM_CULLING.value) return true;
         if (!cam_read) {
@@ -40,7 +40,7 @@ public final class FrameCache {
                 (float) (bb.minX() - cx), (float) (bb.minY() - cy), (float) (bb.minZ() - cz),
                 (float) (bb.maxX() - cx), (float) (bb.maxY() - cy), (float) (bb.maxZ() - cz));
         if (DirtyFast.CHECK) {
-            boolean b = f.isVisible(bb, pt);
+            boolean b = real.getAsBoolean();
             if (r != 0) { col_checked++; if (b != v) col_wrong++; } else { checked++; if (b != v) wrong++; }
             return b;
         }

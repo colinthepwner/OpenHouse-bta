@@ -61,7 +61,7 @@ public final class Live {
         g7 = null; g7_key = null; shim = null;
     }
 
-    static String here(String n) { return n.startsWith("openhouse/v7/") && !V.equals("openhouse/v7/") ? V + n.substring(13) : n; }
+    static String here(String n) { return n.startsWith("openhouse/v7/") && !V.equals("openhouse/v7/") ? V + n.substring("openhouse/v7/".length()) : n; }
     private static boolean in_pack;
 
     public static synchronized void begin(List<File> jars) throws IOException {
@@ -122,7 +122,7 @@ public final class Live {
         if (COPY.equals("8")) return up;
 
         return Up.fit73(Up.write(remap_jar(up, new Remapper() {
-            @Override public String map(String n) { return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring(13) : n; }
+            @Override public String map(String n) { return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring("openhouse/v8/".length()) : n; }
         })), g7, log);
     }
 
@@ -347,7 +347,7 @@ public final class Live {
             Set<String> stubbed = new HashSet<>(Vt.STUBS.keySet());
             Remapper r = remapper(stubbed, PACK_PREFIX);
             Map<String, byte[]> files = new LinkedHashMap<>();
-            files.put("fabric.mod.json", ("{\"schemaVersion\":1,\"id\":\"openhouse_v7_stubs\",\"version\":\"1\",\"name\":\"OpenHouse 8.0 stand-ins\",\"environment\":\"*\","
+            files.put("fabric.mod.json", ("{\"schemaVersion\":1,\"id\":\"openhouse_v7_stubs\",\"version\":\"1\",\"name\":\"" + (Live.class.getName().startsWith("rube.") ? "RUBE" : "OpenHouse") + " 8.0 stand-ins\",\"environment\":\"*\","
                     + "\"depends\":{\"" + CARRIER + "\":\"*\"}}").getBytes(StandardCharsets.UTF_8));
             try (ZipFile z = new ZipFile(stubs)) {
                 for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
@@ -383,7 +383,7 @@ public final class Live {
 
                 if ((n.startsWith("com/mojang/brigadier/") || n.startsWith("com/mojang/logging/")) && shim.containsKey(n)) return V + "shim/" + n;
                 if (OWN_JOML && n.startsWith("org/joml/")) return V + "joml/" + n.substring(9);
-                if (n.startsWith("openhouse/bta/")) return V + "bta/" + n.substring(14);
+                if (n.startsWith("openhouse/bta/")) return V + "bta/" + n.substring("openhouse/bta/".length());
                 return here(n);
             }
         };

@@ -72,7 +72,7 @@ final class DropIn {
         java.util.Map<File, File> out = new java.util.HashMap<>();
         try {
 
-            all.removeIf(x -> { String[] m = openhouse.vt.Twice.meta(x); return m != null && OpenHouseMod.MOD_ID.equals(m[0]); });
+            all.removeIf(x -> { String[] m = openhouse.vt.Twice.meta(x); return m != null && openhouse.gate.Gate.ours(m[0]); });
             boolean eight = openhouse.gate.Gate.copy().isEmpty();
             Set<File> old = new HashSet<>(eight ? old_in_mods() : new ArrayList<File>());
             out = openhouse.vt.Twice.losers(all, x -> ov.equals(x.getParentFile()) ? eight && fits_here(x) : !old.contains(x), x -> ov.equals(x.getParentFile()));
@@ -186,7 +186,7 @@ final class DropIn {
 
                 if (was.equals("y")) {
 
-                    if (OpenHouseMod.MOD_ID.equals(mod_id(x))) continue;
+                    if (openhouse.gate.Gate.ours(mod_id(x))) continue;
                     if (keys == null) keys = ModShare.bridge_keys(java.util.Arrays.asList(f));
                     if (!ModShare.original_of(x, keys)) l.add(x);
                 }
@@ -283,7 +283,7 @@ final class DropIn {
         }
 
         for (ModShare.Mod m : ModShare.scan(LocalServer.modsFolder())) {
-            if (OpenHouseMod.MOD_ID.equals(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file) || out.containsKey(new File(LocalServer.modsFolder(), m.file))) continue;
+            if (openhouse.gate.Gate.ours(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file) || out.containsKey(new File(LocalServer.modsFolder(), m.file))) continue;
             File from = new File(LocalServer.modsFolder(), m.file), to = new File(pack, m.file);
             keep.add(m.file);
             if (!to.isFile() || to.length() != from.length() || to.lastModified() < from.lastModified()) Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -392,7 +392,7 @@ final class DropIn {
     static void sort_pack(File pack, List<ModShare.Mod> host) throws Exception {
         List<ModShare.Mod> mods = new ArrayList<>();
         for (ModShare.Mod m : host) {
-            if (m.file == null || !m.file.endsWith(".jar") || OpenHouseMod.MOD_ID.equals(m.id) || ModShare.TEXTURE_PACK.equals(m.id) || ModShare.ORIGINAL.equals(m.id)) continue;
+            if (m.file == null || !m.file.endsWith(".jar") || openhouse.gate.Gate.ours(m.id) || ModShare.TEXTURE_PACK.equals(m.id) || ModShare.ORIGINAL.equals(m.id)) continue;
             if (new File(pack, m.file).isFile() && !ModTranslate.done(pack, m)) mods.add(m);
         }
         if (mods.isEmpty()) return;

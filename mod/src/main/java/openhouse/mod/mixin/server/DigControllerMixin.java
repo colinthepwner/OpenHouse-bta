@@ -1,5 +1,7 @@
 package openhouse.mod.mixin.server;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.block.Block;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.util.helper.Side;
@@ -11,7 +13,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -63,9 +64,9 @@ public abstract class DigControllerMixin implements openhouse.mod.server.DigMini
         try { openhouse$no_drop = DigShare.mostly_wrong_tool(thisWorld, x, y, z); } catch (Throwable t) { openhouse$no_drop = false; }
     }
 
-    @Redirect(method = "mineBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/entity/player/Player;canHarvestBlock(Lnet/minecraft/core/block/Block;)Z"), require = 0)
-    private boolean openhouse$harvest(Player p, Block<?> b) {
-        return p.canHarvestBlock(b) && !openhouse$no_drop;
+    @WrapOperation(method = "mineBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/entity/player/Player;canHarvestBlock(Lnet/minecraft/core/block/Block;)Z"), require = 0)
+    private boolean openhouse$harvest(Player p, Block<?> b, Operation<Boolean> op) {
+        return op.call(p, b) && !openhouse$no_drop;
     }
 
     @Inject(method = "mineBlock", at = @At("RETURN"), require = 0)

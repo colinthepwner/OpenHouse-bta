@@ -1,5 +1,7 @@
 package openhouse.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.Inet4Address;
@@ -18,16 +20,15 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ServerListenerThread.class, remap = false)
 public abstract class ServerListenerThreadMixin {
     @Shadow @Final @NotNull public ServerManager serverManager;
 
-    @Redirect(method = "run", at = @At(value = "INVOKE", target = "Ljava/net/MulticastSocket;joinGroup(Ljava/net/InetAddress;)V"), require = 0)
-    private void openhouse$join_all(MulticastSocket s, InetAddress grp) throws IOException {
-        s.joinGroup(grp);
+    @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Ljava/net/MulticastSocket;joinGroup(Ljava/net/InetAddress;)V"), require = 0)
+    private void openhouse$join_all(MulticastSocket s, InetAddress grp, Operation<Void> op) throws IOException {
+        op.call(s, grp);
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 try {
@@ -42,10 +43,10 @@ public abstract class ServerListenerThreadMixin {
 
     @Shadow protected MulticastSocket multicastSocket;
 
-    @Redirect(method = "run", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;sleep(J)V"), require = 0)
-    private void openhouse$drain(long ms) throws InterruptedException {
+    @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;sleep(J)V"), require = 0)
+    private void openhouse$drain(long ms, Operation<Void> op) throws InterruptedException {
         MulticastSocket s = multicastSocket;
-        if (s == null || s.isClosed()) { Thread.sleep(ms); return; }
+        if (s == null || s.isClosed()) { op.call(ms); return; }
         long end = System.currentTimeMillis() + ms;
         byte[] buf = new byte[1024];
         try {
@@ -61,7 +62,7 @@ public abstract class ServerListenerThreadMixin {
             try { s.setSoTimeout(0); } catch (IOException ignored) { }
         }
         long left = end - System.currentTimeMillis();
-        if (left > 0) Thread.sleep(left);
+        if (left > 0) op.call(left);
     }
 
     @Inject(method = "receivedLocalServer", at = @At("HEAD"), cancellable = true, require = 0)

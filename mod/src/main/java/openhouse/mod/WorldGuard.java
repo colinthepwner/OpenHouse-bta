@@ -132,22 +132,27 @@ public final class WorldGuard {
             String rel = from.relativize(f).toString();
             String name = f.getFileName().toString();
 
-            if (name.equals("session.lock") || name.equals(FLAG) || name.equals(CHECKED) || name.endsWith(".repair")) continue;
+            if (name.equals("session.lock") || name.equals(FLAG) || name.equals(CHECKED) || name.endsWith(".repair") || name.endsWith(".tmp")) continue;
             Path to = dest.toPath().resolve(rel);
-            Files.createDirectories(to.getParent());
-            Path same = prev == null ? null : prev.toPath().resolve(rel);
-            if (same != null && Files.isRegularFile(same) && Files.size(same) == Files.size(f)
-                    && Files.getLastModifiedTime(same).equals(Files.getLastModifiedTime(f))) {
-                try {
-                    Files.createLink(to, same);
-                    linked++;
-                    continue;
-                } catch (Exception e) {
 
+            try {
+                Files.createDirectories(to.getParent());
+                Path same = prev == null ? null : prev.toPath().resolve(rel);
+                if (same != null && Files.isRegularFile(same) && Files.size(same) == Files.size(f)
+                        && Files.getLastModifiedTime(same).equals(Files.getLastModifiedTime(f))) {
+                    try {
+                        Files.createLink(to, same);
+                        linked++;
+                        continue;
+                    } catch (Exception e) {
+
+                    }
                 }
+                Files.copy(f, to, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+                copied++;
+            } catch (java.nio.file.NoSuchFileException gone) {
+                LOG.info("skipped a world file that vanished mid-backup: {}", name);
             }
-            Files.copy(f, to, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
-            copied++;
         }
         File thumb = new File(dest, THUMB);
         boolean shot;

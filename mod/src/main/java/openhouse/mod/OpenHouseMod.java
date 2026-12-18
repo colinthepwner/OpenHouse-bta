@@ -199,8 +199,9 @@ public final class OpenHouseMod implements ClientModInitializer {
             if (openhouse.NetCheck.shouldShow(gameDir(), nr)) { mc.displayScreen(new ScreenNetCheck(mc.currentScreen, nr)); return; }
         }
 
-        if (mc.currentScreen instanceof ScreenMainMenu && PACK.isEmpty()) Updater.checkInBackground();
-        if (PACK.isEmpty()) Updater.watch();
+        boolean rube = openhouse.gate.Gate.rube();
+        if (mc.currentScreen instanceof ScreenMainMenu && PACK.isEmpty() && !rube) Updater.checkInBackground();
+        if (PACK.isEmpty() && !rube) Updater.watch();
 
         if (mc.currentScreen instanceof ScreenMainMenu && !spaceChecked) {
             spaceChecked = true;
@@ -209,7 +210,7 @@ public final class OpenHouseMod implements ClientModInitializer {
             t.start();
         }
 
-        if (mc.currentWorld != null && !mc.isMultiplayerWorld()) LocalServer.prefetch();
+        if (mc.currentWorld != null && !mc.isMultiplayerWorld() && !rube) LocalServer.prefetch();
 
         LocalServer ls = LocalServer.current();
 
@@ -265,8 +266,7 @@ public final class OpenHouseMod implements ClientModInitializer {
         typed = settings().getProperty("lastCode", "");
 
         try { SaveFileGuard.warm(new File(FabricLoader.getInstance().getGameDir().toFile(), "saves"), new File(dataDir(), "backups"), s -> LOG.warn(s)); } catch (Throwable ignored) { }
-        openhouse.mod.voice.Voice.init();
-        Firewall.check();
+        if (!openhouse.gate.Gate.rube()) { openhouse.mod.voice.Voice.init(); Firewall.check(); }
 
         String aj = autoJoin;
         if (aj != null && !aj.isEmpty() && !aj.startsWith("server:") && !aj.equals("worlds") && openhouse.gate.Speed.on("earlyjoin")) {

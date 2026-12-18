@@ -14,7 +14,7 @@ public final class LodPlugin implements IMixinConfigPlugin {
         go = Lod.on() && eight;
     }
     @Override public String getRefMapperConfig() { return null; }
-    @Override public boolean shouldApplyMixin(String target, String mixin) { return go; }
+    @Override public boolean shouldApplyMixin(String target, String mixin) { return go && !openhouse.gate.Gate.off(); }
     @Override public void acceptTargets(Set<String> mine, Set<String> others) { }
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) { }

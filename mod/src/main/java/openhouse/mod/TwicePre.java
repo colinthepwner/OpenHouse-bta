@@ -30,7 +30,7 @@ final class TwicePre {
         List<File> all = new ArrayList<>();
         for (File x : f) {
             String[] m = x.isFile() ? openhouse.vt.Twice.meta(x) : null;
-            if (m != null && !OpenHouseMod.MOD_ID.equals(m[0])) all.add(x);
+            if (m != null && !openhouse.gate.Gate.ours(m[0])) all.add(x);
         }
 
         List<File> game = new ArrayList<>();

@@ -34,7 +34,9 @@ public final class ServerRecipes {
         }
     }
 
-    public static void add(RecipeRegistry r, String key, RecipeEntryBase<?, ?, ?> recipe) {
+    public static void add(RecipeRegistry r, String key, RecipeEntryBase<?, ?, ?> recipe) { add(r, key, recipe, r::addCustomRecipe); }
+
+    public static void add(RecipeRegistry r, String key, RecipeEntryBase<?, ?, ?> recipe, java.util.function.BiConsumer<String, RecipeEntryBase<?, ?, ?>> add_fn) {
         if (recipe == null) return;
         try {
             ensureGroup(r, key);
@@ -43,7 +45,7 @@ public final class ServerRecipes {
             OpenHouseMod.LOG.warn("couldn't check the place for server recipe {}: {}", key, t.toString());
         }
         try {
-            r.addCustomRecipe(key, recipe);
+            add_fn.accept(key, recipe);
         } catch (IllegalArgumentException e) {
 
             String where = key.contains("/") ? key.substring(0, key.indexOf('/')) : key;

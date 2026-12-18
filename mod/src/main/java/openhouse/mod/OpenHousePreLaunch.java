@@ -71,10 +71,11 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(js);
                 id = m.find() ? m.group(1) : null;
             } catch (Exception e) { continue; }
-            if (!OpenHouseMod.MOD_ID.equals(id)) continue;
+
+            if (!OpenHouseMod.MOD_ID.equals(id) && !"rube".equals(id)) continue;
             File off = new File(j.getPath() + ".disabled");
             if (off.exists()) off.delete();
-            if (j.renameTo(off)) LOG.info("another OpenHouse jar was in mods/ ({}): the newest one runs, that one is now {}", j.getName(), off.getName());
+            if (j.renameTo(off)) LOG.info("another OpenHouse or RUBE jar was in mods/ ({}): this one runs, that one is now {}", j.getName(), off.getName());
             else LOG.warn("another OpenHouse jar is in mods/ ({}) and couldn't be set aside: take it out by hand", j.getName());
         }
     }
@@ -93,7 +94,7 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
         try {
             if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) CrashReports.install();
 
-            if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty()) openhouse.NetCheck.startInBackground();
+            if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty() && !openhouse.gate.Gate.rube()) openhouse.NetCheck.startInBackground();
         } catch (Throwable t) { LOG.warn("crash reports are off: {}", t.toString()); }
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
@@ -104,7 +105,8 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { ModUpdate.prefetch(); } catch (Throwable t) { LOG.warn("couldn't start the mod update check: {}", t.toString()); }
-        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty() && !openhouse.gate.Gate.rube())
             try { UpdateBeforeLoad.run(); } catch (Throwable t) { LOG.warn("couldn't look at updates before loading: {}", t.toString()); }
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())

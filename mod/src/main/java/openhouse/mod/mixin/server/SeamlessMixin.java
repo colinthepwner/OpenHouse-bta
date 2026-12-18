@@ -1,5 +1,7 @@
 package openhouse.mod.mixin.server;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.net.packet.Packet;
 import net.minecraft.core.net.packet.PacketPlayerAction;
 import net.minecraft.server.entity.player.PlayerServer;
@@ -11,7 +13,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = PacketHandlerServer.class, remap = false)
@@ -46,8 +47,8 @@ public abstract class SeamlessMixin {
         } catch (Throwable ignored) { }
     }
 
-    @Redirect(method = "handleErrorMessage", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/net/PlayerList;sendPacketToAllPlayers(Lnet/minecraft/core/net/packet/Packet;)V"), require = 0)
-    private void openhouse$leaveLater(PlayerList list, Packet p) {
-        try { Seamless.lost(list, p); } catch (Throwable t) { list.sendPacketToAllPlayers(p); }
+    @WrapOperation(method = "handleErrorMessage", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/net/PlayerList;sendPacketToAllPlayers(Lnet/minecraft/core/net/packet/Packet;)V"), require = 0)
+    private void openhouse$leaveLater(PlayerList list, Packet p, Operation<Void> op) {
+        try { Seamless.lost(list, p); } catch (Throwable t) { op.call(list, p); }
     }
 }

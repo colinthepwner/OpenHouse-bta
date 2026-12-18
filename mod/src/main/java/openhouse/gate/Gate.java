@@ -58,4 +58,25 @@ public final class Gate {
             throw new RuntimeException("OpenHouse couldn't start " + name, e);
         }
     }
+
+    public static boolean rube() { return Gate.class.getName().startsWith("rube."); }
+
+    public static boolean ours(String id) { return "openhouse".equals(id) || "rube".equals(id); }
+
+    static volatile Boolean off;
+
+    public static boolean off() {
+        if (!rube()) return false;
+        Boolean o = off;
+        if (o != null) return o;
+        synchronized (Gate.class) {
+            if (off != null) return off;
+            boolean v;
+
+            try { v = FabricLoader.getInstance().isModLoaded("OPENHOUSE".toLowerCase(java.util.Locale.ROOT)) | !(Boolean) Class.forName("rube.trial.Lock").getMethod("ok").invoke(null); }
+            catch (Throwable t) { System.out.println("[rube] trial check failed, staying off: " + t); v = true; }
+            off = v;
+            return v;
+        }
+    }
 }
