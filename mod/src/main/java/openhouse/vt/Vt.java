@@ -117,6 +117,9 @@ public class Vt {
 
         CLASS_RENAMES.put("net/minecraft/client/render/RenderBlockCache", "net/minecraft/client/render/LightingCache");
 
+        CLASS_RENAMES.put("net/minecraft/core/block/BlockLogicSlippery", "net/minecraft/core/block/BlockLogicPermaIce");
+        CLASS_RENAMES.put("net/minecraft/core/block/BlockLogicNetherrackIgneous", "net/minecraft/core/block/BlockLogicMagma");
+
         for (Map.Entry<String, String> e : RENAMES.entrySet()) if (!e.getKey().equals(e.getValue())) NAMES7.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey());
 
         for (String[] r : new String[][] { { "getBlockId", "getBlockType" }, { "getSaveHandler", "getLevelStorage" }, { "getCurrentItemIndex", "getCurrentSlot" }, { "getRandomWorldGenForTrees", "getTreeFeature" },
@@ -126,6 +129,10 @@ public class Vt {
                 { "updateRenderers", "updateDirtyChunks" }, { "drawStringCentered", "drawStringCenteredShadow" } })
             NAMES7.computeIfAbsent(r[0], k -> new ArrayList<>()).add(r[1]);
         RENAMES.clear(); FIELD_ALIAS.clear(); LIB_CALLS.clear(); JDK_CALLS.clear(); MIXIN_SELECTORS.clear();
+
+        String ib = "turniplabs/halplibe/helper/ItemBuilder", it = "Lnet/minecraft/core/item/Item;";
+        LIB_CALLS.put(ib + ".setIcon(Ljava/lang/String;)L" + ib + ";", new String[] { "openhouse/v7/Hl3", "setIcon", "L" + ib + ";" });
+        LIB_CALLS.put(ib + ".build(" + it + ")" + it, new String[] { "openhouse/v7/Hl3", "build", "L" + ib + ";" });
         G8.clear(); G8F = null; FOUND_RENAMES = null; KIND_SWAP = null; WRAP_SWAP = null; SIMPLE = null; SIMPLE_OLD = null;
         Print.reset();
         renames(BACK_F);
@@ -1210,6 +1217,10 @@ public class Vt {
         for (MethodNode e : c.methods) if (e.name.equals(t.name) && e.desc.equals(t.desc)) return null;
         for (MethodNode e : add) if (e.name.equals(t.name) && e.desc.equals(t.desc)) return null;
         MethodNode b = new MethodNode(Opcodes.ACC_PUBLIC, t.name, t.desc, null, null);
+
+        int at = 1;
+        for (int i = 0; i < drop; i++) at += theirs[i].getSize();
+        keep_dropped(b.instructions, c, theirs[drop], at);
         b.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
         int slot = 1;
         for (int i = 0; i < theirs.length; i++) {
@@ -1221,6 +1232,27 @@ public class Vt {
         b.maxLocals = slot;
         b.maxStack = slot + 2;
         return b;
+    }
+
+    void keep_dropped(InsnList il, ClassNode c, Type want, int slot) {
+        if (want.getSort() != Type.OBJECT) return;
+        if (want.getDescriptor().equals("Ljava/util/Random;")) {
+            il.add(new VarInsnNode(Opcodes.ALOAD, slot));
+            il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "rand_in", "(Ljava/util/Random;)V", false));
+        }
+        String sup = c.superName;
+        while (sup != null && own.containsKey(sup)) sup = own.get(sup).superName;
+        FieldNode one = null;
+        String in = null;
+        int n = 0;
+        for (String o = sup; o != null && g7.containsKey(o); o = g7.get(o).superName)
+            for (FieldNode f : g7.get(o).fields)
+                if ((f.access & (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL)) == 0 && f.desc.equals(want.getDescriptor())) { one = f; in = o; n++; }
+        if (n != 1) return;
+        open_field(one, in, true);
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new VarInsnNode(Opcodes.ALOAD, slot));
+        il.add(new FieldInsnNode(Opcodes.PUTFIELD, in, one.name, one.desc));
     }
 
     static boolean hook_handler(MethodNode m) {
@@ -1305,6 +1337,22 @@ public class Vt {
             if (x instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESPECIAL && mi.owner.equals(sup)) mi.owner = b;
         c.superName = b;
         rewired++;
+    }
+
+    static final String[][] WORLD_CTORS = { { "net/minecraft/core/world/biome/provider/BiomeProviderOverworld", "(JLnet/minecraft/core/world/type/WorldType;)V" } };
+    boolean world_ctor(MethodNode in_m, MethodInsnNode x) {
+        boolean hit = false;
+        for (String[] r : WORLD_CTORS) hit |= r[0].equals(x.owner) && r[1].equals(x.desc);
+        if (!hit || find(x.owner, "<init>", "(L" + WLD + ";)V") == null) return false;
+        AbstractInsnNode wt = real_prev(x), w2 = real_prev(wt), seed = real_prev(w2), w1 = real_prev(seed);
+        if (!(wt instanceof MethodInsnNode a && a.name.equals("getWorldType") && a.desc.equals("()Lnet/minecraft/core/world/type/WorldType;"))) return false;
+        if (!(seed instanceof MethodInsnNode b && b.name.equals("getRandomSeed") && b.desc.equals("()J") && is_a(b.owner, WLD))) return false;
+
+        if (!(w1 instanceof VarInsnNode v1 && w2 instanceof VarInsnNode v2 && v1.getOpcode() == Opcodes.ALOAD && v2.getOpcode() == Opcodes.ALOAD && v1.var == v2.var)) return false;
+        in_m.instructions.remove(seed); in_m.instructions.remove(w2); in_m.instructions.remove(wt);
+        x.desc = "(L" + WLD + ";)V";
+        rewired++;
+        return true;
     }
 
     boolean new_swap(MethodNode in_m, MethodInsnNode x) {
@@ -3282,6 +3330,8 @@ public class Vt {
             Type t = Type.getType(x.desc);
             if (get) {
                 m.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, gen_class, hold, x.desc));
+
+                if (x.desc.equals("Ljava/util/Random;")) m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "rand_or", "(Ljava/util/Random;)Ljava/util/Random;", false));
                 m.instructions.add(new InsnNode(t.getOpcode(Opcodes.IRETURN)));
             } else {
                 m.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), inst ? 1 : 0));
@@ -3548,6 +3598,7 @@ public class Vt {
     void call(MethodNode in_m, MethodInsnNode x, String where) {
         if (x.owner.startsWith("[")) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKESTATIC && game(x.owner) && one_instance(x)) return;
+        if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && x.name.equals("<init>") && world_ctor(in_m, x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && x.name.equals("<init>") && game(x.owner) && new_swap(in_m, x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKESPECIAL && !x.name.equals("<init>") && fwd_super(in_m, x)) return;
         if (BACK && x.getOpcode() == Opcodes.INVOKEVIRTUAL && own_moved(x)) return;
@@ -3595,6 +3646,8 @@ public class Vt {
             for (MethodNode m : oc.methods) if (m.name.equals(x.name) && m.desc.equals(x.desc)) om = m;
             if (BACK && om != null && is_mixin(oc) && accessor_as_field(in_m, x, oc, om, where)) return;
             if (DEAD_ACC.contains(x.owner + "." + x.name + x.desc) || om != null && is_mixin(oc) && accessor_dead(oc, om)) {
+                String[] si = inv_stand_in(x, oc, om);
+                if (si != null) { x.setOpcode(Opcodes.INVOKESTATIC); x.owner = si[0]; x.name = si[1]; x.desc = si[2]; x.itf = false; rewired++; return; }
                 MethodNode st = stub_call(x);
                 x.setOpcode(Opcodes.INVOKESTATIC); x.owner = gen_class; x.name = st.name; x.desc = st.desc; x.itf = false;
                 stubbed++;
@@ -5217,6 +5270,8 @@ public class Vt {
         if (cv != null) return cv;
         AbstractInsnNode rt = retyped_read(x);
         if (rt != null) return rt;
+        AbstractInsnNode wr = BACK ? whole_read(x) : null;
+        if (wr != null) return wr;
         AbstractInsnNode cs = constant(x);
         if (cs != null) return cs;
         AbstractInsnNode bn = BACK ? by_number(x) : null;
@@ -5383,6 +5438,38 @@ public class Vt {
         return new FieldInsnNode(x.getOpcode(), in, only.name, only.desc);
     }
 
+    static final String I2O = "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;";
+    AbstractInsnNode whole_read(FieldInsnNode x) {
+        boolean stat = x.getOpcode() == Opcodes.GETSTATIC;
+        if (!stat && x.getOpcode() != Opcodes.GETFIELD) return null;
+        Type t = Type.getType(x.desc);
+        if (t.getSort() != Type.OBJECT || !WHOLE.containsKey(t.getInternalName())) return null;
+        String st = t.getInternalName();
+        for (String o = x.owner; o != null && g7.containsKey(o); o = g7.get(o).superName)
+            for (FieldNode f : g7.get(o).fields) {
+                if (!f.name.equals(x.name) || ((f.access & Opcodes.ACC_STATIC) != 0) != stat || !f.desc.equals(I2O)) continue;
+                open_field(f, o, false);
+                rewired++;
+                String key = "w " + o + "." + f.name;
+                MethodNode g = stubs.get(key);
+                if (g == null) {
+                    g = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "w" + stubs.size() + "_" + f.name, (stat ? "()" : "(L" + o + ";)") + x.desc, null, null);
+                    g.instructions.add(new TypeInsnNode(Opcodes.NEW, st));
+                    g.instructions.add(new InsnNode(Opcodes.DUP));
+                    g.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, st, "<init>", "()V", false));
+                    g.instructions.add(new InsnNode(Opcodes.DUP));
+                    if (!stat) g.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                    g.instructions.add(new FieldInsnNode(x.getOpcode(), o, f.name, f.desc));
+                    g.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "openhouse/v7/IntHashMap7", "over", "(" + I2O + ")V", false));
+                    g.instructions.add(new InsnNode(Opcodes.ARETURN));
+                    g.maxStack = 4;
+                    g.maxLocals = stat ? 0 : 1;
+                    stubs.put(key, g);
+                }
+                return new MethodInsnNode(Opcodes.INVOKESTATIC, gen_class, g.name, g.desc, false);
+            }
+        return null;
+    }
     AbstractInsnNode retyped_read(FieldInsnNode x) {
         boolean stat = x.getOpcode() == Opcodes.GETSTATIC;
         if (!stat && x.getOpcode() != Opcodes.GETFIELD) return null;
@@ -8805,6 +8892,7 @@ public class Vt {
 
                     dead.add(m);
                     DEAD_ACC.add(c.name + "." + m.name + m.desc);
+                    if (!acc && !stat) DEAD_INV.put(c.name + "." + m.name + m.desc, cur_class + " " + (named != null ? named : accessor_method(m.name)));
                     stubbed++;
                 }
             }
@@ -8859,6 +8947,27 @@ public class Vt {
     }
 
     static final Set<String> DEAD_ACC = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static final Map<String, String> DEAD_INV = new java.util.concurrent.ConcurrentHashMap<>();
+    String[] inv_stand_in(MethodInsnNode x, ClassNode oc, MethodNode om) {
+        String t = DEAD_INV.get(x.owner + "." + x.name + x.desc);
+
+        if (t == null && om != null && (om.access & Opcodes.ACC_STATIC) == 0) {
+            String tgt = mixin_target(oc);
+            for (List<AnnotationNode> l : Arrays.asList(om.visibleAnnotations, om.invisibleAnnotations)) if (l != null && tgt != null) for (AnnotationNode a : l) if (a.desc.equals(INVOKER)) {
+                String named = null;
+                if (a.values != null) for (int i = 0; i < a.values.size(); i += 2) if (a.values.get(i).equals("value")) named = (String) a.values.get(i + 1);
+                t = tgt + " " + (named != null ? named : accessor_method(om.name));
+            }
+        }
+        if (t == null || x.getOpcode() != Opcodes.INVOKEINTERFACE) return null;
+        String tgt = t.substring(0, t.indexOf(' ')), mn = t.substring(t.indexOf(' ') + 1);
+        ClassNode sc = shim.get("openhouse/v7/S" + tgt.substring(tgt.lastIndexOf('/') + 1));
+        if (sc == null) return null;
+        String d = "(Ljava/lang/Object;" + x.desc.substring(1);
+        for (MethodNode s : sc.methods) if (s.name.equals(mn) && s.desc.equals(d) && (s.access & Opcodes.ACC_STATIC) != 0) return new String[] { sc.name, s.name, s.desc };
+        return null;
+    }
 
     boolean accessor_dead(ClassNode iface, MethodNode m) {
         if (DEAD_ACC.contains(iface.name + "." + m.name + m.desc)) return true;
@@ -9799,6 +9908,19 @@ public class Vt {
 
     static final Set<String> OBJ_FINALS = new HashSet<>(Arrays.asList("getClass()Ljava/lang/Class;", "notify()V", "notifyAll()V", "wait()V", "wait(J)V", "wait(JI)V"));
 
+    static final Map<String, String> WHOLE = Map.of("net/minecraft/core/util/collection/IntHashMap", "openhouse/v8/IntHashMap7");
+    static Set<String> whole_has(String body) {
+        if (body == null) return null;
+        try (java.io.InputStream in = Vt.class.getClassLoader().getResourceAsStream(body + ".class")) {
+            if (in == null) return null;
+            ClassNode k = new ClassNode();
+            new ClassReader(in.readAllBytes()).accept(k, ClassReader.SKIP_CODE);
+            Set<String> s = new HashSet<>();
+            for (MethodNode m : k.methods) if (!m.name.startsWith("<") && (m.access & Opcodes.ACC_STATIC) == 0) s.add(m.name + m.desc);
+            return s;
+        } catch (IOException e) { return null; }
+    }
+
     static void write_stubs(String out) throws IOException {
         close_stubs();
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out))) {
@@ -9809,6 +9931,8 @@ public class Vt {
                 c.name = e.getKey();
 
                 String sup = st.itf ? "java/lang/Object" : parent(e.getKey());
+                Set<String> real = st.itf ? null : whole_has(WHOLE.get(e.getKey()));
+                if (real != null) sup = WHOLE.get(e.getKey());
                 c.superName = sup;
                 c.access = Opcodes.ACC_PUBLIC | (st.itf ? Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT : 0);
                 ClassNode g8 = G8.get(e.getKey());
@@ -9820,6 +9944,7 @@ public class Vt {
                 boolean has_init = false;
                 for (Map.Entry<String, Integer> m : st.methods.entrySet()) {
                     if (st.abstracts.contains(m.getKey())) continue;
+                    if (real != null && real.contains(m.getKey())) continue;
                     String name = m.getKey().substring(0, m.getKey().indexOf('(')), desc = m.getKey().substring(name.length());
                     boolean stat = m.getValue() == Opcodes.INVOKESTATIC;
 

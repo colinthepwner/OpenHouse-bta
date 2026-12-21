@@ -371,11 +371,8 @@ public final class Resolver {
 							pop(out);
 						}
 
-						String bn = null; double bc = -1;
-						for (String nm : safe_names()) {
-							double c = Fz.cost(nm, tok);
-							if (c > 0 && (bc < 0 || c < bc)) { bc = c; bn = nm; }
-						}
+						String bn = Who.name(safe_names(), tok);
+						double bc = bn == null || bn.equals(tok) ? -1 : Math.max(0.05, Fz.cost(bn, tok));
 						if (bn != null && bc <= 2.4 && parses(arg, bn)) {
 							push(out, bn);
 							walk(kid, toks, i + 1, cost + bc, out, skips, fills, depth + 1, false);

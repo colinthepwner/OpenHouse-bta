@@ -115,7 +115,10 @@ public final class HookFeed {
     }
 
     static String[] tip_lines(Screen s) {
-        return ScreenRoomCode.wrap(net.minecraft.core.lang.I18n.getInstance().translateKeyAndFormat("gui.openhouse.rube.tip", Rube.NAME), Math.min(360, s.width - 30));
+
+        String k = "gui.openhouse.rube.tip", t = net.minecraft.core.lang.I18n.getInstance().translateKeyAndFormat(k, Rube.NAME);
+        if (t == null || t.startsWith("gui.")) t = "Tip: if a mod doesn't work right away, try again in a few hours. RUBE is in beta and is being fleshed out all the time.";
+        return ScreenRoomCode.wrap(t, Math.min(360, s.width - 30));
     }
     public static int tip_h(Screen s) { return tip_lines(s).length * 10 + 8; }
     public static void tip(Screen s, int cx, int from) {

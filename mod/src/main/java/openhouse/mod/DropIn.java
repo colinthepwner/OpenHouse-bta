@@ -198,7 +198,7 @@ final class DropIn {
 
     static String why_old(File x, List<File> game, boolean no_srv, boolean newer) throws Exception {
         if (rubeb(x)) return null;
-        String why = openhouse.vt.Live.is_lib(x) ? null : openhouse.vt.Live.why_foreign(x, game);
+        String why = openhouse.vt.Live.is_lib(x) ? null : openhouse.vt.Live.why_foreign(x, game, no_srv);
         if (why != null && no_srv && why.startsWith("net/minecraft/server/")) why = null;
         if (why != null && newer && says_8(x)) { OpenHouseMod.LOG.info("{} is an 8.0 mod using {}, which this newer BTA changed: left as it is", x.getName(), why); why = null; }
         return why;
@@ -292,7 +292,7 @@ final class DropIn {
         if (!self.isFile()) throw new java.io.IOException("this game isn't running the mod from a jar (development run)");
         String mine = "openhouse-" + openhouse.Version.VERSION + ".jar";
         keep.add(mine);
-        for (String x : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART, openhouse.vt.Live.PACK_LIBS7 }) keep.add(x);
+        for (String x : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART, openhouse.vt.Live.PACK_LIBS7, openhouse.vt.Live.PACK_DF7 }) keep.add(x);
 
         File[] all = pack.listFiles();
         if (all != null) for (File f : all) {
@@ -307,7 +307,8 @@ final class DropIn {
             List<File> game = ModTranslate.back_jars(pack, drop);
             List<ModShare.Mod> fits = new ArrayList<>(), old = new ArrayList<>();
             for (ModShare.Mod m : drop) {
-                String why = openhouse.vt.Live.why_foreign(at(m.file), game);
+
+                String why = SortPre.beta(at(m.file)) ? "Beta 1.7.3's ModLoader" : openhouse.vt.Live.why_foreign(at(m.file), game);
                 if (why != null) OpenHouseMod.LOG.info("{} is an older BTA's mod (it uses {}): translating it", m.file, why);
                 (why != null ? old : fits).add(m);
             }

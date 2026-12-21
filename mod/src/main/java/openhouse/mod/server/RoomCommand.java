@@ -135,6 +135,10 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
                                 .then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word())
                                         .executes(c -> {
                                             String n = ArgumentTypeString.getString(c, "name");
+
+                                            openhouse.mod.cmds.fuzz.Who.Pick wp = openhouse.mod.cmds.fuzz.Who.pick(room.whitelisted(), n);
+                                            if (wp.unclear()) { c.getSource().sendMessage("Which one? Could be " + wp.which() + "."); return 0; }
+                                            if (wp.name != null) n = wp.name;
                                             boolean removed = room.whitelistRemove(n);
                                             c.getSource().sendMessage(removed ? n + " is off the whitelist." + (room.whitelist ? " If they're playing, they stay until they leave." : "") : n + " wasn't on the whitelist.");
                                             return 1;
@@ -172,9 +176,12 @@ public final class RoomCommand implements CommandManager.CommandRegistry {
                                             String why = ArgumentTypeString.getString(c, "reason").trim();
                                             net.minecraft.server.MinecraftServer s = net.minecraft.server.MinecraftServer.getInstance();
                                             net.minecraft.server.entity.player.PlayerServer who = null;
+                                            java.util.Map<String, net.minecraft.server.entity.player.PlayerServer> on = new java.util.LinkedHashMap<>();
                                             if (s != null && s.playerList != null)
-                                                for (net.minecraft.server.entity.player.PlayerServer p : new java.util.ArrayList<>(s.playerList.playerEntities))
-                                                    if (p.username.equalsIgnoreCase(n)) who = p;
+                                                for (net.minecraft.server.entity.player.PlayerServer p : new java.util.ArrayList<>(s.playerList.playerEntities)) on.put(p.username, p);
+                                            openhouse.mod.cmds.fuzz.Who.Pick wp = openhouse.mod.cmds.fuzz.Who.pick(on.keySet(), n);
+                                            if (wp.unclear()) { c.getSource().sendMessage("Which one? Could be " + wp.which() + "."); return 0; }
+                                            if (wp.name != null) who = on.get(wp.name);
                                             if (who == null) { c.getSource().sendMessage(n + " isn't on the server."); return 0; }
                                             who.playerNetServerHandler.kickPlayer(why.isEmpty() ? "Kicked by admin" : why);
                                             c.getSource().sendMessage("Kicked " + who.username + ": " + why);

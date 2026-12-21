@@ -76,8 +76,29 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
             File off = new File(j.getPath() + ".disabled");
             if (off.exists()) off.delete();
             if (j.renameTo(off)) LOG.info("another OpenHouse or RUBE jar was in mods/ ({}): this one runs, that one is now {}", j.getName(), off.getName());
+            else if (later_off(j, off)) LOG.info("{} is open in this game (a RUBE jar gets loaded beside us and stands down): set aside once the game closes", j.getName());
             else LOG.warn("another OpenHouse jar is in mods/ ({}) and couldn't be set aside: take it out by hand", j.getName());
         }
+    }
+
+    static boolean later_off(File j, File off) {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) return false;
+        try {
+            File bat = new File(System.getProperty("java.io.tmpdir"), "oh-setaside-" + Math.abs(j.getName().hashCode()) + ".cmd");
+            String a = j.getAbsolutePath(), b = off.getName();
+            if (a.contains("%") || a.contains("\"") || b.contains("%")) return false;
+            String crlf = "\r\n";
+            String pid = java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
+            java.nio.file.Files.writeString(bat.toPath(), "@echo off" + crlf
+                + ":wait" + crlf
+                + "%SystemRoot%\\System32\\PING.EXE -n 4 127.0.0.1 >nul" + crlf
+                + "%SystemRoot%\\System32\\tasklist.exe /fi \"PID eq " + pid + "\" /nh | %SystemRoot%\\System32\\findstr.exe /c:\" " + pid + " \" >nul && goto wait" + crlf
+                + "if exist \"" + a + "\" ren \"" + a + "\" \"" + b + "\"" + crlf
+                + "del \"%~f0\"" + crlf);
+            new ProcessBuilder("cmd", "/c", bat.getAbsolutePath()).redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     @Override

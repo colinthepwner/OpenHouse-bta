@@ -73,13 +73,13 @@ final class SortPre {
         boolean can = false;
         try { can = openhouse.Rtc.self().isFile(); } catch (Exception ignored) { }
         if ("tried".equals(System.getProperty(GUARD)) || !can) {
-            for (File x : held) LOG.warn("{} is a mod for BTA {} and couldn't be moved to mods/{} this start: move it there yourself", x.getName(), go.get(x), DropIn.FOLDER);
+            for (File x : held) LOG.warn("{} {} and couldn't be moved to mods/{} this start: move it there yourself", x.getName(), what(go.get(x)), DropIn.FOLDER);
             return;
         }
         for (File x : held) {
             String pv = notes.getProperty("pending|" + x.getName());
             notes.setProperty("pending|" + x.getName(), x.length() + "|" + (pv == null ? "0" : pv.split("\\|")[1]) + "|" + go.get(x));
-            LOG.info("{} is a mod for BTA {}: moving it to mods/{}, where it runs translated. the game starts again for it", x.getName(), go.get(x), DropIn.FOLDER);
+            LOG.info("{} {}: moving it to mods/{}. the game starts again for it", x.getName(), what(go.get(x)), DropIn.FOLDER);
         }
         aside.addAll(held);
     }
@@ -138,14 +138,32 @@ final class SortPre {
             if (copy.isEmpty() && DropIn.rubeb(x)) return "";
             String up = openhouse.vt.Up.source(Files.readAllBytes(x.toPath()), g::has);
             if (up != null) return up.equals("71") ? "7.1" : "7.2";
-            if (copy.isEmpty()) return DropIn.why_old(x, g.jars, g.no_srv, g.newer) != null ? "7.3" : "";
-            String why = openhouse.vt.Live.why_foreign(x, g.jars);
+            if (copy.isEmpty()) {
+                if (DropIn.why_old(x, g.jars, g.no_srv, g.newer) != null) return "7.3";
+
+                return lacks(x) ? NEEDS : "";
+            }
+            String why = openhouse.vt.Live.why_foreign(x, g.jars, g.no_srv);
             if (why != null && g.no_srv && why.startsWith("net/minecraft/server/")) why = null;
             return why != null ? "8.0" : "";
         } catch (Throwable t) {
             LOG.info("couldn't tell which BTA {} is for: {}", x.getName(), t.toString());
             return null;
         }
+    }
+
+    static final String NEEDS = "needs";
+    static String what(String bta) { return NEEDS.equals(bta) ? "needs a mod that isn't here" : "is a mod for BTA " + bta; }
+
+    static boolean lacks(File x) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(x)) {
+            java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
+            Map<String, Object> m = e == null ? null : DropIn.meta(z, e);
+            if (m == null) return false;
+            List<String> l = DropIn.class_needs(x, m, new HashSet<>());
+            if (!l.isEmpty()) LOG.info("{} can't start without {}: nothing here has it", x.getName(), l);
+            return !l.isEmpty();
+        } catch (Throwable t) { return false; }
     }
 
     static boolean takes_beta(String copy) { return copy.isEmpty() || copy.equals("7"); }
@@ -275,8 +293,10 @@ final class SortPre {
     static void moved(Properties notes, String n, String sz, String bta) {
         notes.setProperty("moved|" + n, sz);
         notes.setProperty("tell|" + n, bta);
-        LOG.info("{} is a mod for BTA {}: moved it to mods/{}, it runs translated", n, bta, DropIn.FOLDER);
+        LOG.info("{} {}: moved it to mods/{}", n, what(bta), DropIn.FOLDER);
     }
+
+    static volatile boolean swapping;
 
     static void restart(List<File> aside, File data) throws Exception {
         File work = new File(data, "openhouse-modswap.jar");
@@ -294,6 +314,7 @@ final class SortPre {
         cmd.add("--");
         cmd.addAll(again);
         new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(data, "modswap.out")).start();
+        swapping = true;
         System.exit(0);
     }
 
@@ -305,7 +326,9 @@ final class SortPre {
             List<String> n = new ArrayList<>(), bta = new ArrayList<>();
             for (String k : p.stringPropertyNames()) if (k.startsWith("tell|")) { n.add(k.substring(5)); bta.add(p.getProperty(k)); }
             if (n.isEmpty() || BackupSpace.notice != null) return;
-            BackupSpace.notice = n.size() == 1 ? "Moved " + n.get(0) + (bta.get(0).startsWith("b") ? " (a Beta 1.7.3 mod)" : " (a mod for BTA " + bta.get(0) + ")") + " to mods/" + DropIn.FOLDER + ": it runs translated"
+            BackupSpace.notice = n.size() == 1 ? "Moved " + n.get(0) + (NEEDS.equals(bta.get(0)) ? " to mods/" + DropIn.FOLDER + ": it needs a mod that isn't here"
+                    : (bta.get(0).startsWith("b") ? " (a Beta 1.7.3 mod)" : " (a mod for BTA " + bta.get(0) + ")") + " to mods/" + DropIn.FOLDER + ": it runs translated")
+                    : bta.contains(NEEDS) ? "Moved " + n.size() + " mods to mods/" + DropIn.FOLDER + ": they need other mods or another BTA"
                     : "Moved " + n.size() + " mods made for other BTA versions to mods/" + DropIn.FOLDER + ": they run translated";
             p.keySet().removeIf(k -> ((String) k).startsWith("tell|"));
             save(nf, p);

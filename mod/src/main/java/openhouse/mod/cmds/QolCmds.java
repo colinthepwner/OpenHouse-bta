@@ -152,7 +152,13 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 			for (String v : new String[] { "public", "private" }) { Boolean pub = v.equals("public"); il.then(ArgumentBuilderLiteral.<CommandSource>literal(v).executes(c -> mark(c, pub, ic))); }
 			name_arg.then(il);
 		}
-		LiteralCommandNode<CommandSource> mark = d.register(ArgumentBuilderLiteral.<CommandSource>literal("mark").then(name_arg));
+
+		ArgumentBuilderLiteral<CommandSource> mk = ArgumentBuilderLiteral.<CommandSource>literal("mark").executes(QolCmds::mark_help);
+		for (String w : new String[] { "remove", "delete", "del", "rm", "unmark", "clear" })
+			mk.then(ArgumentBuilderLiteral.<CommandSource>literal(w).then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(MARK_NAMES).executes(QolCmds::unmark)));
+		for (String w : new String[] { "list", "all" }) mk.then(ArgumentBuilderLiteral.<CommandSource>literal(w).executes(QolCmds::list_marks));
+		mk.then(ArgumentBuilderLiteral.<CommandSource>literal("help").executes(QolCmds::mark_help));
+		LiteralCommandNode<CommandSource> mark = d.register(mk.then(name_arg));
 		names(d, mark, "waypoint", "setmark", "addmark", "wp", "setwaypoint");
 
 		ArgumentBuilderRequired<CommandSource, String> icon_arg = ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(MARK_NAMES);
@@ -184,7 +190,15 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 			})));
 		names(d, way, "goto", "findmark", "whereis", "navigate", "nav");
 
-		LiteralCommandNode<CommandSource> list = d.register(ArgumentBuilderLiteral.<CommandSource>literal("marks").executes(c -> {
+		LiteralCommandNode<CommandSource> list = d.register(ArgumentBuilderLiteral.<CommandSource>literal("marks").executes(QolCmds::list_marks));
+		names(d, list, "waypoints", "listmarks", "wps");
+
+		LiteralCommandNode<CommandSource> del = d.register(ArgumentBuilderLiteral.<CommandSource>literal("unmark")
+			.then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(MARK_NAMES).executes(QolCmds::unmark)));
+		names(d, del, "delmark", "removemark", "delwaypoint", "rmmark", "removewaypoint", "deletewaypoint", "deletemark", "delwp", "rmwp", "unwaypoint");
+	}
+
+	private static int list_marks(CommandContext<CommandSource> c) throws CommandSyntaxException {
 			Player p = me(c);
 			Map<String, Spot> m = Homes.of(p, MARKS);
 			if (m.isEmpty()) { c.getSource().sendMessage(G + "No waypoints. " + Y + "/mark <name>"); return 0; }
@@ -197,17 +211,25 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 			}
 			c.getSource().sendMessage(sb.toString());
 			return m.size();
-		}));
-		names(d, list, "waypoints", "listmarks", "wps");
+	}
 
-		LiteralCommandNode<CommandSource> del = d.register(ArgumentBuilderLiteral.<CommandSource>literal("unmark")
-			.then(ArgumentBuilderRequired.<CommandSource, String>argument("name", ArgumentTypeString.word()).suggests(MARK_NAMES).executes(c -> {
-				String nm = c.getArgument("name", String.class);
-				if (!Homes.del(me(c), nm, MARKS)) { c.getSource().sendMessage(R + "No waypoint called " + W + nm); return 0; }
-				c.getSource().sendMessage(Y + "Removed waypoint " + W + nm);
-				return 1;
-			})));
-		names(d, del, "delmark", "removemark", "delwaypoint", "rmmark");
+	private static int unmark(CommandContext<CommandSource> c) throws CommandSyntaxException {
+		Player p = me(c);
+		Map<String, Spot> m = Homes.of(p, MARKS);
+		String typed = c.getArgument("name", String.class);
+		openhouse.mod.cmds.fuzz.Who.Pick k = openhouse.mod.cmds.fuzz.Who.pick(m.keySet(), typed);
+		if (k.unclear()) { c.getSource().sendMessage(Y + "Which one? " + G + "Could be " + W + k.which()); return 0; }
+		if (k.name == null) { c.getSource().sendMessage(R + "No waypoint called " + W + typed + (m.isEmpty() ? "" : G + ". You have: " + W + String.join(", ", m.keySet()))); return 0; }
+		Homes.del(p, k.name, MARKS);
+		c.getSource().sendMessage(Y + "Removed waypoint " + W + k.name);
+		return 1;
+	}
+
+	private static int mark_help(CommandContext<CommandSource> c) {
+		c.getSource().sendMessage(Y + "Waypoints:");
+		c.getSource().sendMessage(W + "/wp <name>" + G + " marks where you stand " + W + "/wp list" + G + " shows yours " + W + "/wp remove <name>" + G + " deletes one");
+		c.getSource().sendMessage(W + "/way <name>" + G + " points you to one " + W + "/markicon <name> <icon> /sharemark <name> /hidemark <name>");
+		return 1;
 	}
 
 	private static int mark(CommandContext<CommandSource> c, Boolean vis, String icon) throws CommandSyntaxException {
@@ -218,7 +240,7 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 		s.icon = icon != null ? icon : was != null ? was.icon : auto_icon(p, s);
 		if (!Homes.set(p, nm, s, MARKS)) { c.getSource().sendMessage(R + "Too many waypoints (max " + Homes.MAX + ")."); return 0; }
 		String ic = Spot.ICONS[Spot.icon_id(s.icon)];
-		c.getSource().sendMessage(Y + "Marked " + W + nm + G + " (" + ic + ")" + Y + " at " + W + s.pretty() + G + (p.world.isClientSide ? " (only you see it)" : s.pub ? " (public: everyone sees it. /hidemark " + nm + " makes it yours only)" : " (only you see it. /sharemark " + nm + " shows everyone)"));
+		c.getSource().sendMessage(Y + "Marked " + W + nm + G + " (" + ic + ")" + Y + " at " + W + s.pretty() + G + (was == null ? " /wp remove " + nm + " takes it off." : "") + (p.world.isClientSide ? " (only you see it)" : s.pub ? " (public: everyone sees it. /hidemark " + nm + " makes it yours only)" : " (only you see it. /sharemark " + nm + " shows everyone)"));
 		return 1;
 	}
 
@@ -521,11 +543,18 @@ public final class QolCmds implements net.minecraft.core.net.command.CommandMana
 			.then(ArgumentBuilderRequired.<CommandSource, String>argument("player", ArgumentTypeString.word()).executes(c -> {
 				String q = c.getArgument("player", String.class);
 				World w = c.getSource().getWorld();
-				for (Player p : w.players) if (p.username.equalsIgnoreCase(q)) {
-					c.getSource().sendMessage(Y + p.username + " is online" + (is_afk(p.username) ? G + " (AFK)" : "") + ".");
+
+				java.util.Collection<String> on = new java.util.ArrayList<>();
+				try { on = c.getSource().getPlayerUsernames(); } catch (Throwable ignored) { for (Player p : w.players) on.add(p.username); }
+				openhouse.mod.cmds.fuzz.Who.Pick op = openhouse.mod.cmds.fuzz.Who.pick(on, q);
+				if (op.unclear()) { c.getSource().sendMessage(R + "Which one? " + G + "Could be " + W + op.which()); return 0; }
+				if (op.name != null) {
+					c.getSource().sendMessage(Y + op.name + " is online" + (is_afk(op.name) ? G + " (AFK)" : "") + ".");
 					return 1;
 				}
-				String nm = closest(seen.all().keySet(), q);
+				openhouse.mod.cmds.fuzz.Who.Pick sp = openhouse.mod.cmds.fuzz.Who.pick(seen.all().keySet(), q);
+				if (sp.unclear()) { c.getSource().sendMessage(R + "Which one? " + G + "Could be " + W + sp.which()); return 0; }
+				String nm = sp.name;
 				if (nm == null) { c.getSource().sendMessage(R + "Never seen " + W + q); return 0; }
 				c.getSource().sendMessage(Y + nm + " was last on " + W + ago(System.currentTimeMillis() - seen.all().get(nm)) + " ago.");
 				return 1;

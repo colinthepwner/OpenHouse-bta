@@ -503,6 +503,9 @@ public final class LocalServer {
             new File(dir, RUNNING).delete();
 
             if (gate.isFile()) {
+
+                try { File o = new File(dir, "ops.txt"); if (o.isFile()) java.nio.file.Files.copy(o.toPath(), new File(world, OPS).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+                catch (IOException e) { OpenHouseMod.LOG.warn("couldn't keep this world's ops: {}", e.toString()); }
                 fix.after(username, uuid);
                 if (!solo) {
                     if (state == State.STOPPING) detail = "Backing up the world...";
@@ -817,6 +820,8 @@ public final class LocalServer {
         }
     }
 
+    static final String OPS = "openhouse-ops.txt";
+
     private void writeSettings(File dir, File world) throws IOException {
         Difficulty d = GameSettings.DIFFICULTY.value;
 
@@ -849,7 +854,10 @@ public final class LocalServer {
         boolean by_name = "173".equals(openhouse.gate.Gate.copy());
         if (!real && !by_name) OpenHouseMod.LOG.info("can't make {} an op on their opened world: that name has no Minecraft account (all such names share one id)", username);
         String id = real ? uuid.toString() : username;
-        File ops = new File(dir, "ops.txt");
+        File ops = new File(dir, "ops.txt"), mine = new File(world, OPS);
+
+        if (mine.isFile()) java.nio.file.Files.copy(mine.toPath(), ops.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        else java.nio.file.Files.deleteIfExists(ops.toPath());
         String have = ops.isFile() ? new String(java.nio.file.Files.readAllBytes(ops.toPath()), StandardCharsets.UTF_8) : "";
 
         if (solo && !SoloGame.cheats(world)) {

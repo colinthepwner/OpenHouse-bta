@@ -1,6 +1,7 @@
 package openhouse.vt;
 
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
@@ -67,7 +68,7 @@ public final class Live {
     public static synchronized void begin(List<File> jars) throws IOException {
         Vt.STUBS.clear(); Vt.LIB_REFS.clear(); Vt.PACK.clear(); Vt.PACK_FLAT.clear();
         for (File f : jars) Vt.scan(own_copy(Files.readAllBytes(f.toPath())));
-        Up.THEM.clear();
+        Up.THEM.clear(); Up.DF71 = false;
         older_todo = new java.util.ArrayList<>(jars);
         in_pack = true;
         if (COPY.equals("8") || COPY.equals("7")) BetaSet.begin(jars);
@@ -122,7 +123,12 @@ public final class Live {
         if (COPY.equals("8")) return up;
 
         return Up.fit73(Up.write(remap_jar(up, new Remapper() {
-            @Override public String map(String n) { return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring("openhouse/v8/".length()) : n; }
+            @Override public String map(String n) {
+
+                if (n.equals("turniplabs/halplibe/util/ConfigUpdater")) return "openhouse/v7/CfgUp71";
+                if (n.equals("turniplabs/halplibe/util/TomlConfigHandler")) return "openhouse/v7/TomlCfg71";
+                return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring("openhouse/v8/".length()) : n;
+            }
         })), g7, log);
     }
 
@@ -427,6 +433,8 @@ public final class Live {
                 if (sv != null) raw = up(raw, sv, id, log);
 
                 if (COPY.equals("7") && (sv != null || raw != was && no_code(raw))) {
+
+                    raw = old_id(raw);
                     Files.write(out.toPath(), raw);
                     Result res = new Result();
                     res.id = id;
@@ -559,6 +567,10 @@ public final class Live {
         }
     }
 
+    public static synchronized String why_foreign(File jar, List<File> game, boolean no_srv) throws IOException {
+        NO_SERVER = no_srv;
+        try { return why_foreign(jar, game); } finally { NO_SERVER = false; }
+    }
     public static synchronized String why_foreign(File jar, List<File> game) throws IOException {
         maps(game, s -> { });
         Map<String, ClassNode> mine = new HashMap<>();
@@ -592,6 +604,8 @@ public final class Live {
     }
     private static String code_miss(Map<String, ClassNode> mine) {
         for (ClassNode c : mine.values()) {
+            String fin = over_final(mine, c);
+            if (fin != null) return fin;
             if (c.superName != null && gone(mine, c.superName) && old_class(c.superName)) return c.superName;
             for (String i : c.interfaces) if (gone(mine, i) && old_class(i)) return i;
             for (org.objectweb.asm.tree.MethodNode m : c.methods) for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions) {
@@ -713,10 +727,26 @@ public final class Live {
     }
 
     public static boolean NO_CLIENT;
-    private static boolean client_side(String n) { return NO_CLIENT && n.startsWith("net/minecraft/client/"); }
+    private static boolean client_side(String n) { return NO_CLIENT && n.startsWith("net/minecraft/client/") || NO_SERVER && n.startsWith("net/minecraft/server/"); }
+    private static boolean NO_SERVER;
     private static boolean gone(Map<String, ClassNode> mine, String n) { return Vt.game(n) && !client_side(n) && !g7.containsKey(n) && !mine.containsKey(n); }
     private static final Set<String> OBJECT = new HashSet<>(java.util.Arrays.asList("equals", "hashCode", "toString", "getClass", "clone", "notify", "notifyAll", "wait", "finalize"));
 
+    private static String over_final(Map<String, ClassNode> mine, ClassNode c) {
+        for (org.objectweb.asm.tree.MethodNode m : c.methods) {
+            if ((m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) != 0 || m.name.startsWith("<")) continue;
+            Set<String> seen = new HashSet<>();
+            for (String o = c.superName; o != null && seen.add(o); ) {
+                ClassNode p = mine.containsKey(o) ? mine.get(o) : g7.get(o);
+                if (p == null) break;
+                if (!mine.containsKey(o)) for (org.objectweb.asm.tree.MethodNode pm : p.methods)
+                    if (pm.name.equals(m.name) && pm.desc.equals(m.desc) && (pm.access & Opcodes.ACC_FINAL) != 0 && (pm.access & Opcodes.ACC_PRIVATE) == 0)
+                        return o + "." + m.name + m.desc + " (final here)";
+                o = p.superName;
+            }
+        }
+        return null;
+    }
     private static boolean has(Map<String, ClassNode> mine, String owner, String name, String desc, boolean method) {
         if (owner.startsWith("[")) return true;
         java.util.ArrayDeque<String> q = new java.util.ArrayDeque<>();
@@ -841,7 +871,7 @@ public final class Live {
 
     public static final String[][] OLD_ID = { { "useless/dragonfly/", "dragonfly", "dragonfly71", "7.1" } };
     static byte[] old_id(byte[] jar) throws IOException {
-        if (COPY.equals("8")) for (String[] o : OLD_ID) jar = old_id(jar, o);
+        if (COPY.equals("8") || COPY.equals("7")) for (String[] o : OLD_ID) jar = old_id(jar, o);
         return jar;
     }
     private static byte[] old_id(byte[] jar, String[] o) throws IOException {
@@ -900,6 +930,37 @@ public final class Live {
         ClassWriter w = new ClassWriter(0);
         c.accept(w);
         return w.toByteArray();
+    }
+
+    public static final String PACK_DF7 = "openhouse-v7-dragonfly.jar";
+    static final String[] DF17 = { "https://cdn.modrinth.com/data/tMPSPoBa/versions/lBkto7ay/dragonfly-1.7.0-alpha.7-7.3_04.jar",
+        "236887b3005c4bd59f272b5ee2641dacdb10071590c8b00636148d78f64b499c43ed2eaacbd8ba371fae3994ed46c149452e625b4e567df9d7ce24cb2b74220b" };
+    public static boolean df7_wanted(List<File> pack_jars) {
+
+        if (!Up.DF71) return false;
+        for (File f : pack_jars) if (f.isFile()) try (ZipFile z = new ZipFile(f)) {
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) if (e.nextElement().getName().startsWith("org/useless/dragonfly/")) return false;
+        } catch (IOException ignored) { }
+        return true;
+    }
+    public static void df7(File cache, File out, Consumer<String> now) throws IOException {
+        cache.mkdirs();
+        File f = new File(cache, DF17[0].substring(DF17[0].lastIndexOf('/') + 1));
+        byte[] jar = f.isFile() ? Files.readAllBytes(f.toPath()) : null;
+        if (jar == null || !DF17[1].equals(sha512(jar))) {
+            now.accept("Getting " + f.getName());
+            jar = maven(DF17[0]);
+            if (!DF17[1].equals(sha512(jar))) throw new IOException(f.getName() + " from Modrinth isn't the file it should be");
+            Files.write(f.toPath(), jar);
+        }
+        Files.write(out.toPath(), jar);
+    }
+    static String sha512(byte[] b) {
+        try {
+            StringBuilder s = new StringBuilder();
+            for (byte x : java.security.MessageDigest.getInstance("SHA-512").digest(b)) s.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16));
+            return s.toString();
+        } catch (java.security.NoSuchAlgorithmException e) { return ""; }
     }
 
     public static String pack_id(String id, File jar) {

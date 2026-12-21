@@ -121,6 +121,7 @@ public final class CrashReports {
 
     static void died() {
         try {
+            if (SortPre.swapping) return;
             File log = new File(game(), "logs/latest.log");
             if (!log.isFile()) return;
             List<String> lines;

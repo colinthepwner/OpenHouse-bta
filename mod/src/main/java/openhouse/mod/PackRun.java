@@ -14,7 +14,7 @@ final class PackRun {
     private PackRun() { }
 
     static final String RUN = "run", PROOF = ".oh-run", PID = "pid";
-    static final String[] LIBS = { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART, openhouse.vt.Live.PACK_LIBS7 };
+    static final String[] LIBS = { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART, openhouse.vt.Live.PACK_LIBS7, openhouse.vt.Live.PACK_DF7 };
 
     static File data() { return OpenHouseMod.dataDir(); }
     static File sealed(File pack, String jar) { return new File(pack, jar + PackSeal.EXT); }

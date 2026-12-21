@@ -180,7 +180,7 @@ final class ModTranslate {
         if (!any && PackRun.sealed(pack, openhouse.vt.Live.PACK_STUBS).isFile()) { drop_plain(pack, mods); return; }
 
         List<String> outs = new ArrayList<>();
-        String[] libs = back ? new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS7 } : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART };
+        String[] libs = back ? new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS7 } : new String[] { openhouse.vt.Live.PACK_STUBS, openhouse.vt.Live.PACK_LIBS, openhouse.vt.Live.PACK_LIBS_BTA, openhouse.vt.Live.PACK_ART, openhouse.vt.Live.PACK_DF7 };
         for (ModShare.Mod m : mods) { outs.add(PackRun.sealed(pack, m.file).getName()); outs.add(mark(pack, m.file).getName()); }
         for (String x : libs) outs.add(PackRun.sealed(pack, x).getName());
 
@@ -210,7 +210,7 @@ final class ModTranslate {
                 step++;
             }
             HookFeed.all_in();
-            if (!back) from_8(pack, game);
+            if (!back) { from_8(pack, game); df7(pack); }
             else {
 
                 now = openhouse.vt.Live.PACK_LIBS7;
@@ -283,6 +283,21 @@ final class ModTranslate {
             OpenHouseMod.LOG.info("room {}'s mods use {} packages of BTA 8.0.1's libraries this game hasn't got", pack.getName(), lp.pkgs.size());
         }
         step++;
+    }
+
+    private static void df7(File pack) {
+        File out = new File(pack, openhouse.vt.Live.PACK_DF7);
+        List<File> look = new ArrayList<>();
+        File[] all = pack.listFiles();
+        if (all != null) for (File f : all) {
+            String n = f.getName();
+            if ((n.endsWith(".jar") || n.endsWith(".oh8")) && !PackRun.is_lib(n)) look.add(f);
+        }
+        look.add(libs(pack)); look.add(libs_bta(pack));
+        if (!openhouse.vt.Live.df7_wanted(look)) { out.delete(); return; }
+        now = openhouse.vt.Live.PACK_DF7;
+        try { openhouse.vt.Live.df7(new File(OpenHouseMod.dataDir(), "lib"), out, s -> now = s); }
+        catch (java.io.IOException e) { out.delete(); OpenHouseMod.LOG.warn("DragonFly 1.7 couldn't be got, 7.1 DragonFly models draw as plain cubes: {}", e.toString()); }
     }
 
     static File game8(File lib) throws java.io.IOException {

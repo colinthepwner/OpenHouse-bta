@@ -617,6 +617,7 @@ public final class Up {
     static final String[][] UP_M = {
         { "net/minecraft/core/block/BlockRail", "func_4031_h", "(Lnet/minecraft/core/world/World;IIIZ)V", "performRailTurn" },
         { "net/minecraft/client/gui/GuiScreen", "onClosed", "()V", "removed" },
+        { "net/minecraft/core/net/packet/Packet", "addIdClassMapping", "(IZZLjava/lang/Class;)V", "addMapping" },
         { "net/minecraft/client/gui/GuiScreen", "onGuiClosed", "()V", "removed" },
         { "net/minecraft/client/gui/GuiScreen", "drawDefaultBackground", "()V", "renderBackground" },
         { "net/minecraft/core/player/inventory/IInventory", "getSizeInventory", "()I", "getContainerSize" },
@@ -643,6 +644,23 @@ public final class Up {
         { "net/minecraft/core/entity/EntityLiving", "limbYaw", "F", "walkAnimSpeed" },
         { "net/minecraft/core/entity/EntityLiving", "limbSwing", "F", "walkAnimPos" },
         { "net/minecraft/core/world/World", "editingBlocks", "Z", "noNeighborUpdate" },
+
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_WHITE", "Lnet/minecraft/core/util/helper/DyeColor;", "WHITE" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_ORANGE", "Lnet/minecraft/core/util/helper/DyeColor;", "ORANGE" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_MAGENTA", "Lnet/minecraft/core/util/helper/DyeColor;", "MAGENTA" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_LIGHT_BLUE", "Lnet/minecraft/core/util/helper/DyeColor;", "LIGHT_BLUE" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_YELLOW", "Lnet/minecraft/core/util/helper/DyeColor;", "YELLOW" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_LIME", "Lnet/minecraft/core/util/helper/DyeColor;", "LIME" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_PINK", "Lnet/minecraft/core/util/helper/DyeColor;", "PINK" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_GRAY", "Lnet/minecraft/core/util/helper/DyeColor;", "GRAY" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_SILVER", "Lnet/minecraft/core/util/helper/DyeColor;", "SILVER" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_CYAN", "Lnet/minecraft/core/util/helper/DyeColor;", "CYAN" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_PURPLE", "Lnet/minecraft/core/util/helper/DyeColor;", "PURPLE" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_BLUE", "Lnet/minecraft/core/util/helper/DyeColor;", "BLUE" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_BROWN", "Lnet/minecraft/core/util/helper/DyeColor;", "BROWN" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_GREEN", "Lnet/minecraft/core/util/helper/DyeColor;", "GREEN" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_RED", "Lnet/minecraft/core/util/helper/DyeColor;", "RED" },
+        { "net/minecraft/core/util/helper/DyeColor", "DYE_BLACK", "Lnet/minecraft/core/util/helper/DyeColor;", "BLACK" },
     };
 
     static String ren(String v) throws IOException {
@@ -688,7 +706,8 @@ public final class Up {
             where.put(c.name, e.getKey());
         }
         Up u = new Up(v, modid, mine, ren, log);
-        if (Vt.BACK) for (ClassNode c : mine.values()) dragonfly(c);
+
+        for (ClassNode c : mine.values()) if ((Vt.BACK || !BMS.equals(c.superName)) && dragonfly(c) && !Vt.BACK) DF71 = true;
         u.sounds(files);
         for (ClassNode c : mine.values()) u.bridges(c);
         u.narrowed();
@@ -769,10 +788,12 @@ public final class Up {
     }
 
     static final String RB = "net/minecraft/client/render/block/model/BlockModelRenderBlocks", BMS = "net/minecraft/client/render/block/model/BlockModelStandard", DF7 = "openhouse/v8/DfModel7";
-    static void dragonfly(ClassNode c) {
+
+    public static volatile boolean DF71;
+    static boolean dragonfly(ClassNode c) {
 
         boolean std = BMS.equals(c.superName);
-        if (!c.name.endsWith("useless/dragonfly/model/block/BlockModelDragonFly") || !std && !RB.equals(c.superName)) return;
+        if (!c.name.endsWith("useless/dragonfly/model/block/BlockModelDragonFly") || !std && !RB.equals(c.superName)) return false;
         String par = c.superName;
         c.superName = DF7;
         c.signature = null;
@@ -783,6 +804,7 @@ public final class Up {
             if (!std) m.instructions.insertBefore(x, new InsnNode(Opcodes.POP));
             m.instructions.set(x, new MethodInsnNode(Opcodes.INVOKESPECIAL, DF7, "<init>", std ? "(Ljava/lang/Object;)V" : "()V", false));
         }
+        return true;
     }
 
     List<String> parents(String n) {
@@ -1568,16 +1590,25 @@ public final class Up {
 
     static final String WT = "net/minecraft/core/world/type/WorldType";
     boolean world_ctor(MethodNode m, MethodInsnNode mi) {
-        if (!mi.owner.equals(WT) || !mi.desc.startsWith("(Ljava/lang/String;Lnet/minecraft/core/world/weather/Weather;Lnet/minecraft/core/world/wind/WindManager;Z[F")) return false;
+        if (!mi.name.equals("<init>") || !mi.owner.startsWith("net/minecraft/core/world/type/")) return false;
+        String w = "(Ljava/lang/String;Lnet/minecraft/core/world/weather/Weather;Lnet/minecraft/core/world/wind/";
+        boolean full = mi.desc.startsWith(w + "WindManager;Z[F") || mi.desc.startsWith(w + "WindProvider;Z[F");
+
+        boolean shrt = !full && Type.getArgumentTypes(mi.desc).length == 4 && (mi.desc.startsWith(w + "WindManager;") || mi.desc.startsWith(w + "WindProvider;"));
+        if (!full && !shrt) return false;
         InsnList pre = new InsnList();
-        pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_props", "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Z[FLjava/lang/Object;)Ljava/lang/Object;", false));
+        if (full) pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_props", "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Z[FLjava/lang/Object;)Ljava/lang/Object;", false));
+        else pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_props", "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false));
         pre.add(new TypeInsnNode(Opcodes.CHECKCAST, WT + "$Properties"));
         m.instructions.insertBefore(mi, pre);
         mi.desc = "(L" + WT + "$Properties;)V";
-        InsnList post = new InsnList();
-        post.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        post.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_fill", "(Ljava/lang/Object;)V", false));
-        m.instructions.insert(mi, post);
+
+        if (m.name.equals("<init>")) {
+            InsnList post = new InsnList();
+            post.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            post.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "world_fill", "(Ljava/lang/Object;)V", false));
+            m.instructions.insert(mi, post);
+        }
         fixed++;
         return true;
     }
@@ -2071,7 +2102,21 @@ public final class Up {
             List<AnnotationNode> as = new ArrayList<>();
             if (m.invisibleAnnotations != null) as.addAll(m.invisibleAnnotations);
             if (m.visibleAnnotations != null) as.addAll(m.visibleAnnotations);
-            for (AnnotationNode a : as) ann(a, ts);
+            for (AnnotationNode a : as) { ann(a, ts); invoker(a, m, ts); }
+        }
+    }
+
+    void invoker(AnnotationNode a, MethodNode m, List<String> ts) {
+        boolean inv = a.desc.equals("Lorg/spongepowered/asm/mixin/gen/Invoker;"), acc = a.desc.equals("Lorg/spongepowered/asm/mixin/gen/Accessor;");
+        if (!inv && !acc || a.values == null) return;
+        for (int i = 0; i + 1 < a.values.size(); i += 2) {
+            if (!"value".equals(a.values.get(i)) || !(a.values.get(i + 1) instanceof String)) continue;
+            String v = (String) a.values.get(i + 1);
+            String d = inv ? m.desc : Type.getReturnType(m.desc).getSort() == Type.VOID ? Type.getArgumentTypes(m.desc)[Type.getArgumentTypes(m.desc).length - 1].getDescriptor() : Type.getReturnType(m.desc).getDescriptor();
+            for (String t : ts) {
+                String nn = member(t, v, d, inv);
+                if (nn != null && !nn.equals(v)) { a.values.set(i + 1, nn); break; }
+            }
         }
     }
     @SuppressWarnings("unchecked")
@@ -2297,6 +2342,8 @@ public final class Up {
         for (ClassNode c : own.values()) for (MethodNode m : new ArrayList<>(c.methods)) if (f.method(c, m)) touched.add(c);
         for (ClassNode c : own.values()) if (f.abstracts(c)) touched.add(c);
         for (ClassNode c : own.values()) if (grid73(c)) touched.add(c);
+        for (ClassNode c : own.values()) if (disp73(c)) touched.add(c);
+        for (ClassNode c : own.values()) if (ach73(c)) touched.add(c);
         for (ClassNode c : touched) {
             ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
                 @Override protected String getCommonSuperClass(String a, String b) { return common(own, a, b); }
@@ -2319,6 +2366,9 @@ public final class Up {
             String s = new String(e.getValue(), StandardCharsets.UTF_8), t = s;
             if (n.equals("fabric.mod.json")) {
                 t = t.replaceAll("(\"(?:minecraft|bta|fabricloader)\"\\s*:\\s*)(\"[^\"]*\"|\\[[^\\]]*\\])", "$1\"*\"");
+
+                t = t.replaceFirst("\"beforeClientStart\"(\\s*:)", "\"openhouse_before_client71\"$1");
+                t = t.replaceFirst("\"beforeGameStart\"(\\s*:)", "\"openhouse_before_game71\"$1");
 
                 if (hl3) {
                     String ep = "\"openhouse.v7.Hl3Models\"";
@@ -2358,16 +2408,118 @@ public final class Up {
         return on;
     }
 
+    static final String BMD = "net/minecraft/client/render/block/model/BlockModelDispatcher";
+    static boolean disp73(ClassNode c) {
+        String d = "openhouse/v7/Disp71";
+        boolean on = false;
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof MethodInsnNode) || !((MethodInsnNode) x).owner.equals(BMD)) continue;
+            MethodInsnNode y = (MethodInsnNode) x;
+            String to = null;
+            if (y.name.equals("getInstance") && y.getOpcode() == Opcodes.INVOKESTATIC) to = "()L" + BMD + ";";
+            else if (y.name.equals("addDispatch") && y.getOpcode() != Opcodes.INVOKESTATIC) to = y.desc.equals("(Ljava/lang/Object;)V") || y.desc.startsWith("(Lnet/minecraft/client/render/block/model/BlockModel;)") ? "(Ljava/lang/Object;Ljava/lang/Object;)V" : "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V";
+            else if (y.name.equals("getDispatch") && y.getOpcode() != Opcodes.INVOKESTATIC) to = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
+            if (to == null) continue;
+            MethodInsnNode z = new MethodInsnNode(Opcodes.INVOKESTATIC, d, y.name.equals("getInstance") ? "get" : y.name.equals("addDispatch") ? "add" : "dispatch", to, false);
+            m.instructions.set(y, z);
+
+            Type r = Type.getReturnType(y.desc);
+            if (z.name.equals("dispatch") && r.getSort() == Type.OBJECT && !r.getInternalName().equals("java/lang/Object")) m.instructions.insert(z, new TypeInsnNode(Opcodes.CHECKCAST, r.getInternalName()));
+            on = true;
+        }
+        return on;
+    }
+
+    static final String ACH73 = "net/minecraft/core/achievement/Achievement";
+    static boolean ach73(ClassNode c) {
+        String from = "(Lnet/minecraft/core/util/collection/NamespaceID;Ljava/lang/String;Lnet/minecraft/core/item/IItemConvertible;L" + ACH73 + ";)V";
+        boolean on = false;
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof MethodInsnNode) || x.getOpcode() != Opcodes.INVOKESPECIAL) continue;
+            MethodInsnNode y = (MethodInsnNode) x;
+            if (!y.owner.equals(ACH73) || !y.name.equals("<init>") || !y.desc.equals(from)) continue;
+            InsnList pre = new InsnList();
+            pre.add(new InsnNode(Opcodes.SWAP));
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Ids71", "icon", "(Ljava/lang/Object;)I", false));
+            pre.add(new InsnNode(Opcodes.SWAP));
+            m.instructions.insertBefore(y, pre);
+            y.desc = "(Lnet/minecraft/core/util/collection/NamespaceID;Ljava/lang/String;IL" + ACH73 + ";)V";
+            on = true;
+        }
+        return on;
+    }
+
     static final class Fit {
         final Map<String, ClassNode> own, game;
         int narrowed, trimmed, guarded, bridged;
         final Map<String, Integer> gone = new java.util.TreeMap<>();
         Fit(Map<String, ClassNode> own, Map<String, ClassNode> game) { this.own = own; this.game = game; }
 
-        ClassNode cls(String n) { ClassNode c = own.get(n); return c != null ? c : game.get(n); }
+        ClassNode cls(String n) { ClassNode c = own.get(n); if (c == null) c = game.get(n); return c != null ? c : lib(n); }
 
-        boolean known(String n) { return own.containsKey(n) || game.containsKey(n); }
+        boolean known(String n) { return own.containsKey(n) || game.containsKey(n) || lib(n) != null; }
+        final Map<String, ClassNode> libs = new HashMap<>();
 
+        static java.io.InputStream open_lib(ClassLoader cl, String f) throws IOException {
+            java.io.InputStream in = cl.getResourceAsStream(f);
+            if (in != null) return in;
+
+            try {
+                Class<?> fl = Class.forName("net.fabricmc.loader.api.FabricLoader");
+                Object ld = fl.getMethod("getInstance").invoke(null);
+                java.util.Optional<?> mc = (java.util.Optional<?>) fl.getMethod("getModContainer", String.class).invoke(ld, "halplibe");
+                if (mc.isPresent()) {
+                    java.util.Optional<?> p = (java.util.Optional<?>) mc.get().getClass().getMethod("findPath", String.class).invoke(mc.get(), f);
+                    if (p.isPresent()) return java.nio.file.Files.newInputStream((java.nio.file.Path) p.get());
+                }
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { }
+            return null;
+        }
+        ClassNode lib(String n) {
+            if (!n.startsWith("turniplabs/halplibe/")) return null;
+            return libs.computeIfAbsent(n, k -> {
+                ClassLoader cl = Thread.currentThread().getContextClassLoader();
+                if (cl == null) cl = Up.class.getClassLoader();
+                try (java.io.InputStream in = open_lib(cl, k + ".class")) {
+                    if (in == null) return null;
+                    ClassNode c = new ClassNode();
+                    new ClassReader(in.readAllBytes()).accept(c, ClassReader.SKIP_CODE);
+                    return c;
+                } catch (IOException e) { return null; }
+            });
+        }
+
+        boolean kin(String owner, String anc) {
+            Set<String> seen = new HashSet<>();
+            for (String o = owner; o != null && seen.add(o); o = cls(o) == null ? null : cls(o).superName) if (o.equals(anc)) return true;
+            return false;
+        }
+
+        String up_get(FieldInsnNode fi) {
+            if (Live.shim == null) return null;
+            String d = "(Ljava/lang/Object;)" + fi.desc;
+            Set<String> seen = new HashSet<>();
+            for (String o = fi.owner; o != null && seen.add(o); o = cls(o) == null ? null : cls(o).superName) {
+                ClassNode sc = Live.shim.get("openhouse/v7/S" + o.substring(o.lastIndexOf('/') + 1));
+                if (sc != null) for (MethodNode x : sc.methods) if (x.name.equals("up_get_" + fi.name) && x.desc.equals(d) && (x.access & Opcodes.ACC_STATIC) != 0) return sc.name;
+            }
+            return null;
+        }
+        String one_like(String owner, String desc, boolean stat) {
+            String hit = null;
+            Set<String> seen = new HashSet<>();
+            for (String o = owner; o != null && seen.add(o); ) {
+                ClassNode c = cls(o);
+                if (c == null) break;
+                if (!own.containsKey(o)) for (FieldNode f : c.fields) {
+                    if (!f.desc.equals(desc) || (f.access & Opcodes.ACC_PRIVATE) != 0 || ((f.access & Opcodes.ACC_STATIC) != 0) != stat) continue;
+                    if (hit != null) return null;
+                    hit = o + " " + f.name;
+                }
+                o = c.superName;
+            }
+            return hit;
+        }
         boolean has_m(String owner, String name, String desc) {
             if (owner.startsWith("[")) return true;
             Deque<String> todo = new ArrayDeque<>();
@@ -2379,9 +2531,12 @@ public final class Up {
                 ClassNode c = cls(o);
                 if (c == null) {
                     if (o.equals("java/lang/Object")) { if (OBJ_M.contains(name + desc)) return true; continue; }
+
+                    if (o.equals("java/lang/Cloneable") || o.equals("java/io/Serializable")) continue;
                     return true;
                 }
                 for (MethodNode m : c.methods) if (m.name.equals(name) && m.desc.equals(desc)) return true;
+                if (name.equals("<init>")) return false;
                 if (c.superName != null) todo.add(c.superName);
                 todo.addAll(c.interfaces);
             }
@@ -2400,6 +2555,48 @@ public final class Up {
         }
 
         String trimmed(String owner, String name, String desc) {
+            String t = trimmed(owner, name, desc, false);
+            return t != null ? t : trimmed(owner, name, desc, true);
+        }
+
+        String swapped(String owner, String desc) {
+            ClassNode c = cls(owner);
+            if (c == null) return null;
+            Type[] want = Type.getArgumentTypes(desc);
+            String hit = null;
+            for (MethodNode m : c.methods) {
+                if (!m.name.equals("<init>")) continue;
+                Type[] got = Type.getArgumentTypes(m.desc);
+                if (got.length < want.length || got.length > want.length + 2) continue;
+                int same = 0;
+                int conv = 0;
+                for (int i = 0; i < want.length; i++) if (got[i].equals(want[i])) same++; else if (ids(want[i], got[i]) != null) conv++;
+                boolean fits = got.length > want.length ? same + conv >= want.length || place(want, got) != null : (same + conv) * 2 >= got.length && same != got.length;
+                if (!fits) continue;
+                if (hit != null) return null;
+                hit = m.desc;
+            }
+            return hit;
+        }
+
+        static int[] place(Type[] old, Type[] now) {
+            int[] at = new int[old.length];
+            int j = 0;
+            for (int k = 0; k < old.length; k++) {
+                while (j < now.length && !now[j].equals(old[k])) j++;
+                if (j == now.length) return null;
+                at[k] = j++;
+            }
+            return at;
+        }
+
+        static String ids(Type old, Type now) {
+            if (old.getSort() != Type.INT || now.getSort() != Type.OBJECT) return null;
+            if (now.getInternalName().equals("net/minecraft/core/block/Block")) return "block";
+            if (now.getInternalName().equals("net/minecraft/core/world/Dimension")) return "dim";
+            return null;
+        }
+        String trimmed(String owner, String name, String desc, boolean tail) {
             Type[] want = Type.getArgumentTypes(desc);
             Type ret = Type.getReturnType(desc);
             String best = null;
@@ -2412,7 +2609,8 @@ public final class Up {
                     Type[] got = Type.getArgumentTypes(m.desc);
                     if (got.length >= want.length || got.length <= best_n) continue;
                     boolean ok = true;
-                    for (int i = 0; i < got.length && ok; i++) ok = got[i].equals(want[i]);
+                    int off = tail ? want.length - got.length : 0;
+                    for (int i = 0; i < got.length && ok; i++) ok = got[i].equals(want[off + i]);
                     if (ok) { best = m.desc; best_n = got.length; }
                 }
                 if (name.equals("<init>")) break;
@@ -2531,6 +2729,14 @@ public final class Up {
                                 if (put) m.instructions.insertBefore(fi, new TypeInsnNode(Opcodes.CHECKCAST, Type.getType(now).getInternalName()));
                                 fi.desc = now;
                                 narrowed++;
+                            } else if (fi.desc.startsWith("[") && (fi.getOpcode() == Opcodes.GETFIELD || fi.getOpcode() == Opcodes.GETSTATIC) && (now = one_like(fi.owner, fi.desc, fi.getOpcode() == Opcodes.GETSTATIC)) != null) {
+
+                                fi.owner = now.substring(0, now.indexOf(' ')); fi.name = now.substring(now.indexOf(' ') + 1);
+                                narrowed++;
+                            } else if (fi.getOpcode() == Opcodes.GETFIELD && (now = up_get(fi)) != null) {
+
+                                m.instructions.set(fi, new MethodInsnNode(Opcodes.INVOKESTATIC, now, "up_get_" + fi.name, "(Ljava/lang/Object;)" + fi.desc, false));
+                                narrowed++;
                             } else {
                                 InsnList l = new InsnList();
                                 switch (fi.getOpcode()) {
@@ -2554,7 +2760,17 @@ public final class Up {
                         Type[] args = Type.getArgumentTypes(mi.desc);
                         if (t != null) {
                             InsnList l = new InsnList();
-                            for (int k = args.length - 1; k >= Type.getArgumentTypes(t).length; k--) pop(l, args[k]);
+                            Type[] kept = Type.getArgumentTypes(t);
+                            int drop = args.length - kept.length;
+                            boolean head = drop > 0 && kept.length > 0 && !java.util.Arrays.equals(kept, java.util.Arrays.copyOf(args, kept.length));
+                            if (!head) for (int k = args.length - 1; k >= kept.length; k--) pop(l, args[k]);
+                            else {
+
+                                int[] at = new int[kept.length];
+                                for (int k = kept.length - 1; k >= 0; k--) { at[k] = m.maxLocals; m.maxLocals += kept[k].getSize(); l.add(new VarInsnNode(kept[k].getOpcode(Opcodes.ISTORE), at[k])); }
+                                for (int k = drop - 1; k >= 0; k--) pop(l, args[k]);
+                                for (int k = 0; k < kept.length; k++) l.add(new VarInsnNode(kept[k].getOpcode(Opcodes.ILOAD), at[k]));
+                            }
                             m.instructions.insertBefore(mi, l);
                             mi.desc = t;
                             trimmed++;
@@ -2562,12 +2778,45 @@ public final class Up {
                         } else if (!mi.name.equals("<init>")) {
                             InsnList l = new InsnList();
                             for (int k = args.length - 1; k >= 0; k--) pop(l, args[k]);
-                            if (mi.getOpcode() != Opcodes.INVOKESTATIC) l.add(new InsnNode(Opcodes.POP));
-                            push_default(l, Type.getReturnType(mi.desc));
+
+                            boolean self = mi.getOpcode() != Opcodes.INVOKESTATIC && Type.getReturnType(mi.desc).getSort() == Type.OBJECT && kin(mi.owner, Type.getReturnType(mi.desc).getInternalName());
+                            if (!self) {
+                                if (mi.getOpcode() != Opcodes.INVOKESTATIC) l.add(new InsnNode(Opcodes.POP));
+                                push_default(l, Type.getReturnType(mi.desc));
+                            }
                             m.instructions.insertBefore(mi, l);
                             m.instructions.remove(mi);
                             left("method " + mi.owner + "." + mi.name + mi.desc);
                             stubbed = changed = true;
+                        } else if ((t = swapped(mi.owner, mi.desc)) != null) {
+
+                            Type[] now = Type.getArgumentTypes(t);
+                            InsnList l = new InsnList();
+                            int[] at = new int[args.length];
+                            for (int k = args.length - 1; k >= 0; k--) { at[k] = m.maxLocals; m.maxLocals += args[k].getSize(); l.add(new VarInsnNode(args[k].getOpcode(Opcodes.ISTORE), at[k])); }
+                            int[] pl = now.length > args.length ? place(args, now) : null;
+                            if (pl != null && !java.util.Arrays.equals(pl, java.util.stream.IntStream.range(0, args.length).toArray())) {
+
+                                int[] from = new int[now.length];
+                                java.util.Arrays.fill(from, -1);
+                                for (int k = 0; k < args.length; k++) from[pl[k]] = k;
+                                for (int q = 0; q < now.length; q++) {
+                                    if (from[q] >= 0) l.add(new VarInsnNode(args[from[q]].getOpcode(Opcodes.ILOAD), at[from[q]]));
+                                    else push_default(l, now[q]);
+                                }
+                            } else {
+                                for (int k = 0; k < args.length; k++) {
+                                    String id = ids(args[k], now[k]);
+                                    if (now[k].equals(args[k])) l.add(new VarInsnNode(args[k].getOpcode(Opcodes.ILOAD), at[k]));
+                                    else if (id != null) { l.add(new VarInsnNode(Opcodes.ILOAD, at[k])); l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Ids71", id, "(I)" + now[k].getDescriptor(), false)); }
+                                    else push_default(l, now[k]);
+                                }
+                                for (int k = args.length; k < now.length; k++) push_default(l, now[k]);
+                            }
+                            m.instructions.insertBefore(mi, l);
+                            left("constructor " + mi.owner + mi.desc + " -> " + t + " (changed args left empty)");
+                            mi.desc = t;
+                            changed = true;
                         } else left("constructor " + mi.owner + mi.desc + " (kept, it'll throw if it's reached)");
                     }
                 }

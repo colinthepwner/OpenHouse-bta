@@ -249,7 +249,13 @@ public final class OhCrash {
 
     static void section(StringBuilder b, String name, java.util.function.Supplier<String> s) {
         String v;
-        try { v = s.get(); } catch (Throwable t) { v = "(couldn't read: " + t + ")"; }
+        try { v = s.get(); } catch (Throwable t) {
+
+            StringBuilder w = new StringBuilder("(couldn't read: " + t);
+            int k = 0;
+            for (Throwable c = t.getCause(); c != null && c != t && k < 4; c = c.getCause(), k++) w.append(" <- ").append(c);
+            v = w.append(")").toString();
+        }
         if (v == null || v.trim().isEmpty()) return;
         b.append("\n-- ").append(name).append('\n').append(v.trim()).append('\n');
     }
@@ -630,7 +636,9 @@ public final class OhCrash {
 
             "failed here (skipped from now on): ",
 
-            "Fernflower could not be loaded" };
+            "Fernflower could not be loaded",
+
+            "Failed to load ip ban list", "Failed to load ban list", "Failed to load ops list", "Force stop - closing without saving the world" };
 
     static final String[] OWN_QUIET = { "Windows Firewall blocks", "can't reach the room), joining without it",
             "couldn't open a connection to the host for its mods), joining without it", "the room connection isn't running), joining without it",

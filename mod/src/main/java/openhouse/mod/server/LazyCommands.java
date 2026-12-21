@@ -170,15 +170,7 @@ public final class LazyCommands {
 
     static String player(MinecraftServer s, String typed) {
         if (typed == null) return null;
-        String t = typed.toLowerCase(Locale.ROOT);
-        List<String> on = players(s);
-        for (String n : on) if (n.equalsIgnoreCase(t)) return n;
-        String only = null;
-        for (String n : on) if (n.toLowerCase(Locale.ROOT).startsWith(t)) { if (only != null) return null; only = n; }
-        if (only != null) return only;
-        if (t.length() < 3) return null;
-        for (String n : on) if (n.toLowerCase(Locale.ROOT).contains(t)) { if (only != null) return null; only = n; }
-        return only;
+        return openhouse.mod.cmds.fuzz.Who.name(players(s), typed);
     }
 
     static String give(MinecraftServer s, List<String> words) {

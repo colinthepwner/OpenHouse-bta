@@ -10,5 +10,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = WorldRenderer.class, remap = false)
 public abstract class MeshBudgetFrameMixin {
     @Inject(method = "renderWorld", at = @At("HEAD"), require = 0)
-    private void openhouse$frame(float pt, long until, CallbackInfo ci) { MeshBudget.frame(); }
+    private void openhouse$frame(float pt, long until, CallbackInfo ci) { MeshBudget.frame(); openhouse.mod.Gl7Frame.frame(); }
 }
