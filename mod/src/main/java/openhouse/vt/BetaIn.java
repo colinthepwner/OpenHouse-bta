@@ -542,6 +542,8 @@ public final class BetaIn {
             }
         }
 
+        Map<String, ClassNode> fit = BetaOlder.fit(mine, this::say);
+        if (fit != mine) { mine.clear(); mine.putAll(fit); }
         for (String n : new ArrayList<>(mine.keySet())) { patched_screen(n); own_feature(n); }
         List<ClassNode> own = new ArrayList<>();
         Set<String> left = new HashSet<>();
