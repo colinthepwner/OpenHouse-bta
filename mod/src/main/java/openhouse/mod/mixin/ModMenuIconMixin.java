@@ -9,12 +9,18 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo
 @Mixin(targets = "io.github.prospector.modmenu.gui.ModListEntry", remap = false)
 public abstract class ModMenuIconMixin {
     @Shadow @Final protected ModMetadata metadata;
+
+    @Inject(method = "render", at = @At("TAIL"), require = 0)
+    private void openhouse$status(int index, int y, int x, int w, int h, int mx, int my, boolean sel, float delta, CallbackInfo ci) {
+        if (metadata != null) openhouse.mod.ModStatus.draw(metadata.getId(), x, y);
+    }
 
     @Inject(method = "createIcon", at = @At("HEAD"), cancellable = true, require = 0)
     private void openhouse$holiday(CallbackInfoReturnable<java.awt.image.BufferedImage> cir) {

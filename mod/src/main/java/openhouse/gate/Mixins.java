@@ -63,6 +63,10 @@ public final class Mixins implements IMixinConfigPlugin {
         if (mixin.endsWith(".PayloadFullMixin") && (!v7 || net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("halplibe"))) return false;
 
         if (!"71".equals(Gate.copy()) && mixin.endsWith(".ItemStackTagMixin")) return false;
+
+        if ((mixin.endsWith(".PayloadReadMixin") || mixin.endsWith(".PayloadBigMixin")) && !Gate.copy().matches("|7|731")) return false;
+
+        if (mixin.endsWith(".ClientStartLate71Mixin") && (!Gate.copy().matches("7|731|730") || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("halplibe"))) return false;
         if ("173".equals(Gate.copy()) && (mixin.endsWith(".WorldWeatherMixin") || mixin.endsWith(".PlayerLabelMixin") || mixin.endsWith(".AfkLateMixin") || mixin.endsWith(".WorldTypeSunMixin") || mixin.endsWith(".MobRendererAfkMixin") || mixin.endsWith(".ChatCodesMixin") || mixin.endsWith(".TextureFormatMixin") || mixin.endsWith(".EntityShadowMixin") || mixin.endsWith(".EntityFactoryMixin") || mixin.endsWith(".AfkShadowMixin") || mixin.endsWith(".RespawnIdMixin") || mixin.endsWith(".VoiceKeyMixin"))) return false;
         if (!"71".equals(Gate.copy()) && !"72".equals(Gate.copy()) && (mixin.endsWith(".TessVboOffMixin") || mixin.endsWith(".MobSkinVariantMixin") || mixin.endsWith(".PacketCap7xMixin") || mixin.endsWith(".WaterColorClampMixin"))) return false;
 
@@ -75,6 +79,7 @@ public final class Mixins implements IMixinConfigPlugin {
 
         if (Gate.copy().equals("173") && mixin.endsWith(".ScreenSelectServerRoomMixin")) return false;
 
+        if (Gate.copy().equals("173") && (mixin.endsWith(".TreeDropMixin") || mixin.endsWith(".BlockDropMixin"))) return false;
         if (Gate.copy().equals("173") && mixin.endsWith(".OldConnectMixin")) return false;
 
         String k = Speed.key_of(mixin);

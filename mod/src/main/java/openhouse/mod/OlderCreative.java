@@ -16,6 +16,8 @@ public final class OlderCreative {
     private OlderCreative() { }
     private static boolean done;
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("OpenHouse");
+
     public static synchronized void fill(List<ItemStack> list) {
         if (done) return;
         done = true;
@@ -44,8 +46,8 @@ public final class OlderCreative {
             }
             int n = 0;
             for (List<ItemStack> l : by_mod.values()) { CreativeMenuContents.newPage(list); list.addAll(l); n += l.size(); }
-            if (n > 0) OpenHouseMod.LOG.info("creative menu: {} things from {} older mod(s)", n, by_mod.size());
-        } catch (Throwable t) { OpenHouseMod.LOG.warn("couldn't put older mods' things in the creative menu: {}", t.toString()); }
+            if (n > 0) LOG.info("creative menu: {} things from {} older mod(s)", n, by_mod.size());
+        } catch (Throwable t) { LOG.warn("couldn't put older mods' things in the creative menu: {}", t.toString()); }
     }
 
     private static long key(int id, int meta) { return (long) id << 32 | (meta & 0xffffffffL); }

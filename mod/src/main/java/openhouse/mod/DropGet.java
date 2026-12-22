@@ -44,7 +44,10 @@ final class DropGet {
             if (o == null || !"required".equals(str(o, "dependency_type")) || HALPLIBE.equals(pid)) continue;
             take(vid != null ? obj(json(API + "version/" + vid)) : pid != null ? pick(pid, line) : null, gone, dir, added);
         }
+        String mine = line;
         for (String id : new ArrayList<>(gone)) {
+            line = mine;
+            for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(id)) line = o[3];
             for (String q : queries(id)) {
                 if (!gone.contains(id)) break;
                 now = "Looking for " + DropIn.shown(id) + " on Modrinth";
@@ -130,7 +133,7 @@ final class DropGet {
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String n = e.getName();
-                for (String[] o : openhouse.vt.Live.OLD_ID) if (n.startsWith(o[0])) old = o[2];
+                if (n.endsWith(".class") && openhouse.vt.Live.old_of(n) != null) old = openhouse.vt.Live.old_of(n)[2];
                 if (n.equals("fabric.mod.json")) {
                     JsonObject m = obj(parse(new String(z.readAllBytes(), StandardCharsets.UTF_8)));
                     String id = str(m, "id");

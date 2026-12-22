@@ -12,6 +12,7 @@ import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.IincInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
@@ -150,7 +151,7 @@ public final class Up {
             Map.entry(V7 + "BlockTileRot71", V7 + "BlockRot71"), Map.entry(V7 + "BlockVeryRot71", "net/minecraft/core/block/BlockLogicVeryRotatable"),
             Map.entry(V7 + "Cmd71", "java/lang/Object"), Map.entry(V7 + "CmdHandler71", "java/lang/Object"), Map.entry(V7 + "CmdSender71", "java/lang/Object"),
             Map.entry(V7 + "CmdPlayer71", "java/lang/Object"), Map.entry(V7 + "CmdClient71", "java/lang/Object"), Map.entry(V7 + "CmdServer71", "java/lang/Object"),
-            Map.entry(V7 + "CmdError71", "java/lang/RuntimeException"), Map.entry(V7 + "AchPage71", "java/lang/Object"), Map.entry(V7 + "Dyn71", DYN), Map.entry(V7 + "Color71", "java/lang/Object"));
+            Map.entry(V7 + "CmdError71", "java/lang/RuntimeException"), Map.entry(V7 + "AchPage71", "java/lang/Object"), Map.entry(V7 + "Dyn71", DYN), Map.entry(V7 + "Snow71", "net/minecraft/client/render/entity/EntityRendererSprite"), Map.entry(V7 + "Color71", "java/lang/Object"));
     static final Set<String> MADE_M = Set.of("getNewBlockEntity", "setDefaultDirection");
     static ClassNode node73(String n) {
         String up = MADE.get(n);
@@ -611,6 +612,7 @@ public final class Up {
         { "net/minecraft/core/net/command/CommandError", V7 + "CmdError71" },
         { "turniplabs/halplibe/util/achievements/AchievementPage", V7 + "AchPage71" },
         { "org/lwjgl/util/Color", V7 + "Color71" },
+        { "net/minecraft/client/render/entity/SnowballRenderer", V7 + "Snow71" },
         { "org/lwjgl/util/ReadableColor", V7 + "Color71" },
     };
 
@@ -709,7 +711,7 @@ public final class Up {
 
         for (ClassNode c : mine.values()) if ((Vt.BACK || !BMS.equals(c.superName)) && dragonfly(c) && !Vt.BACK) DF71 = true;
         u.sounds(files);
-        for (ClassNode c : mine.values()) u.bridges(c);
+        for (ClassNode c : mine.values()) { u.bridges(c); u.own_init(c); u.server_lits(c); }
         u.narrowed();
         for (ClassNode c : mine.values()) for (MethodNode m : c.methods) { int base = m.maxLocals; u.code(c, m); tidy(m, base); }
         for (ClassNode c : mine.values()) { u.redirects(c); u.terrain_api(c); u.mixin_strings(c); }
@@ -742,6 +744,43 @@ public final class Up {
         u.refmaps(files);
         log.accept("older BTA (" + (v.equals("71") ? "7.1" : "7.2") + ") mod " + modid + " brought up to 7.3: " + u.fixed + " uses moved, " + u.bridged + " methods bridged, " + u.left + " left as they were");
         return write(files);
+    }
+
+    void server_lits(ClassNode c) {
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof LdcInsnNode) || !(((LdcInsnNode) x).cst instanceof Type)) continue;
+            Type t = (Type) ((LdcInsnNode) x).cst;
+            if (t.getSort() != Type.OBJECT || !t.getInternalName().startsWith("net/minecraft/server/entity/player/")) continue;
+            m.instructions.insertBefore(x, new LdcInsnNode(up_type(t.getInternalName()).replace('/', '.')));
+            m.instructions.set(x, new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "lit", "(Ljava/lang/String;)Ljava/lang/Class;", false));
+            fixed++;
+        }
+    }
+
+    void own_init(ClassNode c) {
+        List<String> ts = mix.get(c.name);
+        if (ts == null || ts.isEmpty()) return;
+        for (String t : ts) if (!m73set().contains(cls.getOrDefault(t, t) + " defineSynchedData ()V")) return;
+        for (MethodNode m : c.methods) {
+            if (!m.name.equals("init") || !m.desc.equals("()V") || m.instructions.size() == 0 || (m.access & Opcodes.ACC_STATIC) != 0) continue;
+            if (m.visibleAnnotations != null || m.invisibleAnnotations != null) continue;
+            boolean sup = false;
+            for (AbstractInsnNode x : m.instructions) if (x instanceof MethodInsnNode && x.getOpcode() == Opcodes.INVOKESPECIAL && ((MethodInsnNode) x).name.equals("init")) sup = true;
+            if (sup) continue;
+            for (AbstractInsnNode x : m.instructions) {
+                if (x instanceof VarInsnNode && ((VarInsnNode) x).var > 0) ((VarInsnNode) x).var++;
+                if (x instanceof IincInsnNode) ((IincInsnNode) x).var++;
+            }
+            m.localVariables = null;
+            m.maxLocals++;
+            m.name = "rube$init"; m.desc = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V"; m.signature = null;
+            m.access = Opcodes.ACC_PRIVATE;
+            AnnotationNode in = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Inject;"), at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+            at.values = new ArrayList<>(List.of("value", "TAIL"));
+            in.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of("defineSynchedData()V")), "at", new ArrayList<>(List.of(at)), "remap", false, "require", 0));
+            m.visibleAnnotations = new ArrayList<>(List.of(in));
+            fixed++;
+        }
     }
 
     final Set<String> noises = new HashSet<>();
@@ -912,6 +951,16 @@ public final class Up {
             else for (FieldNode f : c.fields) if (f.name.equals(name) && f.desc.equals(desc)) return true;
         }
         return false;
+    }
+
+    static final String BMOD = "net/minecraft/client/render/block/model/BlockModel";
+    Object[] boxed(String go, String name, String desc) {
+        if (!desc.contains("L" + BLK + ";") || m73(up_type(go), name, up_desc(desc))) return null;
+        String nd = up_desc(desc).replace("L" + BLK + ";", AB);
+        if (!m73(up_type(go), name, nd)) return null;
+        int[] map = new int[Type.getArgumentTypes(desc).length];
+        for (int k = 0; k < map.length; k++) map[k] = k;
+        return new Object[] { name, desc, name, nd, map };
     }
 
     final class Lenient extends SimpleVerifier {
@@ -1244,7 +1293,7 @@ public final class Up {
                     il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "item", "(" + fi.desc + "Ljava/lang/String;)" + fi.desc, false));
                     m.instructions.insert(fi, il);
                 }
-                if (f != null) field(m, fi, f);
+                if (f != null) field(c, m, fi, f);
             } else if (x instanceof TypeInsnNode) {
                 TypeInsnNode t = (TypeInsnNode) x;
                 if (t.getOpcode() == Opcodes.CHECKCAST || t.getOpcode() == Opcodes.INSTANCEOF) {
@@ -1451,6 +1500,15 @@ public final class Up {
         boolean from_old_block = blockish && rr != NONE && (owner.equals(BLK) || modc(owner) != null
                 || !MADE_M.contains(mi.name) && member(owner, mi.name, mi.desc, true) == null && !m73(up_type(owner), mi.name, up_desc(mi.desc)));
         int op = mi.getOpcode();
+
+        if (op == Opcodes.INVOKEVIRTUAL && under(c.name, BMOD) && (owner.equals(BLK) || blocky(owner))) {
+            boolean st = mi.name.equals("setBlockBoundsBasedOnState") && a.length == 4;
+            if (st || mi.name.equals("setBlockBounds") && mi.desc.equals("(DDDDDD)V")) {
+                m.instructions.set(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, H, st ? "based" : "bounds", st ? "(Ljava/lang/Object;Ljava/lang/Object;III)V" : "(Ljava/lang/Object;DDDDDD)V", false));
+                fixed++;
+                return;
+            }
+        }
         String nown = owner, nname = mi.name, ndesc = mi.desc;
         int[] map = null;
         Object[] extra = null;
@@ -1459,6 +1517,7 @@ public final class Up {
         if (!from_old_block && !(owner.equals(BLK) || blocky(owner)) && !mod_declares(owner, mi.name, mi.desc, true)) {
             Object[] e = adapt(owner, mi.name, mi.desc);
             String go = game_owner(owner);
+            if (e == null && go != null) e = boxed(go, mi.name, mi.desc);
             if (e == null && go != null && !m73(up_type(go), mi.name, up_desc(mi.desc))) e = guess(go, mi.name, mi.desc);
             if (e == null && go != null && !m73(up_type(go), mi.name, up_desc(mi.desc))) e = renamed(go, mi.name, mi.desc);
             if (e != null && go != null && !m73(up_type(go), mi.name, up_desc(mi.desc))) { nname = (String) e[2]; ndesc = (String) e[3]; map = (int[]) e[4]; extra = e.length > 5 ? (Object[]) e[5] : null; }
@@ -1491,12 +1550,22 @@ public final class Up {
         Arrays.fill(from, -1);
         if (map == null) for (int k = 0; k < Math.min(a.length, na.length); k++) from[k] = k;
         else for (int k = 0; k < a.length && k < map.length; k++) if (map[k] >= 0) from[map[k]] = k;
+
+        int mbox = -1;
+        if (!stat && recv == null && under(owner, BMOD)) for (int j = 0; j < na.length && mbox < 0; j++) if (from[j] < 0 && na[j].getDescriptor().equals(AB)) {
+            mbox = m.maxLocals++;
+            pre.add(new InsnNode(Opcodes.DUP));
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, "model_box", "(Ljava/lang/Object;)" + AB, false));
+            pre.add(new VarInsnNode(Opcodes.ASTORE, mbox));
+        }
         for (int j = 0; j < na.length; j++) {
             int k = from[j];
+            if (k < 0 && mbox >= 0 && na[j].getDescriptor().equals(AB)) { pre.add(new VarInsnNode(Opcodes.ALOAD, mbox)); continue; }
             if (k < 0) { if (extra != null && j < extra.length && extra[j] != null) pre.add(push(na[j], extra[j])); else pre.add(dflt(na[j])); continue; }
             if (arep[k] == NOBODY) { pre.add(new InsnNode(Opcodes.ACONST_NULL)); continue; }
             pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
-            if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(BLK) && arep[k] == LOGIC) pre.add(to_block());
+            if (na[j].getDescriptor().equals(AB) && a[k].getSort() == Type.OBJECT && (a[k].getInternalName().equals(BLK) || blocky(a[k].getInternalName()))) pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, "box", "(Ljava/lang/Object;)" + AB, false));
+            else if (a[k].getSort() == Type.OBJECT && a[k].getInternalName().equals(BLK) && arep[k] == LOGIC) pre.add(to_block());
             else if (a[k].getSort() == Type.OBJECT && blocky(a[k].getInternalName()) && arep[k] == BLOCK) { pre.add(to_logic()); pre.add(new TypeInsnNode(Opcodes.CHECKCAST, a[k].getInternalName())); }
             else if (map != null) pre.add(conv(a[k], na[j]));
         }
@@ -1801,7 +1870,7 @@ public final class Up {
 
     static final Set<String> SHUT = Set.of("id", "key", "blockMaterial");
 
-    void field(MethodNode m, FieldInsnNode fi, Frame<BasicValue> f) {
+    void field(ClassNode c, MethodNode m, FieldInsnNode fi, Frame<BasicValue> f) {
         int op = fi.getOpcode();
         if (op == Opcodes.PUTFIELD || op == Opcodes.PUTSTATIC) {
 
@@ -1819,8 +1888,11 @@ public final class Up {
         else if (get && fi.name.equals("key") && fi.desc.equals("Ljava/lang/String;")) l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, own73, "getKey", "()Ljava/lang/String;", false));
         else if (BOUNDS.contains(fi.name) && fi.desc.equals("D")) {
             if (get) {
-                if (rr == BLOCK) l.add(to_logic());
-                l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, BL, "getBoundsRaw", "()L" + AABB + ";", false));
+                if (under(c.name, BMOD)) l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, H, "box", "(Ljava/lang/Object;)" + AB, false));
+                else {
+                    if (rr == BLOCK) l.add(to_logic());
+                    l.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, BL, "getBoundsRaw", "()L" + AABB + ";", false));
+                }
                 l.add(new FieldInsnNode(Opcodes.GETFIELD, AABB, fi.name, "D"));
             } else {
                 l.add(new LdcInsnNode(new ArrayList<>(Arrays.asList("minX", "minY", "minZ", "maxX", "maxY", "maxZ")).indexOf(fi.name)));
@@ -1983,6 +2055,14 @@ public final class Up {
             m.instructions.insertBefore(mi, new LdcInsnNode(modid));
             mi.desc = mi.desc.replace(")V", "Ljava/lang/String;)V");
             mi.owner = HL3; mi.itf = false;
+            fixed++;
+            return true;
+        }
+
+        if (mi.getOpcode() == Opcodes.INVOKESTATIC && mi.owner.equals("turniplabs/halplibe/helper/ArmorHelper") && mi.name.equals("createArmorMaterial") && mi.desc.startsWith("(Ljava/lang/String;IFFFF)")) {
+            m.instructions.insertBefore(mi, new LdcInsnNode(modid));
+            mi.desc = mi.desc.replace(")", "Ljava/lang/String;)");
+            mi.owner = O71; mi.name = "armor"; mi.itf = false;
             fixed++;
             return true;
         }

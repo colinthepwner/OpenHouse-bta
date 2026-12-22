@@ -16,9 +16,12 @@ public final class LangGuess {
             "sound", "subtitles", "world", "worldtype", "gamerule", "mob", "painting", "flag", "armor"));
     static final Set<String> NOT_WORDS = new HashSet<>(Arrays.asList("name", "title", "label", "minecraft", "bta", "core"));
     static final Set<String> DESCS = new HashSet<>(Arrays.asList("desc", "description", "tooltip", "tip", "lore", "info", "hint", "help"));
+
+    static final Set<String> SCREENS = new HashSet<>(Arrays.asList("gui", "container", "key", "category", "options", "command"));
     static final Set<String> SMALL = new HashSet<>(Arrays.asList("a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor",
             "of", "on", "onto", "or", "over", "per", "the", "to", "up", "via", "vs", "with"));
     static final Set<String> ROMAN = new HashSet<>(Arrays.asList("ii", "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii"));
+    static final String NONE = "\0";
     static final ConcurrentHashMap<String, String> seen = new ConcurrentHashMap<>();
 
     public static String guess(String key) {
@@ -26,9 +29,9 @@ public final class LangGuess {
 
         if (key.startsWith("gui.openhouse.") || key.startsWith("openhouse.")) return null;
         String had = seen.get(key);
-        if (had != null) return had.isEmpty() ? null : had;
+        if (had != null) return had.equals(NONE) ? null : had;
         String g = work(key);
-        if (seen.size() < 10000) seen.put(key, g == null ? "" : g);
+        if (seen.size() < 10000) seen.put(key, g == null ? NONE : g);
         return g;
     }
 
@@ -40,7 +43,7 @@ public final class LangGuess {
         for (String x : seg) if (!x.isEmpty()) s.add(x);
         if (s.size() < 2) return null;
         String first = s.get(0).toLowerCase(Locale.ROOT), last = s.get(s.size() - 1).toLowerCase(Locale.ROOT);
-        if (DESCS.contains(last)) return null;
+        if (DESCS.contains(last) && (last.startsWith("desc") || !SCREENS.contains(first))) return "";
         if (!key.matches(".*[A-Za-z].*")) return null;
 
         if (KINDS.contains(first)) s.remove(0);

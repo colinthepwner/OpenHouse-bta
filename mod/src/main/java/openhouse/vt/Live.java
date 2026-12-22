@@ -118,9 +118,19 @@ public final class Live {
         }
         return any ? Up.write(fs) : jar;
     }
+
+    private static byte[] late_client(byte[] jar) throws IOException {
+        Map<String, byte[]> fs = Up.read(jar);
+        byte[] j = fs.get("fabric.mod.json");
+        if (j == null) return jar;
+        String s = new String(j, StandardCharsets.UTF_8), t = s.replaceFirst("\"client\"(\\s*:\\s*\\[)", "\"openhouse_client71\"$1");
+        if (t.equals(s)) return jar;
+        fs.put("fabric.mod.json", t.getBytes(StandardCharsets.UTF_8));
+        return Up.write(fs);
+    }
     private static byte[] up(byte[] raw, String sv, String id, Consumer<String> log) throws IOException {
         byte[] up = Up.run(raw, sv, id, log);
-        if (COPY.equals("8")) return up;
+        if (COPY.equals("8")) return late_client(up);
 
         return Up.fit73(Up.write(remap_jar(up, new Remapper() {
             @Override public String map(String n) {
@@ -634,6 +644,8 @@ public final class Live {
 
     private static boolean old_could(Map<String, ClassNode> mine, String owner, String name, String desc, boolean method) {
         if (!old_known()) return true;
+
+        if (!method && (owner.equals("net/minecraft/core/block/Block") || owner.equals("net/minecraft/core/item/Item")) && (desc.equals("Lnet/minecraft/core/block/Block;") || desc.equals("Lnet/minecraft/core/item/Item;"))) return true;
         java.util.ArrayDeque<String> q = new java.util.ArrayDeque<>();
         Set<String> seen = new HashSet<>();
         q.add(owner);
@@ -869,24 +881,62 @@ public final class Live {
         return any ? zip(m) : jar;
     }
 
-    public static final String[][] OLD_ID = { { "useless/dragonfly/", "dragonfly", "dragonfly71", "7.1" } };
+    public static final String[][] OLD_ID = { { "useless/dragonfly/", "dragonfly", "dragonfly71", "7.1" },
+        { "org/useless/dragonfly/model/ org/useless/dragonfly/helper/ org/useless/dragonfly/utilities/ org/useless/dragonfly/debug/ org/useless/dragonfly/mixins/mixin/ org/useless/dragonfly/DragonFly",
+            "dragonfly", "dragonfly72", "7.2" } };
+
+    public static String[] old_of(String cls) {
+        for (String[] w : Vt.OWN_COPY) if (cls.startsWith(w[1])) cls = w[0] + cls.substring(w[1].length());
+        for (String[] o : OLD_ID) if (old_of(o, cls)) return o;
+        return null;
+    }
+    private static boolean old_of(String[] o, String cls) {
+        for (String p : o[0].split(" ")) if (cls.startsWith(p)) return true;
+        return false;
+    }
     static byte[] old_id(byte[] jar) throws IOException {
-        if (COPY.equals("8") || COPY.equals("7")) for (String[] o : OLD_ID) jar = old_id(jar, o);
+        if (COPY.equals("8") || COPY.equals("7")) {
+            for (String[] o : OLD_ID) jar = old_id(jar, o);
+            jar = unused(jar);
+        }
         return jar;
+    }
+
+    static byte[] unused(byte[] jar) throws IOException {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        boolean any = false, uses = false;
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                if (e.isDirectory()) continue;
+                byte[] b = z.readAllBytes();
+                String n = e.getName();
+                if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) { byte[] in = unused(b); any |= in != b; b = in; }
+                else if (n.endsWith(".class")) uses |= new String(b, StandardCharsets.ISO_8859_1).contains("useless/dragonfly/");
+                m.put(n, b);
+            }
+        }
+        byte[] j = m.get("fabric.mod.json");
+        if (!uses && j != null) {
+            String t = new String(j, StandardCharsets.UTF_8), was = t;
+            String dep = "\"" + OLD_ID[0][1] + "\"\\s*:\\s*(\"[^\"]*\"|\\[[^\\]]*\\])";
+            t = t.replaceAll(",\\s*" + dep, "").replaceAll(dep + "\\s*,?", "");
+            if (!t.equals(was)) { m.put("fabric.mod.json", t.getBytes(StandardCharsets.UTF_8)); any = true; }
+        }
+        return any ? zip(m) : jar;
     }
     private static byte[] old_id(byte[] jar, String[] o) throws IOException {
         Map<String, byte[]> m = new LinkedHashMap<>();
         boolean it = false, any = false;
         boolean[] on = new boolean[1];
-        Remapper look = new Remapper() { @Override public String map(String n) { on[0] |= n.startsWith(o[0]); return n; } };
+        Remapper look = new Remapper() { @Override public String map(String n) { on[0] |= old_of(n) == o; return n; } };
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 if (e.isDirectory()) continue;
                 byte[] b = z.readAllBytes();
                 String n = e.getName();
                 if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) { byte[] in = old_id(b, o); any |= in != b; b = in; }
-                else if (n.endsWith(".class") && !n.startsWith("META-INF/") && new String(b, StandardCharsets.ISO_8859_1).contains(o[0])) {
-                    it |= n.startsWith(o[0]);
+                else if (n.endsWith(".class") && !n.startsWith("META-INF/") && new String(b, StandardCharsets.ISO_8859_1).contains("useless/dragonfly/")) {
+                    it |= old_of(n) == o;
                     new ClassReader(b).accept(new ClassRemapper(new ClassNode(), look), 0);
                 }
                 m.put(n, b);
@@ -939,7 +989,7 @@ public final class Live {
 
         if (!Up.DF71) return false;
         for (File f : pack_jars) if (f.isFile()) try (ZipFile z = new ZipFile(f)) {
-            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) if (e.nextElement().getName().startsWith("org/useless/dragonfly/")) return false;
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) if (e.nextElement().getName().startsWith("org/useless/dragonfly/models/")) return false;
         } catch (IOException ignored) { }
         return true;
     }
@@ -965,7 +1015,7 @@ public final class Live {
 
     public static String pack_id(String id, File jar) {
         for (String[] o : OLD_ID) if (o[1].equals(id)) try (ZipFile z = new ZipFile(jar)) {
-            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) if (e.nextElement().getName().startsWith(o[0])) return o[2];
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) if (old_of(e.nextElement().getName()) == o) return o[2];
         } catch (IOException ignored) { }
         return id;
     }

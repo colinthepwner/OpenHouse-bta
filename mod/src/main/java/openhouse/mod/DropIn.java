@@ -467,7 +467,7 @@ final class DropIn {
             List<String> gone = new ArrayList<>();
             if (dep != null) for (String id : dep.keySet()) if (!have.contains(id)) gone.add(id);
 
-            if (dropped(e.getKey())) gone.addAll(class_needs(new File(pack, e.getKey()), e.getValue(), classes));
+            if (dropped(e.getKey())) for (String g : class_needs(new File(pack, e.getKey()), e.getValue(), classes)) if (!gone.contains(g)) gone.add(g);
             if (gone.isEmpty()) continue;
             String name = openhouse.Json.str(e.getValue().get("name"));
             List<String> say = new ArrayList<>();
@@ -542,7 +542,7 @@ final class DropIn {
                 Set<String> refs = new HashSet<>();
                 if (!uses(b, refs, classes, cl)) continue;
                 for (String ref : refs) {
-                    if (classes.contains(ref) || ref.startsWith("net/minecraft/") || ref.startsWith("com/mojang/") || ref.startsWith("openhouse/") || ref.startsWith("rube7/")) continue;
+                    if (classes.contains(ref) || ref.startsWith("net/minecraft/") || ref.startsWith("com/mojang/") || ref.startsWith("openhouse/") || ref.startsWith("rube7/") || lib_id(ref) != null) continue;
 
                     boolean libs = false;
                     for (String lp : LIB_PREFIX) libs |= ref.startsWith(lp);
@@ -553,6 +553,7 @@ final class DropIn {
                     lost.computeIfAbsent(root(ref), k -> new java.util.TreeSet<>()).add(ref);
                 }
             }
+            for (String id : lib_needs(z, roots, classes)) if (!optional.contains(id.startsWith("dragonfly") ? "dragonfly" : id)) out.add(id);
 
             for (Set<String> l : lost.values()) {
                 String g = guess(shared(l));
@@ -561,6 +562,32 @@ final class DropIn {
                 if (guesses.add(g)) out.add(g + "@" + String.join(",", l));
             }
         } catch (Exception ignored) { }
+        return out;
+    }
+
+    static String lib_id(String cls) {
+        String[] o = openhouse.vt.Live.old_of(cls);
+        if (o != null) return o[2];
+        for (String[] w : openhouse.vt.Vt.OWN_COPY) if (cls.startsWith(w[0] + "dragonfly/") || cls.startsWith(w[1] + "dragonfly/")) return w[2];
+        return null;
+    }
+
+    static Set<String> lib_needs(java.util.zip.ZipFile z, Set<String> roots, Set<String> classes) {
+        Set<String> out = new java.util.TreeSet<>(), have = new HashSet<>(), seen = new HashSet<>(roots);
+        for (String c : classes) { String id = lib_id(c); if (id != null) have.add(id); }
+        java.util.ArrayDeque<String> q = new java.util.ArrayDeque<>(roots);
+        while (!q.isEmpty()) {
+            java.util.zip.ZipEntry ce = z.getEntry(q.poll() + ".class");
+            if (ce == null) continue;
+            Set<String> refs = new HashSet<>();
+            try (java.io.InputStream in = z.getInputStream(ce)) { if (!uses(in.readAllBytes(), refs, classes, DropIn.class.getClassLoader())) continue; }
+            catch (Exception e) { continue; }
+            for (String r : refs) {
+                String id = lib_id(r);
+                if (id == null) { if (!classes.isEmpty() && z.getEntry(r + ".class") != null && seen.add(r)) q.add(r); }
+                else if (!have.contains(id) && DropIn.class.getClassLoader().getResource(r + ".class") == null) out.add(id);
+            }
+        }
         return out;
     }
 
@@ -659,7 +686,7 @@ final class DropIn {
     }
 
     static String said(String need) {
-        for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(need) || need.contains("@" + o[0])) return o[1] + " for BTA " + o[3];
+        for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(need)) return o[1] + " for BTA " + o[3];
         return shown(need);
     }
 

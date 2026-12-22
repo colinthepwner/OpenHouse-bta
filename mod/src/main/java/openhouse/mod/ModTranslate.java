@@ -207,6 +207,7 @@ final class ModTranslate {
                 try { res = openhouse.vt.Live.mod(orig(pack, m.file), tmp, game, s -> OpenHouseMod.LOG.info(s)); }
                 catch (Exception | LinkageError e) { HookFeed.mod(shown, null); throw e; }
                 HookFeed.mod(shown, res.hooks);
+                ModStatus.note(tmp, res.hooks);
                 step++;
             }
             HookFeed.all_in();

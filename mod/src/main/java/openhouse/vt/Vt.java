@@ -727,6 +727,7 @@ public class Vt {
             }
             if (!e.getKey().endsWith(".class")) continue;
             e.setValue(clazz(e.getValue()));
+            if (!BACK && e.getKey().startsWith("turniplabs/halplibe/")) e.setValue(Hl5.old(e.getValue(), this));
         }
         if (!adapters.isEmpty() || !stubs.isEmpty() || !hold_fields.isEmpty()) files.put(gen_class + ".class", gen());
         for (Map.Entry<String, byte[]> e : op_classes.entrySet()) files.put(e.getKey() + ".class", e.getValue());
@@ -783,16 +784,31 @@ public class Vt {
                     new ClassReader(cb).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
                     String whole = null;
                     for (String d : dead) if (d.startsWith(cn + ": ")) { whole = d.substring(cn.length() + 2); break; }
-                    String shown = cn.substring(cn.lastIndexOf('/') + 1);
+                    String shown = cn.substring(cn.lastIndexOf('/') + 1), into = hooks_into(c);
                     for (MethodNode m : c.methods) {
-                        if (!is_hook(m)) continue;
+
+                        if (!is_hook(m) && (whole != null || dead.stream().noneMatch(d -> d.startsWith(cn + "." + m.name + ": ") && !d.endsWith(": release does it itself"))
+                                || c.methods.stream().anyMatch(q -> q.name.startsWith(m.name + "$") && q.name.length() == m.name.length() + 3 && is_hook(q)))) continue;
                         String why = whole;
                         if (why == null) for (String d : dead) if (d.startsWith(cn + "." + m.name + ": ")) { why = d.substring(cn.length() + m.name.length() + 3); break; }
-                        hooks.add(new String[] { shown + "." + m.name, why, why == null ? maybe.get(cn + "." + m.name) : null });
+                        hooks.add(new String[] { shown + "." + m.name, why, why == null ? maybe.get(cn + "." + m.name) : null, into });
                     }
                 }
             }
         }
+    }
+
+    static String hooks_into(ClassNode c) {
+        for (List<AnnotationNode> l : java.util.Arrays.asList(c.visibleAnnotations, c.invisibleAnnotations)) {
+            if (l == null) continue;
+            for (AnnotationNode a : l) {
+                if (!a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") || a.values == null) continue;
+                for (int i = 0; i + 1 < a.values.size(); i += 2)
+                    if (a.values.get(i + 1) instanceof List<?> v && !v.isEmpty() && (a.values.get(i).equals("value") || a.values.get(i).equals("targets")))
+                        return v.get(0) instanceof Type t ? t.getInternalName() : String.valueOf(v.get(0)).replace('.', '/');
+            }
+        }
+        return "";
     }
     static boolean is_hook(MethodNode m) {
         for (List<AnnotationNode> l : java.util.Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
@@ -3448,6 +3464,7 @@ public class Vt {
         JDK_CALLS.put("java/nio/file/FileSystems.newFileSystem(Ljava/net/URI;Ljava/util/Map;)Ljava/nio/file/FileSystem;", "openhouse/v7/Jdk");
 
         JDK_CALLS.put("net/minecraft/core/lang/I18n.initialize(Ljava/lang/String;)V", "openhouse/v7/Lang");
+        JDK_CALLS.put("net/minecraft/core/lang/I18n.getInstance()Lnet/minecraft/core/lang/I18n;", "openhouse/v7/Lang");
         JDK_CALLS.put("java/nio/file/FileSystems.newFileSystem(Ljava/net/URI;Ljava/util/Map;Ljava/lang/ClassLoader;)Ljava/nio/file/FileSystem;", "openhouse/v7/Jdk");
     }
 
@@ -3606,6 +3623,8 @@ public class Vt {
 
         boolean shim_own = cur_class != null && cur_class.startsWith("openhouse/v7/");
         String jdk = !shim_own && x.getOpcode() == Opcodes.INVOKESTATIC ? JDK_CALLS.get(x.owner + "." + x.name + x.desc) : null;
+
+        if (jdk != null && x.name.equals("getInstance") && cur_class != null && cur_class.startsWith("openhouse/")) jdk = null;
         if (jdk != null) { x.owner = jdk; x.itf = false; rewired++; return; }
         if (x.getOpcode() == Opcodes.INVOKESTATIC && x.owner.startsWith("org/lwjgl/opengl/") && gl_call(x)) { rewired++; return; }
 
@@ -5175,6 +5194,9 @@ public class Vt {
             x.owner = go;
         }
         if (!known_class(x.owner)) {
+
+            ClassNode gs = x.getOpcode() == Opcodes.GETSTATIC ? shim.get("openhouse/v7/S" + x.owner.substring(x.owner.lastIndexOf('/') + 1)) : null;
+            if (gs != null) for (MethodNode m : gs.methods) if (m.name.equals("get_" + x.name) && m.desc.equals("()" + x.desc)) { rewired++; return new MethodInsnNode(Opcodes.INVOKESTATIC, gs.name, m.name, m.desc, false); }
             AbstractInsnNode cs = constant(x);
             if (cs != null) return cs;
             AbstractInsnNode fo = fuzzy_owner_field(x);
@@ -9071,6 +9093,9 @@ public class Vt {
             for (String o = cur_class; o != null && g7.containsKey(o); o = g7.get(o).superName)
                 for (FieldNode t : g7.get(o).fields) if (t.desc.equals(f.desc) && ((t.access & Opcodes.ACC_STATIC) != 0) == stat) { only = t; n++; }
             String rn = n == 1 ? null : renamed_field(g7, cur_class, f.name, f.desc, stat);
+
+            String to = n == 1 ? only.name : rn;
+            if (to != null) for (FieldNode o : c.fields) if (o != f && o.name.equals(to) && o.desc.equals(f.desc)) { n = 0; rn = null; }
             if (n == 1) { renamed.put(f.name + " " + f.desc, only.name); f.name = only.name; rewired++; }
             else if (rn != null) { renamed.put(f.name + " " + f.desc, rn); f.name = rn; rewired++; }
             else if (retyped_shadow(c, f, stat)) rewired++;
