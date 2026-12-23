@@ -485,6 +485,12 @@ public final class BetaIn {
         return n.isEmpty() ? "mod" : n.length() > 40 ? n.substring(0, 40) : n;
     }
 
+    public static final String STATUS = "openhouse-status.txt";
+    String status() {
+        StringBuilder s = new StringBuilder();
+        if (jar != null) for (String[] t : jar.tally) s.append(t[0]).append('\t').append(t[1]).append('\t').append(t[2]).append('\n');
+        return s.toString();
+    }
     final String id, pkg;
     final Consumer<String> log;
     final Map<String, ClassNode> mine = new LinkedHashMap<>();
@@ -534,6 +540,8 @@ public final class BetaIn {
                 byte[] d = z.readAllBytes();
                 String n = e.getName();
                 if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith("MANIFEST.MF"))) continue;
+
+                if (n.equals("module-info.class") || n.startsWith("org/objectweb/asm/") || n.startsWith("org/spongepowered/asm/")) continue;
                 if (n.endsWith(".class")) {
                     ClassNode c = new ClassNode();
                     new ClassReader(d).accept(c, 0);
@@ -696,6 +704,7 @@ public final class BetaIn {
         if (jar != null) jar.out(out);
         out.put("fabric.mod.json", mod_json(mods).getBytes(StandardCharsets.UTF_8));
         BetaSet.needs(this);
+        out.put(STATUS, status().getBytes(StandardCharsets.UTF_8));
         log.accept("beta mod " + id + ": " + mine.size() + " classes, " + mods.size() + " mod" + (mods.size() == 1 ? "" : "s") + ", "
             + n_gap + " gaps" + (gone.isEmpty() ? "" : ", " + gone.size() + " classes beta had and this hasn't (" + String.join(" ", gone.keySet()) + ")"));
         for (String s : said) log.accept("  " + s);

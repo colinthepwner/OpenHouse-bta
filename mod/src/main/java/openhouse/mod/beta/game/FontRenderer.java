@@ -5,10 +5,10 @@ import openhouse.mod.beta.Pen;
 public class FontRenderer {
     public FontRenderer() { }
     public FontRenderer(GameSettings gs, String sheet, RenderEngine re) { }
-    public void drawStringWithShadow(String s, int x, int y, int c) { if (s != null) Pen.P.text(s, x, y, c, true); }
-    public void drawString(String s, int x, int y, int c) { if (s != null) Pen.P.text(s, x, y, c, false); }
-    public void renderString(String s, int x, int y, int c, boolean shade) { if (s != null) Pen.P.text(s, x, y, shade ? (c & 0xFCFCFC) >> 2 : c, false); }
-    public int getStringWidth(String s) { return s == null ? 0 : Pen.P.width(s); }
+    public void drawStringWithShadow(String s, int x, int y, int c) { if (s != null) Pen.P.text(openhouse.mod.beta.Beta.hues(s), x, y, c, true); }
+    public void drawString(String s, int x, int y, int c) { if (s != null) Pen.P.text(openhouse.mod.beta.Beta.hues(s), x, y, c, false); }
+    public void renderString(String s, int x, int y, int c, boolean shade) { if (s != null) Pen.P.text(openhouse.mod.beta.Beta.hues(s), x, y, shade ? (c & 0xFCFCFC) >> 2 : c, false); }
+    public int getStringWidth(String s) { return s == null ? 0 : Pen.P.width(openhouse.mod.beta.Beta.hues(s)); }
 
     public void method_1904(String s, int x, int y, int w, int c) { for (String l : lines(s, w)) { drawString(l, x, y, c); y += 8; } }
 

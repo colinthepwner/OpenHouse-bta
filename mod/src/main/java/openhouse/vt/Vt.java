@@ -2542,9 +2542,17 @@ public class Vt {
             for (MethodNode e : shim.get(o).methods) if (e.name.equals(x.name) && e.desc.equals(x.desc)) return false;
             o = shim.get(o).superName;
         }
+
+        String sh7 = BACK && o != null && shim.containsKey(o) && !g7.containsKey(o) && !Up.MADE.containsKey(o) ? o : null;
+        for (int q = 0; q < 9 && sh7 != null && o != null && shim.containsKey(o) && !g7.containsKey(o); q++) o = shim.get(o).superName;
         if (o == null || !g7.containsKey(o)) return false;
         Fwd w = fwd_of(ancestors(o), x.name, x.desc);
         if (w == null) return false;
+        if (sh7 != null) {
+            boolean f = false, g = false;
+            for (MethodNode e : shim.get(sh7).methods) { f |= e.name.equals(x.name) && e.desc.equals(x.desc); g |= e.name.equals(w.g_name) && e.desc.equals(w.g_desc); }
+            if (w.hook || !f || !g) return false;
+        }
         Type[] fa = Type.getArgumentTypes(x.desc), ga = Type.getArgumentTypes(w.g_desc);
         if (w.hook) {
 

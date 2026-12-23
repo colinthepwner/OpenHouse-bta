@@ -24,3 +24,24 @@ ModSettings GuiAPI
 mod_ModSettings GuiAPI
 mod_GuiAPI GuiAPI
 AudioMod AudioMod
+GuiModScreen GuiAPI
+GuiWidgetScreen GuiAPI
+ModAction GuiAPI
+ModSettingScreen GuiAPI
+Setting GuiAPI
+SettingBoolean GuiAPI
+SettingInt GuiAPI
+SettingFloat GuiAPI
+SettingKey GuiAPI
+SettingMulti GuiAPI
+SettingText GuiAPI
+IItemTexture ItemSpriteAPI
+ScotTools ScotTools
+CanHarvest ScotTools
+ItemCustomTool ScotTools
+ItemCustomAxe ScotTools
+ItemCustomHoe ScotTools
+ItemCustomPickaxe ScotTools
+ItemCustomSpade ScotTools
+ItemCustomSword ScotTools
+ModelRendererTurbo Turbo Model Thingy

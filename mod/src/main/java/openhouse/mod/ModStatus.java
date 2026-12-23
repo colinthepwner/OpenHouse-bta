@@ -23,10 +23,11 @@ import net.minecraft.client.gui.Screen;
 public final class ModStatus {
     private ModStatus() { }
 
-    static final String FILE = "openhouse-status.txt";
+    static final String FILE = openhouse.vt.BetaIn.STATUS;
     static final int OK = 0, SOME = 1, MOST = 2, DEAD = 3;
 
     static void note(File jar, List<String[]> hooks) {
+        if (hooks.isEmpty() && SortPre.has(jar, FILE)) return;
         StringBuilder b = new StringBuilder();
         Set<String> live = new HashSet<>();
         for (String[] h : hooks) if (h[1] == null) live.add(h[0].substring(h[0].lastIndexOf('.')).replaceAll("\\$[a-z]8$", ""));
@@ -58,6 +59,7 @@ public final class ModStatus {
         int all, bad, broke, kind;
         boolean dead;
         Set<String> classes;
+        String needs;
         String tip = "";
         Of(ModContainer mod) { this.mod = mod; }
     }
@@ -75,7 +77,12 @@ public final class ModStatus {
             said_was = said.size();
             for (Of o : mods.values()) { o.broke = 0; o.dead = false; o.off.keySet().removeIf(k -> k.startsWith("!")); }
             for (String s : new ArrayList<>(said)) if (s.startsWith("hook ")) broke(s.substring(5));
-            for (Of o : mods.values()) sum(o);
+            for (Map.Entry<String, Of> e : mods.entrySet()) {
+                Boolean b = e.getKey().startsWith("beta_") ? openhouse.mod.beta.ml.Boot.BROKE.get(e.getKey().substring(5)) : null;
+                if (b != null) e.getValue().needs = openhouse.mod.beta.ml.Boot.NEEDS.get(e.getKey().substring(5));
+                if (b != null) { if (b) e.getValue().broke++; else e.getValue().dead = true; }
+                sum(e.getValue());
+            }
         }
         return mods.get(id);
     }
@@ -87,6 +94,7 @@ public final class ModStatus {
         for (String l : new String(Files.readAllBytes(f), StandardCharsets.UTF_8).split("\n")) {
             String[] p = l.split("\t", -1);
             if (p.length < 3) continue;
+            if (p[2].indexOf('/') > 0) p[2] = part(p[2]);
             o.all++;
             o.part.put(p[1], p[2]);
             if (!p[0].equals("-")) continue;
@@ -128,6 +136,7 @@ public final class ModStatus {
         int gone = o.bad + o.broke;
         o.kind = o.dead ? DEAD : gone == 0 ? OK : o.bad >= 3 && o.bad * 2 >= o.all ? MOST : SOME;
         o.tip = t(o.kind == DEAD ? "dead" : o.kind == MOST ? "most" : o.kind == SOME ? "some" : "ok");
+        if (o.needs != null) o.tip = net.minecraft.core.lang.I18n.getInstance().translateKeyAndFormat("gui.openhouse.status.needs", o.needs);
         if (o.kind == OK || o.kind == DEAD) return;
         Map<String, Integer> n = new HashMap<>();
         o.off.forEach((k, v) -> n.merge(k.startsWith("!") ? k.substring(1) : k, v, Integer::sum));

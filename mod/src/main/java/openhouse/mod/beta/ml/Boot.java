@@ -92,7 +92,11 @@ public final class Boot {
         return null;
     }
 
+    public static final Map<String, Boolean> BROKE = Collections.synchronizedMap(new HashMap<>());
+
+    public static final Map<String, String> NEEDS = Collections.synchronizedMap(new java.util.TreeMap<>());
     static void start(String id, String[] classes, ClassLoader cl) {
+        int good = 0, bad = 0;
         String was = Beta.mod;
         Beta.mod = id;
         Beta.sounds_of(id, cl);
@@ -106,7 +110,9 @@ public final class Boot {
                     ModLoader.props(k);
                     Object o = k.getDeclaredConstructor().newInstance();
                     if (o instanceof BaseMod) { ModLoader.add((BaseMod) o, id); Beta.log("loaded " + o); }
+                    good++;
                 } catch (Throwable t) {
+                    bad++;
                     Throwable r = t;
                     while ((r instanceof java.lang.reflect.InvocationTargetException || r instanceof ExceptionInInitializerError) && r.getCause() != null) r = r.getCause();
                     StringBuilder at = new StringBuilder();
@@ -114,12 +120,13 @@ public final class Boot {
                     for (int k = 0; k < st.length && k < 5; k++) at.append("\n    at ").append(st[k]);
                     if (r instanceof NoClassDefFoundError || r instanceof ClassNotFoundException) {
                         String gone = String.valueOf(r.getMessage()).replace('/', '.'), lib = openhouse.vt.BetaSet.whose(gone);
-                        if (!lib.equals(gone)) { Beta.log(c + " needs " + lib + ", which isn't there (or didn't load): it stays off"); continue; }
+                        if (!lib.equals(gone)) { NEEDS.put(id, lib); Beta.log(c + " needs " + lib + ", which isn't there (or didn't load): it stays off"); continue; }
                     }
                     Beta.log("couldn't load " + c + " (" + id + "): " + r + at);
                     r.printStackTrace();
                 }
             }
+            if (bad > 0) BROKE.put(id, good > 0);
             openhouse.mod.beta.Turns.load(id, cl, ModLoader.mods());
             openhouse.mod.beta.Pops.load(id, cl);
             openhouse.mod.beta.jar.JarRun.late(id);

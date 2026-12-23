@@ -45,6 +45,7 @@ final class BetaJar {
     final Map<String, FieldNode> add_f = new LinkedHashMap<>();
     final Set<String> edits = new java.util.LinkedHashSet<>(), targets = new TreeSet<>();
     int want, done;
+    final List<String[]> tally = new ArrayList<>();
     final Map<String, Integer> why = new TreeMap<>();
 
     BetaJar(BetaIn b) { this.b = b; }
@@ -213,6 +214,13 @@ final class BetaJar {
     }
 
     void carry(ClassNode c) {
+        int d = done, w = want;
+        carry_(c);
+        String h = heir(c.name);
+        d = done - d; w = want - w;
+        for (int i = 0; i < w; i++) tally.add(new String[] { i < d ? "+" : "-", mcp(c.name) + ".#" + (tally.size() + 1), h == null ? "" : h });
+    }
+    void carry_(ClassNode c) {
         ClassNode m = mirror.get(c.name);
         String heir = heir(c.name);
         Sh s = shapes().get(c.name);

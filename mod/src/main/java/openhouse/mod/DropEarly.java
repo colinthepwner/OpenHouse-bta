@@ -87,6 +87,7 @@ final class DropEarly {
         UpdateSplash.hide();
         Plink.drain(1500);
 
+        SortPre.swapping = true;
         System.exit(0);
     }
 }

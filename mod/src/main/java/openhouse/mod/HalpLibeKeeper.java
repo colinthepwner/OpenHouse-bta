@@ -284,6 +284,7 @@ public final class HalpLibeKeeper {
         cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.halplibe=tried");
         new ProcessBuilder(cmd).directory(new File(System.getProperty("user.dir"))).redirectErrorStream(true)
                 .redirectOutput(new File(OpenHouseMod.dataDir(), "restart.log")).start();
+        SortPre.swapping = true;
         System.exit(0);
     }
 
@@ -330,6 +331,7 @@ public final class HalpLibeKeeper {
                 old.getAbsolutePath(), neu.getAbsolutePath(), "--"));
         cmd.addAll(again);
         new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(OpenHouseMod.dataDir(), "modswap.out")).start();
+        SortPre.swapping = true;
         System.exit(0);
     }
 

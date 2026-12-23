@@ -40,7 +40,8 @@ final class BetaTurn {
         String s = t.fields();
         if (!s.isEmpty()) out.put(pkg + "turns.txt", s.getBytes(StandardCharsets.UTF_8));
     }
-    String top(String n) { while (all.containsKey(n)) n = all.get(n).superName; return n; }
+
+    String top(String n) { while (all.containsKey(n) && all.get(n).superName != null) n = all.get(n).superName; return n; }
 
     static final class At { final String c; final MethodNode m; At(String c, MethodNode m) { this.c = c; this.m = m; } }
     At find(String c, String n, String d) {

@@ -37,7 +37,9 @@ public final class Twice {
                 File x = l.get(i);
                 int v = compare(ver.get(x), ver.get(best));
                 boolean ax = asked.test(x), ab = asked.test(best), win;
-                if (ax != ab && (ax ? v > 0 : v < 0)) win = ax;
+                boolean sx = no_code(x), sb = no_code(best);
+                if (sx != sb) win = sb;
+                else if (ax != ab && (ax ? v > 0 : v < 0)) win = ax;
                 else if (f1.test(x) != f1.test(best)) win = f1.test(x);
                 else win = v > 0;
                 if (win) best = x;
@@ -45,6 +47,21 @@ public final class Twice {
             for (File x : l) if (x != best) out.put(x, best);
         }
         return out;
+    }
+
+    public static boolean no_code(File jar) {
+        try (ZipFile z = new ZipFile(jar)) {
+            if (z.getEntry("fabric.mod.json") == null) return false;
+            boolean src = false;
+            for (java.util.Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                String n = e.nextElement().getName();
+                if (n.endsWith(".class")) return false;
+                src |= n.endsWith(".java") || n.endsWith(".kt");
+            }
+            return src;
+        } catch (IOException | RuntimeException bad) {
+            return false;
+        }
     }
 
     public static String[] meta(File jar) {

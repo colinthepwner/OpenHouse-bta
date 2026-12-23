@@ -146,21 +146,55 @@ final class BetaJarCode {
             for (int[] x : hunks) { String bad = null; for (Unit u : by.getOrDefault(x, new ArrayList<>())) if ((bad = place(u, all)) != null) break; if (bad != null) j.fail(say(x), bad); else put(by.getOrDefault(x, new ArrayList<>()), all, x); }
             return;
         }
+        int[] was = { j.edits.size(), j.done, j.want };
+        java.util.Set<String> aims = new HashSet<>(j.targets);
+        ClassNode mi = j.mirror.get(c.name), side = j.hooks(mi);
+        int[] had = { mi.methods.size(), side.methods.size(), side.fields.size() };
+        lost = new ArrayList<>();
         for (int[] x : hunks) {
             List<Unit> l = by.getOrDefault(x, new ArrayList<>());
             String bad = null;
             if (x[4] == 0) bad = skip(x);
             else for (Unit u : l) if ((bad = place(u, all)) != null) break;
-            if (bad != null) { for (Unit u : l) u.at = null; x[4] = -1; j.fail(say(x), bad); }
+            if (bad != null) { for (Unit u : l) u.at = null; lost.add(new String[]{ say(x), bad }); x[4] = -1; }
         }
         for (int[] x : hunks) if (x[4] == 1) put(by.getOrDefault(x, new ArrayList<>()), all, x); else if (x[4] == 0) j.done++;
+        List<String[]> out = lost;
+        lost = null;
+        if (out.isEmpty()) return;
+        if (!stat && same_job()) {
+            List<String> e = new ArrayList<>(j.edits).subList(0, was[0]);
+            int done = j.done;
+            List<String> keep = new ArrayList<>(j.edits);
+            List<MethodNode> m0 = new ArrayList<>(mi.methods), m1 = new ArrayList<>(side.methods);
+            List<org.objectweb.asm.tree.FieldNode> f1 = new ArrayList<>(side.fields);
+            j.edits.retainAll(new HashSet<>(e));
+            cut(mi.methods, had[0]); if (side != mi) cut(side.methods, had[1]); cut(side.fields, had[2]);
+            j.done = was[1]; j.want = was[2] - 1;
+            if (j.override(c, mi, n, heir, c.name)) { j.done += hunks.size() - 1; return; }
+            j.edits.clear(); j.edits.addAll(keep); j.targets.addAll(aims);
+            mi.methods.clear(); mi.methods.addAll(m0); if (side != mi) { side.methods.clear(); side.methods.addAll(m1); } side.fields.clear(); side.fields.addAll(f1);
+            j.done = done; j.want = was[2];
+        }
+        for (String[] f : out) j.fail(f[0], f[1]);
+    }
+    List<String[]> lost;
+    static void cut(List<?> l, int n) { while (l.size() > n) l.remove(l.size() - 1); }
+
+    boolean same_job() {
+        Set<Integer> known = new HashSet<>();
+        for (int q : v.at) known.add(q);
+        int n = 0;
+        for (int i = 0; i < hs.size(); i++) if (!known.contains(i)) for (String w : hs.get(i).words) if (w.startsWith("M ") || w.startsWith("P ") || w.startsWith("U ")) return false;
+        for (int q : v.at) if (q >= 0) n++;
+        return n > 1;
     }
     void put(List<Unit> l, List<Unit> all, int[] x) {
         int from = j.edits.size();
         List<String> made = new ArrayList<>();
         String bad = null;
         for (Unit u : l) { try { bad = hook(u, all, made); } catch (AnalyzerException e) { bad = "its code doesn't add up (" + e.getMessage() + ")"; } if (bad != null) break; }
-        if (bad != null) { j.fail(say(x), bad); return; }
+        if (bad != null) { if (lost != null) lost.add(new String[]{ say(x), bad }); else j.fail(say(x), bad); return; }
         j.targets.add(heir);
         j.edits.addAll(made);
         j.done++;
@@ -273,14 +307,24 @@ final class BetaJarCode {
         if (ctor) { u.at = before < 1 || x[2] < v.key.length / 2 ? "S" : "T"; return null; }
 
         boolean out = u.b < ns.size() && jumped_out(u);
-        for (int d = 1; d <= (out ? 4 : v.key.length); d++) {
+
+        boolean always = ifs(ni, ns.get(u.a).at, ns.get(u.b - 1).end, n) == 0;
+        for (boolean any : always ? new boolean[]{ false, true } : new boolean[]{ true }) for (int d = 1; d <= (out ? 4 : v.key.length); d++) {
             if (d == 5 && x[2] <= 2) { u.at = "H"; return null; }
-            if (h_of(before - d) >= 0 && !ends(h_of(before - d)) && !join) { u.at = "A" + h_of(before - d); return null; }
-            if (h_of(after + d) >= 0) { u.at = "B" + h_of(after + d); return null; }
+            int y = h_of(before - d), z = h_of(after + d);
+            if (y >= 0 && !ends(y) && !join && (any || ifs(hi, hs.get(y).end, hs.get(y).end, h) == 0)) { u.at = "A" + y; return null; }
+            if (z >= 0 && (any || ifs(hi, hs.get(z).at, real(hi, hs.get(z).at) + 1, h) == 0)) { u.at = "B" + z; return null; }
         }
         if (x[2] <= 2) { u.at = "H"; return null; }
         if (after >= v.key.length - 1 && Type.getReturnType(n.desc).getSort() == Type.VOID) { u.at = "T"; return null; }
         return "the spot it sits at isn't in bta's";
+    }
+    static int real(AbstractInsnNode[] c, int i) { while (i < c.length - 1 && c[i].getOpcode() < 0) i++; return i; }
+
+    static int ifs(AbstractInsnNode[] c, int from, int to, MethodNode m) {
+        int k = 0;
+        for (int i = 0; i < from; i++) for (LabelNode l : jumps(c[i])) if (m.instructions.indexOf(l) >= to) k++;
+        return k;
     }
     boolean jumped_out(Unit u) {
         for (int i = ns.get(u.a).at; i < ns.get(u.b - 1).end; i++) for (LabelNode l : jumps(ni[i])) { int t = stmt_at(l); if (t < u.a || t > u.b) return true; }
@@ -455,12 +499,18 @@ final class BetaJarCode {
         for (int k = outs.nextSetBit(0); k >= 0; k = outs.nextSetBit(k + 1)) if (k >= args) extra.set(k);
         int h_at = hook_at(u);
         java.util.SortedSet<Integer> redo = new TreeSet<>();
-        Map<Integer, String> where = new HashMap<>(); Map<Integer, Type> type = new HashMap<>();
+        Map<Integer, String> where = new HashMap<>(), lands = new HashMap<>(); Map<Integer, Type> type = new HashMap<>();
         for (int k = extra.nextSetBit(0); k >= 0; k = extra.nextSetBit(k + 1)) {
             Type t = type_of(k, from, to, u);
             if (t == null) return "one of its locals makes no sense";
             type.put(k, t);
             int s = slot(k, u.a);
+            if (u.over >= 0 && outs.get(k) && !ins.get(k) && (s == -1 || s >= 0 && unset(s, h_at)) && instead(k, t, u, outs, args) >= 0) {
+                s = instead(k, t, u, outs, args);
+                where.put(k, "n" + j.b.id.hashCode() % 1000 + "_" + k + kind(t)); lands.put(k, kind(t) + "" + s);
+                if (kind(t) == 'A') h_type.put(u.name + " " + k, hf[hs.get(u.over).end].getLocal(s).getType());
+                continue;
+            }
             String lost = s == -2 ? "it uses a local bta's hasn't got" : s == -1 ? null : misfit(s, h_at, t, ins.get(k), outs.get(k));
             if (lost != null) {
                 java.util.SortedSet<Integer> m = ins.get(k) ? again(k, u.a, args) : null;
@@ -618,11 +668,25 @@ final class BetaJarCode {
         m.methods.add(w);
 
         StringBuilder give = new StringBuilder();
-        for (int q : os) { Type t = type.get(q); give.append(give.length() == 0 ? "" : " ").append(where.get(q)); if (kind(t) == 'A') { Type ht = h_type.get(u.name + " " + q); give.append(':').append(ht != null && BetaJar.pair(Type.getType(b.map_desc(t.getDescriptor())).getInternalName(), ht.getInternalName()) ? ht.getInternalName() : Type.getType(b.map_desc(t.getDescriptor())).getInternalName()); } }
+        for (int q : os) { Type t = type.get(q); give.append(give.length() == 0 ? "" : " ").append(lands.getOrDefault(q, where.get(q))); if (kind(t) == 'A') { Type ht = h_type.get(u.name + " " + q); give.append(':').append(ht != null && BetaJar.pair(Type.getType(b.map_desc(t.getDescriptor())).getInternalName(), ht.getInternalName()) ? ht.getInternalName() : Type.getType(b.map_desc(t.getDescriptor())).getInternalName()); } }
         String back = !rets ? "-" : nr.getSort() == Type.VOID ? "V" : kind(hr) == 'A' ? "A:" + hr.getInternalName() : "" + kind(hr);
         made.add(String.join("\t", "C", heir, v.name, v.desc, "" + v.n, u.at, u.name, b.cls(m.name), name, wrap.desc(hmore.toString(), Type.INT_TYPE), take.length() == 0 ? "-" : take.toString(),
             bag ? give.length() == 0 ? "." : give.toString() : "-", ex.length() == 0 ? "-" : ex.toString(), back, u.over < 0 ? "-" : u.next != null ? u.next.name : "" + u.over));
         return null;
+    }
+
+    boolean unset(int s, int at) { Frame<BasicValue> f = at < hf.length ? hf[at] : null; return f == null || s >= f.getLocals() || f.getLocal(s).getType() == null; }
+    int instead(int var, Type t, Unit u, BitSet outs, int args) {
+        int a = hs.get(Integer.parseInt(u.at.substring(1))).at, z = hs.get(u.over).end, s = -1;
+        for (int i = a; i < z; i++) if (hi[i] instanceof VarInsnNode && hi[i].getOpcode() == t.getOpcode(Opcodes.ISTORE)) { int q = ((VarInsnNode) hi[i]).var; if (s >= 0 && s != q) return -1; s = q; }
+        if (s < 0) return -1;
+        boolean read = false;
+        for (int i = 0; i < hi.length; i++) read |= (i < a || i >= z) && (hi[i] instanceof VarInsnNode && hi[i].getOpcode() == t.getOpcode(Opcodes.ILOAD) && ((VarInsnNode) hi[i]).var == s || hi[i] instanceof IincInsnNode && ((IincInsnNode) hi[i]).var == s);
+        if (!read) return -1;
+        for (int k = outs.nextSetBit(args); k >= 0; k = outs.nextSetBit(k + 1)) if (k != var) { Type o = type_of(k, ns.get(u.a).at, ns.get(u.b - 1).end, u); if (o != null && kind(o) == kind(t)) return -1; }
+        Frame<BasicValue> f = z < hf.length ? hf[z] : null;
+        BasicValue v = f == null || s >= f.getLocals() ? null : f.getLocal(s);
+        return v == null || v.getType() == null || kind(v.getType()) != kind(t) || kind(t) == 'A' && !j.gives(t, v.getType()) ? -1 : s;
     }
 
     String misfit(int s, int h_at, Type t, boolean in, boolean out) {

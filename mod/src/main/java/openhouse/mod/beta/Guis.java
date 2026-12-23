@@ -101,5 +101,5 @@ public final class Guis {
         t.set(t.get() + n);
         return true;
     }
-    public static void say(Player p, String s) { if (!quiet && p != null && s != null) p.sendMessage(s); }
+    public static void say(Player p, String s) { if (!quiet && p != null && s != null) p.sendMessage(Beta.hues(s)); }
 }

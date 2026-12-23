@@ -295,7 +295,7 @@ public final class ClientGuis {
     public static void say_chat(String s) { if (mc().thePlayer != null) mc().thePlayer.sendChatMessage(s); }
 
     static final java.util.Queue<String> SAID = new java.util.concurrent.ConcurrentLinkedQueue<>();
-    public static void chat(String s) { if (s == null) return; if (mc().hudIngame != null) mc().hudIngame.addChatMessage(s); else SAID.add(s); }
+    public static void chat(String s) { if (s == null) return; s = Beta.hues(s); if (mc().hudIngame != null) mc().hudIngame.addChatMessage(s); else SAID.add(s); }
     public static void chat_clear() { mc().hudIngame.clearChatMessages(); }
     public static void playing(String s) { mc().hudIngame.setRecordPlayingMessage(s); }
 

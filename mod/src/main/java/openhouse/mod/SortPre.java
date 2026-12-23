@@ -27,20 +27,66 @@ final class SortPre {
     static void run() throws Exception {
         if (!System.getProperty("openhouse.pack", "").isEmpty() || Boolean.getBoolean("openhouse.nodropin")) return;
         String copy = openhouse.gate.Gate.copy();
-
-        if (!(copy.isEmpty() || copy.equals("7") || copy.equals("731") || copy.equals("730"))) return;
         File gd = FabricLoader.getInstance().getGameDir().toFile(), data = new File(gd, OWN), nf = notes_file(data);
         String prop = System.getProperty("fabric.modsFolder", "");
         File mods = prop.isEmpty() ? new File(gd, "mods") : new File(prop), ov = new File(mods, DropIn.FOLDER);
         Properties notes = load(nf), was = (Properties) notes.clone();
         List<File> aside = new ArrayList<>();
-        try { sort(mods, ov, data, copy, notes, aside); }
+        try {
+            sources(mods, ov, data, notes, aside);
+
+            if (copy.isEmpty() || copy.equals("7") || copy.equals("731") || copy.equals("730")) sort(mods, ov, data, copy, notes, aside);
+        }
         finally { if (!notes.equals(was)) save(nf, notes); }
         if (!aside.isEmpty()) restart(aside, data);
     }
 
+    static void sources(File mods, File ov, File data, Properties notes, List<File> aside) {
+        for (File d : new File[]{ mods, ov }) {
+            File[] f = d.listFiles((x, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+            if (f != null) for (File x : f) {
+                if (!openhouse.vt.Twice.no_code(x)) continue;
+                String n = x.getName(), id = DropIn.mod_id(x);
+                give_back(mods, data, id);
+                boolean real = false;
+                for (File o : new File[]{ mods, ov }) {
+                    File[] l = o.listFiles((y, m) -> m.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+                    if (l != null) for (File y : l) real |= id != null && id.equals(DropIn.mod_id(y)) && !openhouse.vt.Twice.no_code(y);
+                }
+                if (!real) notes.setProperty("src|" + n, "1");
+                try {
+                    Files.move(x.toPath(), new File(x.getPath() + ".disabled").toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    LOG.info("{} is only a mod's source code, there's nothing in it to run: set aside as {}.disabled", n, n);
+                    continue;
+                } catch (Exception busy) { }
+                boolean can = false;
+                try { can = openhouse.Rtc.self().isFile(); } catch (Exception ignored) { }
+                if ("tried".equals(System.getProperty(GUARD)) || !can) { LOG.warn("{} is only a mod's source code and couldn't be set aside: take it out of mods/", n); continue; }
+                LOG.info("{} is only a mod's source code, there's nothing in it to run: setting it aside. the game starts again for it", n);
+                aside.add(x);
+            }
+        }
+    }
+
+    private static void give_back(File mods, File data, String id) {
+        File[] off = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar.disabled"));
+        File log = new File(data, "update.log");
+        if (id == null || off == null || off.length == 0 || !log.isFile()) return;
+        try {
+            String was = new String(Files.readAllBytes(log.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            for (File x : off) {
+                String n = x.getName().substring(0, x.getName().length() - ".disabled".length());
+                File to = new File(mods, n);
+                if (to.exists() || !was.contains("set " + n + " aside as ") || !id.equals(DropIn.mod_id(x)) || openhouse.vt.Twice.no_code(x)) continue;
+                Files.move(x.toPath(), to.toPath());
+                LOG.info("{} is back in mods/: it was set aside for a jar with no code in it", n);
+            }
+        } catch (Exception e) { LOG.info("couldn't put a mod back that was set aside for its source code: {}", e.toString()); }
+    }
+
     static void sort(File mods, File ov, File data, String copy, Properties notes, List<File> aside) {
         finish(mods, ov, notes);
+        damaged(mods, ov, notes);
         if (takes_beta(copy)) { libs(mods, ov); zips(ov); }
         File[] f = mods.listFiles((d, n) -> { String l = n.toLowerCase(java.util.Locale.ROOT); return l.endsWith(".jar") || l.endsWith(".zip") && (LIBS.contains(new File(d, n)) || beta(new File(d, n))); });
         if (f == null) return;
@@ -48,7 +94,7 @@ final class SortPre {
         File self = null;
         try { self = openhouse.Rtc.self().getAbsoluteFile(); } catch (Exception ignored) { }
         List<File> jars = new ArrayList<>();
-        for (File x : f) if (x.isFile() && !x.getAbsoluteFile().equals(self)) jars.add(x);
+        for (File x : f) if (x.isFile() && !x.getAbsoluteFile().equals(self) && !aside.contains(x)) jars.add(x);
         String gv = FabricLoader.getInstance().getModContainer("minecraft").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
         Set<String> used = new HashSet<>();
         Map<File, String> go = pick(jars, ov, copy, openhouse.Version.VERSION + "|" + gv + "|", notes, used, () -> {
@@ -170,6 +216,31 @@ final class SortPre {
     static boolean beta(File x) {
         try { return x.isFile() && x.length() < 64L << 20 && openhouse.vt.BetaIn.is_beta(Files.readAllBytes(x.toPath())); }
         catch (Throwable t) { return false; }
+    }
+    static boolean has(File jar, String entry) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) { return z.getEntry(entry) != null; } catch (Exception e) { return false; }
+    }
+
+    static void damaged(File mods, File ov, Properties notes) {
+        Set<String> is = new HashSet<>();
+        for (File d : new File[]{ mods, ov }) {
+            File[] f = d.listFiles((x, n) -> { String l = n.toLowerCase(java.util.Locale.ROOT); return l.endsWith(".zip") || l.endsWith(".jar"); });
+            if (f != null) for (File x : f) {
+                String k = "torn|" + x.getName(), sz = String.valueOf(x.length());
+                if (!torn(x)) continue;
+                is.add(k);
+                if (sz.equals(notes.getProperty(k))) continue;
+                notes.setProperty(k, sz);
+                LOG.warn("{} is damaged (its download got cut off?): get it again", x.getName());
+            }
+        }
+        notes.keySet().removeIf(k -> ((String) k).startsWith("torn|") && !is.contains(k));
+    }
+    static boolean torn(File x) {
+        if (!x.isFile() || x.length() == 0) return false;
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(x)) { return false; }
+        catch (java.util.zip.ZipException e) { return true; }
+        catch (Exception e) { return false; }
     }
 
     static final Set<File> LIBS = new HashSet<>();
@@ -320,12 +391,20 @@ final class SortPre {
 
     static void say() {
         try {
-            if (OpenHouseMod.PACK.isEmpty()) return;
             File nf = notes_file(OpenHouseMod.dataDir());
             Properties p = load(nf);
             List<String> n = new ArrayList<>(), bta = new ArrayList<>();
             for (String k : p.stringPropertyNames()) if (k.startsWith("tell|")) { n.add(k.substring(5)); bta.add(p.getProperty(k)); }
-            if (n.isEmpty() || BackupSpace.notice != null) return;
+            if (BackupSpace.notice != null) return;
+            for (String k : p.stringPropertyNames()) if (k.startsWith("torn|")) { BackupSpace.notice = k.substring(5) + " is damaged, so it can't run. Download it again"; return; }
+            for (String k : p.stringPropertyNames()) if (k.startsWith("src|")) {
+                BackupSpace.notice = k.substring(4) + " is source code, not the mod";
+                p.remove(k);
+                save(nf, p);
+                return;
+            }
+            if (n.isEmpty()) { lonely(); if (BackupSpace.notice == null) BackupSpace.notice = DropIn.sits_out(); }
+            if (n.isEmpty() || OpenHouseMod.PACK.isEmpty()) return;
             BackupSpace.notice = n.size() == 1 ? "Moved " + n.get(0) + (NEEDS.equals(bta.get(0)) ? " to mods/" + DropIn.FOLDER + ": it needs a mod that isn't here"
                     : (bta.get(0).startsWith("b") ? " (a Beta 1.7.3 mod)" : " (a mod for BTA " + bta.get(0) + ")") + " to mods/" + DropIn.FOLDER + ": it runs translated")
                     : bta.contains(NEEDS) ? "Moved " + n.size() + " mods to mods/" + DropIn.FOLDER + ": they need other mods or another BTA"
@@ -333,6 +412,14 @@ final class SortPre {
             p.keySet().removeIf(k -> ((String) k).startsWith("tell|"));
             save(nf, p);
         } catch (Throwable ignored) { }
+    }
+
+    private static void lonely() {
+        Map<String, String> l = openhouse.mod.beta.ml.Boot.NEEDS;
+        if (l.isEmpty()) return;
+        String id = l.keySet().iterator().next();
+        String name = FabricLoader.getInstance().getModContainer("beta_" + id).map(m -> m.getMetadata().getName()).orElse(id);
+        BackupSpace.notice = name + " needs " + l.get(id) + " to work. Add it to your mods" + (l.size() > 1 ? " (" + (l.size() - 1) + " more like it)" : "");
     }
 
     static Properties load(File f) {

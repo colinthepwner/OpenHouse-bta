@@ -427,6 +427,17 @@ public class ModLoader {
         return null;
     }
 
+    public static final Properties props = new Properties();
+    private static File own_cfg() { return new File(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile(), "ModLoader.cfg"); }
+    static { try { loadConfig(); } catch (java.io.IOException e) { Beta.log("couldn't read ModLoader.cfg: " + e); } }
+    public static void loadConfig() throws java.io.IOException {
+        if (own_cfg().isFile()) try (InputStream in = Files.newInputStream(own_cfg().toPath())) { props.load(in); }
+    }
+    public static void saveConfig() throws java.io.IOException {
+        own_cfg().getParentFile().mkdirs();
+        try (OutputStream o = Files.newOutputStream(own_cfg().toPath())) { props.store(o, "ModLoader Config"); }
+    }
+
     @SuppressWarnings("rawtypes")
     public static Object getPrivateValue(Class c, Object o, String name) {
         try { return openhouse.mod.beta.Look.get(field(c, name), o); } catch (Exception e) { Beta.gap("getPrivateValue " + c.getName() + "." + name); return null; }

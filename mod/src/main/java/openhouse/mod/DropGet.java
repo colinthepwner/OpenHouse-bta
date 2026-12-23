@@ -98,7 +98,7 @@ final class DropGet {
         for (JsonElement x : version.getAsJsonArray("files")) {
             JsonObject f = obj(x);
             String n = str(f, "filename");
-            if (n == null || !n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) continue;
+            if (n == null || !n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar") || n.toLowerCase(java.util.Locale.ROOT).contains("-sources")) continue;
             if (best == null || f.has("primary") && f.get("primary").isJsonPrimitive() && f.get("primary").getAsBoolean()) best = f;
         }
         return best;
@@ -112,6 +112,7 @@ final class DropGet {
         byte[] jar;
         try { jar = get(url, JAR_MAX); } catch (IOException e) { return false; }
         if (jar == null || !want.equalsIgnoreCase(hex(digest(jar, "SHA-512")))) return false;
+        if (BetaFab.of(jar)) return false;
         Set<String> ids = new LinkedHashSet<>(), cls = new java.util.HashSet<>();
         ids(jar, ids, 0);
 

@@ -938,6 +938,7 @@ public final class Up {
         return false;
     }
 
+    static String tn(BasicValue v) { return v == null || v.getType() == null || v.getType().getSort() != Type.OBJECT ? null : v.getType().getInternalName(); }
     static final int NONE = 0, LOGIC = 1, BLOCK = 2, NOBODY = 3;
     int rep(BasicValue bv) {
         if (bv == null || bv.getType() == null || bv.getType().getSort() != Type.OBJECT) return NONE;
@@ -1113,10 +1114,19 @@ public final class Up {
     static final Map<String, String> F71 = Map.of("movementScale", "friction");
     static final Set<String> BOUNDS = Set.of("minX", "minY", "minZ", "maxX", "maxY", "maxZ");
 
+    static boolean only_null(MethodNode m) {
+        int n = 0;
+        for (AbstractInsnNode x : m.instructions) if (x.getOpcode() >= 0) { if (x.getOpcode() != (n == 0 ? Opcodes.ACONST_NULL : Opcodes.ARETURN) || n > 1) return false; n++; }
+        return n == 2;
+    }
+
     void bridges(ClassNode c) {
         if (mix.containsKey(c.name) || c.superName == null || (c.access & Opcodes.ACC_INTERFACE) != 0) return;
         boolean blk = blocky(c.name);
         List<MethodNode> add = new ArrayList<>();
+
+        if (blk) for (MethodNode m : c.methods) if (m.name.equals("getNewBlockEntity") && m.desc.startsWith("()") && only_null(m)) add.add(new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, "oh_no_tile", "()V", null, null));
+        for (MethodNode m : add) { m.instructions.add(new InsnNode(Opcodes.RETURN)); }
         for (MethodNode m : c.methods) {
             if ((m.access & Opcodes.ACC_STATIC) != 0 || m.name.startsWith("<")) continue;
 
@@ -1273,6 +1283,11 @@ public final class Up {
                     if (modc(mi.owner) == null) init(c, m, mi, sup_call);
                     continue;
                 }
+                if (mi.name.equals("getClass") && mi.desc.equals("()Ljava/lang/Class;") && f != null && f.getStackSize() > 0 && (rep(f.getStack(f.getStackSize() - 1)) == BLOCK || "java/lang/Object".equals(tn(f.getStack(f.getStackSize() - 1))))) {
+                    mi.setOpcode(Opcodes.INVOKESTATIC); mi.owner = O71; mi.name = "kind"; mi.desc = "(Ljava/lang/Object;)Ljava/lang/Class;"; mi.itf = false;
+                    fixed++;
+                    continue;
+                }
                 if (halp(m, mi) || grid(c, m, mi)) continue;
                 if (mi.name.equals("getBlock") && mi.desc.endsWith("I)L" + BLK + ";") && t71.containsKey(mi.owner)) there(m, mi);
                 statics(mi);
@@ -1331,6 +1346,7 @@ public final class Up {
             }
         }
     }
+    static final String DIM = "net/minecraft/core/world/Dimension";
     static BasicValue top(Frame<BasicValue> f, int d) { int n = f.getStackSize() - 1 - d; return n < 0 ? null : f.getStack(n); }
 
     void init(ClassNode c, MethodNode m, MethodInsnNode mi, boolean sup_call) {
@@ -1364,7 +1380,13 @@ public final class Up {
             if (cut) { pre.add(new VarInsnNode(Opcodes.ALOAD, loc[0])); nd.append("L" + BLK + ";"); }
 
             else if (a.length == 2 && !have73(up, nd + ")V") && have73(up, nd + "L" + BLK + ";)V")) { pre.add(new InsnNode(Opcodes.DUP)); nd.append("L" + BLK + ";"); }
-            for (int k = 2; k < a.length; k++) { pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k])); nd.append(a[k].getDescriptor()); }
+
+            boolean portal = up.equals("net/minecraft/core/block/BlockLogicPortal") && mi.desc.equals("(Ljava/lang/String;IIII)V");
+            for (int k = 2; k < a.length; k++) {
+                pre.add(new VarInsnNode(a[k].getOpcode(Opcodes.ILOAD), loc[k]));
+                if (portal) pre.add(k == 2 ? new MethodInsnNode(Opcodes.INVOKESTATIC, H, "portal_to", "(I)L" + DIM + ";", false) : new MethodInsnNode(Opcodes.INVOKESTATIC, BLK + "s", "getBlock", "(I)L" + BLK + ";", false));
+                nd.append(portal ? k == 2 ? "L" + DIM + ";" : "L" + BLK + ";" : a[k].getDescriptor());
+            }
             m.instructions.insertBefore(mi, pre);
             boolean plain = mi.owner.equals(BLK);
             if (plain) {
@@ -1940,8 +1962,14 @@ public final class Up {
         int op = x.getOpcode();
         if (op != Opcodes.GETSTATIC && op != Opcodes.PUTSTATIC && op != Opcodes.INVOKESTATIC) return;
 
-        if (x instanceof FieldInsnNode && modc(owner) == null && !owner.equals(BLK) && !owner.equals(ITEM) && !f73(up_type(owner), ((FieldInsnNode) x).name, up_fd(((FieldInsnNode) x).desc)))
-            owner = blocky(owner) ? BLK : itemy(owner) ? ITEM : owner;
+        if (!owner.equals(BLK) && !owner.equals(ITEM)) {
+            boolean fld = x instanceof FieldInsnNode;
+            String nm = fld ? ((FieldInsnNode) x).name : ((MethodInsnNode) x).name, ds = fld ? ((FieldInsnNode) x).desc : ((MethodInsnNode) x).desc;
+            String g = owner;
+            while (g != null && modc(g) != null) g = sup(g);
+            if (g == null || mod_declares(owner, nm, ds, !fld)) return;
+            if (!(fld ? f73(up_type(g), nm, up_fd(ds)) : m73(up_type(g), nm, up_desc(ds)))) owner = g.equals(BLK) || blocky(g) ? BLK : itemy(g) ? ITEM : owner;
+        }
         if (!owner.equals(BLK) && !owner.equals(ITEM)) return;
         String many = owner + "s";
         if (node73(many) == null) return;
@@ -1985,6 +2013,8 @@ public final class Up {
 
     static final String[][] OLD_CALLS = {
         { "net/minecraft/client/render/RenderEngine", "getTexture", "(Ljava/lang/String;)I", O71, "texture" },
+
+        { "java/lang/Class", "isAssignableFrom", "(Ljava/lang/Class;)Z", O71, "fits" },
         { "turniplabs/halplibe/helper/CommandHelper", "createCommand", "(Lnet/minecraft/core/net/command/Command;)V", "openhouse/v8/Cmd71", "createCommand" },
         { "turniplabs/halplibe/helper/CommandHelper$Core", "createCommand", "(Lnet/minecraft/core/net/command/Command;)V", "openhouse/v8/Cmd71", "createCommand" },
         { "turniplabs/halplibe/helper/AchievementHelper", "addPage", "(Lturniplabs/halplibe/util/achievements/AchievementPage;)V", "openhouse/v8/Ach71", "addPage" },
@@ -2008,6 +2038,7 @@ public final class Up {
         { "net/minecraft/core/world/data/SynchedEntityData", "define", "(ILjava/lang/Object;)V", O71, "define" },
 
         { "net/minecraft/core/block/BlockRail", "func_27044_a", "(Lnet/minecraft/core/world/World;IIIIZI)Z", O71, "rail_powered" },
+        { "net/minecraft/core/block/BlockPortal", "tryToCreatePortal", "(Lnet/minecraft/core/world/World;III)Z", O71, "light_portal" },
 
         { "com/mojang/nbt/CompoundTag", "put", "(Ljava/lang/String;Lcom/mojang/nbt/Tag;)V", O71, "put" },
         { "java/nio/file/FileSystems", "newFileSystem", "(Ljava/net/URI;Ljava/util/Map;)Ljava/nio/file/FileSystem;", O71, "open_zip" },
@@ -2017,6 +2048,7 @@ public final class Up {
         if (mi.owner.equals(HB) && mi.getOpcode() == Opcodes.INVOKEVIRTUAL) {
             String d = null;
             if (mi.name.equals("build") && mi.desc.equals("(L" + BLK + ";)L" + BLK + ";")) d = "(L" + HB + ";L" + BLK + ";)L" + BLK + ";";
+            else if (mi.name.equals("setBlockDrop") && Type.getArgumentTypes(mi.desc).length == 1) d = "(L" + HB + ";" + mi.desc.substring(1);
             else if (Set.of("setBlockModel", "setBlockColor", "setItemModel", "setItemBlock").contains(mi.name) && mi.desc.endsWith(")L" + HB + ";") && Type.getArgumentTypes(mi.desc).length == 1) d = "(L" + HB + ";Ljava/lang/Object;)L" + HB + ";";
             else if (mi.name.startsWith("set") && (mi.name.contains("Texture") || mi.name.equals("setIcon")) && mi.desc.matches("\\((II|(Ljava/lang/String;)+)\\)L" + HB + ";")) d = "(L" + HB + ";" + mi.desc.substring(1);
             if (d == null) return false;

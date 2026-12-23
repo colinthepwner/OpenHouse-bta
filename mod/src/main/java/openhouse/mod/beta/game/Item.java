@@ -18,12 +18,12 @@ public class Item extends net.minecraft.core.item.Item {
     public static java.util.Random itemRand = new java.util.Random();
 
     public Item(int id) {
-        this(256 + id, make_id(256 + id));
+        this(256 + id, tag(256 + id));
     }
-    Item(int beta, int bta) {
-        super("beta_" + Beta.mod + ".i" + beta, "beta_" + Beta.mod + ":item/i" + beta, bta);
+    private Item(int beta, String tag) {
+        super("beta_" + Beta.mod + ".i" + tag, "beta_" + Beta.mod + ":item/i" + tag, make_id(beta, tag));
         shiftedIndex = beta;
-        mine(beta, bta);
+        mine(beta, id);
     }
 
     Item(int beta, net.minecraft.core.util.collection.NamespaceID ns, String key, int bta) {
@@ -51,14 +51,21 @@ public class Item extends net.minecraft.core.item.Item {
 
     public static java.util.List<Item> own() { synchronized (OWN) { return new java.util.ArrayList<>(OWN); } }
 
-    static int make_id(int beta) {
+    private static final java.util.Map<String, Integer> TIMES = new java.util.HashMap<>();
+    private static synchronized String tag(int beta) {
+        int n = TIMES.merge(Beta.mod + ":" + beta, 1, Integer::sum);
+        return n == 1 ? "" + beta : beta + "_" + n;
+    }
+    static int make_id(int beta, String tag) {
         if (beta < 256 || beta >= 32000) throw new IllegalArgumentException("Item id " + beta + " is outside beta's 256-31999");
         int t = Beta.item_to_bta(beta);
-        if (t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] != null)
+        if (t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] instanceof Item)
+            Beta.log("item " + beta + " of " + Beta.mod + ": " + ((Item) net.minecraft.core.item.Item.itemsList[t]).itemName + " had that number too");
+        else if (t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] != null)
             { openhouse.mod.beta.SItem.was(beta, net.minecraft.core.item.Item.itemsList[t]); Beta.log("item " + beta + " of " + Beta.mod + " takes a beta number a vanilla item has (" + net.minecraft.core.item.Item.itemsList[t].getKey() + ")"); }
         boolean[] taken = new boolean[net.minecraft.core.item.Item.itemsList.length];
         for (int i = 0; i < taken.length; i++) taken[i] = net.minecraft.core.item.Item.itemsList[i] != null || i < 20000;
-        return Beta.bta_id("item", "beta_" + Beta.mod + ":" + beta, 20000, taken.length, taken);
+        return Beta.bta_id("item", "beta_" + Beta.mod + ":" + tag, 20000, taken.length, taken);
     }
 
     public Item setIconIndex(int i) { iconIndex = i; return this; }

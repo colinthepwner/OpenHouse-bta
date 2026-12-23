@@ -386,8 +386,17 @@ public final class ModShare {
         List<Object> list = new ArrayList<>();
         for (Mod m : mods)
             list.add(Json.map("id", m.id, "version", m.version, "name", m.name, "environment", m.environment,
-                    "file", m.file, "sha256", m.sha256, "size", (double) m.size));
+                    "file", safe_file(m.file, m.sha256), "sha256", m.sha256, "size", (double) m.size));
         return Json.write(Json.map("mods", list));
+    }
+
+    static String safe_file(String n, String sha) {
+        if (n == null || sha == null || n.matches("[A-Za-z0-9._+\\-]{1,120}")) return n;
+        n = n.replaceAll("[^A-Za-z0-9._+\\-]", "_");
+        int dot = n.lastIndexOf('.');
+        String end = dot > 0 && n.length() - dot <= 10 ? n.substring(dot) : "", base = n.substring(0, n.length() - end.length());
+        if (base.length() > 90) base = base.substring(0, 90);
+        return base + "-" + sha.substring(0, Math.min(8, sha.length())) + end;
     }
 
     public static List<Mod> fromJson(String json) {
@@ -399,8 +408,8 @@ public final class ModShare {
             Map<String, Object> m = Json.obj(o);
             if (m == null) continue;
             Object size = m.get("size");
-            String file = Json.str(m.get("file"));
             String sha = Json.str(m.get("sha256"));
+            String file = safe_file(Json.str(m.get("file")), sha);
 
             if (file == null || sha == null || !file.matches("[A-Za-z0-9._+\\-]{1,120}") || !sha.matches("[0-9a-f]{64}")) continue;
             out.add(new Mod(Json.str(m.get("id")), Json.str(m.get("version")), Json.str(m.get("name")),

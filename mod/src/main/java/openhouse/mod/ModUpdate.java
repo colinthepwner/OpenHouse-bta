@@ -103,6 +103,7 @@ final class ModUpdate {
 
             for (String s : shas) ModUpdates.tried_add(state, s);
             OpenHouseMod.LOG.info("updated {} mod(s) before loading: starting again on them", pairs.size() / 2);
+            SortPre.swapping = true;
             System.exit(0);
         } catch (Throwable t) {
             OpenHouseMod.LOG.info("couldn't update mods before loading: {}", t.toString());

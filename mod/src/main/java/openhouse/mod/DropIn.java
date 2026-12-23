@@ -36,7 +36,7 @@ final class DropIn {
     static List<File> jars() {
         File[] f = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         List<File> l = new ArrayList<>();
-        if (f != null) for (File x : f) if (x.isFile()) l.add(x);
+        if (f != null) for (File x : f) if (x.isFile() && !BetaFab.is(x)) l.add(x);
         return l;
     }
 
@@ -49,6 +49,7 @@ final class DropIn {
         java.util.Map<File, File> out = twice();
         List<File> j = jars();
         j.removeAll(out.keySet());
+        if (alone()) return out_running(out);
         if (!j.isEmpty() || !strays().isEmpty()) return true;
 
         return out_running(out);
@@ -140,6 +141,7 @@ final class DropIn {
 
     static List<File> strays() {
         List<File> l = old_in_mods();
+        l.removeIf(BetaFab::is);
         if (!l.isEmpty()) l.removeAll(twice().keySet());
         return l;
     }
@@ -221,6 +223,10 @@ final class DropIn {
         return m.find() ? m.group(1) : null;
     }
 
+    static String mod_name(File jar) {
+        try { return openhouse.Json.str(openhouse.Json.obj(openhouse.Json.parse(mod_json(jar))).get("name")); } catch (RuntimeException e) { return null; }
+    }
+
     static String mod_json(File jar) {
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
             java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
@@ -244,6 +250,72 @@ final class DropIn {
     }
 
     static File build() throws Exception {
+        Set<String> sit = new HashSet<>();
+        while (true) {
+            try { return build(sit); }
+            catch (Lacking l) {
+                Set<String> more = hopeless(l, sit);
+                if (more.isEmpty()) throw l;
+                sit.addAll(more);
+                List<File> on = jars();
+                on.addAll(strays());
+                on.removeAll(twice().keySet());
+                on.removeIf(x -> sit.contains(x.getName()));
+                if (on.isEmpty()) { all_out(); throw l; }
+                OpenHouseMod.LOG.info("{}: left out, the rest of mods/{} runs without", more, FOLDER);
+            }
+        }
+    }
+
+    static File sit_file() { return new File(OpenHouseMod.dataDir(), "left-out.properties"); }
+    static void cant_find(File jar, String name, java.util.Collection<String> ids) {
+        java.util.Properties p = SortPre.load(sit_file());
+        p.setProperty(jar.getName() + "|" + jar.length(), (name == null ? jar.getName() : name) + "\n" + String.join("\n", ids));
+        SortPre.save(sit_file(), p);
+    }
+    private static Set<String> hopeless(Lacking l, Set<String> sit) {
+        Set<String> out = new HashSet<>(), gone = new HashSet<>();
+        java.util.Properties p = SortPre.load(sit_file());
+        for (File f : jars()) if (sit.contains(f.getName())) gone.add(mod_id(f));
+        for (java.util.Map.Entry<File, List<String>> e : l.need.entrySet()) {
+            String n = e.getKey().getName(), was = p.getProperty(n + "|" + e.getKey().length());
+            if (sit.contains(n) || !dropped(n)) continue;
+            Set<String> ok = new HashSet<>(gone);
+            if (was != null) { String[] w = was.split("\n"); ok.addAll(java.util.Arrays.asList(w).subList(1, w.length)); }
+            if (ok.containsAll(e.getValue())) out.add(n);
+        }
+        return out;
+    }
+
+    private static void all_out() {
+        java.util.Properties p = SortPre.load(sit_file());
+        try { p.setProperty("|alone", build_key()); } catch (Exception e) { return; }
+        SortPre.save(sit_file(), p);
+    }
+    private static boolean alone() {
+        if (!sit_file().isFile()) return false;
+        try { return build_key().equals(SortPre.load(sit_file()).getProperty("|alone")); } catch (Exception e) { return false; }
+    }
+
+    static String sits_out() {
+        String fab = BetaFab.said();
+        if (fab != null) return fab;
+        if (!sit_file().isFile()) return null;
+        java.util.Properties p = SortPre.load(sit_file());
+        for (String k : p.stringPropertyNames()) {
+            int at = k.lastIndexOf('|');
+            File f = at > 0 ? at(k.substring(0, at)) : null;
+            if (f == null || !f.isFile() || !k.endsWith("|" + f.length())) continue;
+            String[] w = p.getProperty(k).split("\n");
+
+            Set<String> have = new HashSet<>();
+            for (File x : jars()) have.add(mod_id(x));
+            for (int i = 1; i < w.length; i++) if (!have.contains(w[i])) return w[0] + " can't run without " + shown(w[i]);
+        }
+        return null;
+    }
+
+    private static File build(Set<String> sit) throws Exception {
         File pack = pack();
         pack.mkdirs();
 
@@ -268,11 +340,11 @@ final class DropIn {
         List<ModShare.Mod> drop = ModShare.scan(folder());
 
         java.util.Map<File, File> out = twice();
-        drop.removeIf(m -> out.containsKey(new File(folder(), m.file)));
+        drop.removeIf(m -> out.containsKey(new File(folder(), m.file)) || sit.contains(m.file) || BetaFab.is(new File(folder(), m.file)));
         Set<String> ids = new HashSet<>(), keep = new HashSet<>();
 
         Set<String> stray = new HashSet<>();
-        for (File x : strays()) stray.add(x.getName());
+        for (File x : strays()) if (!sit.contains(x.getName())) stray.add(x.getName());
         for (ModShare.Mod m : drop) stray.remove(m.file);
         if (!stray.isEmpty()) for (ModShare.Mod m : ModShare.scan(LocalServer.modsFolder())) if (stray.contains(m.file)) drop.add(m);
 
@@ -283,7 +355,7 @@ final class DropIn {
         }
 
         for (ModShare.Mod m : ModShare.scan(LocalServer.modsFolder())) {
-            if (openhouse.gate.Gate.ours(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file) || out.containsKey(new File(LocalServer.modsFolder(), m.file))) continue;
+            if (openhouse.gate.Gate.ours(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file) || sit.contains(m.file) || out.containsKey(new File(LocalServer.modsFolder(), m.file))) continue;
             File from = new File(LocalServer.modsFolder(), m.file), to = new File(pack, m.file);
             keep.add(m.file);
             if (!to.isFile() || to.length() != from.length() || to.lastModified() < from.lastModified()) Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);

@@ -92,6 +92,7 @@ final class TwicePre {
         cmd.add("--");
         cmd.addAll(again);
         new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(OpenHouseMod.dataDir(), "modswap.out")).start();
+        SortPre.swapping = true;
         System.exit(0);
     }
 }

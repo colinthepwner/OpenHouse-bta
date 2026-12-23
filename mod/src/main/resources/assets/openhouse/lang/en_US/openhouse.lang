@@ -304,6 +304,7 @@ gui.openhouse.status.some=Some of it doesn't work here
 gui.openhouse.status.most=Most of it doesn't work here
 gui.openhouse.status.dead=It couldn't start here
 gui.openhouse.status.off=Not working: %s
+gui.openhouse.status.needs=Needs %s
 gui.openhouse.status.part.menus=menus
 gui.openhouse.status.part.mob_looks=mob looks
 gui.openhouse.status.part.looks=looks

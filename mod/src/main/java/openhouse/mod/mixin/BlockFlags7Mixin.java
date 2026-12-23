@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.Unique;
 public abstract class BlockFlags7Mixin implements openhouse.mod.Flags7 {
     @Unique public boolean openhouse$immovable7;
     @Unique public boolean openhouse$tells7;
+    @Unique public int openhouse$drop7;
 
     @Override public boolean openhouse$immovable() { return openhouse$immovable7; }
+    @Override public int openhouse$drop() { return openhouse$drop7; }
 }

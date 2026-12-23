@@ -10,11 +10,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class EntityList {
-    public static final Map<String, Class<? extends Entity>> BY_NAME = new HashMap<>();
-    public static final Map<Class<?>, String> NAMES = new HashMap<>();
-    public static final Map<Integer, Class<? extends Entity>> BY_ID = new HashMap<>();
-    public static final Map<Class<?>, Integer> IDS = new HashMap<>();
-    static void put(Class<? extends Entity> c, String n, int id) { BY_NAME.put(n, c); NAMES.put(c, n); BY_ID.put(id, c); IDS.put(c, id); }
+    public static final Map<String, Class<? extends Entity>> stringToClassMapping = new HashMap<>() {
+
+        @Override public Class<? extends Entity> put(String n, Class<? extends Entity> c) {
+            Class<? extends Entity> was = super.put(n, c);
+            if (up && c != null && EntityDispatcher.getInstance().entryForClass(c) == null) ModLoader.RegisterEntityID(c, n, 0);
+            return was;
+        }
+    };
+    private static boolean up;
+    public static final Map<Class<?>, String> classToStringMapping = new HashMap<>();
+    public static final Map<Integer, Class<? extends Entity>> IDtoClassMapping = new HashMap<>();
+    public static final Map<Class<?>, Integer> classToIDMapping = new HashMap<>();
+    static void put(Class<? extends Entity> c, String n, int id) { stringToClassMapping.put(n, c); classToStringMapping.put(c, n); if (id != 0) { IDtoClassMapping.put(id, c); classToIDMapping.put(c, id); } }
     static {
         put(net.minecraft.core.entity.projectile.ProjectileArrow.class, "Arrow", 10);
         put(net.minecraft.core.entity.projectile.ProjectileSnowball.class, "Snowball", 11);
@@ -38,6 +46,7 @@ public class EntityList {
         put(net.minecraft.core.entity.EntityFallingBlock.class, "FallingSand", 21);
         put(net.minecraft.core.entity.vehicle.EntityMinecart.class, "Minecart", 40);
         put(net.minecraft.core.entity.vehicle.EntityBoat.class, "Boat", 41);
+        up = true;
     }
 
     @SuppressWarnings("unchecked")
@@ -45,12 +54,12 @@ public class EntityList {
     public static void addMapping(Class<?> c, String n, int id) { ModLoader.RegisterEntityID(c, n, id); }
 
     public static synchronized Class<? extends Entity> type(String n) {
-        Class<? extends Entity> c = BY_NAME.get(n);
+        Class<? extends Entity> c = stringToClassMapping.get(n);
         if (c != null || n == null) return c;
         EntityDispatcher.EntityDispatcherEntry<?> d = EntityDispatcher.getInstance().entryForId(n);
         return d == null ? null : d.entityClass;
     }
-    public static synchronized String name(String id) { Class<? extends Entity> c = type(id); String n = c == null ? null : NAMES.get(c); return n == null ? id : n; }
+    public static synchronized String name(String id) { Class<? extends Entity> c = type(id); String n = c == null ? null : classToStringMapping.get(c); return n == null ? id : n; }
     static Entity make(Class<? extends Entity> c, World w) {
         if (c == null) return null;
         try { return EntityDispatcher.getInstance().createEntityInWorld(c, w); } catch (Throwable t) { openhouse.mod.beta.Beta.log_once("making a " + c.getSimpleName() + ": " + t); return null; }
@@ -62,10 +71,10 @@ public class EntityList {
         else System.out.println("Skipping Entity with id " + t.getString("id"));
         return e;
     }
-    public static synchronized Entity createEntity(int id, World w) { return make(BY_ID.get(id), w); }
-    public static synchronized int getEntityID(Entity e) { Integer n = IDS.get(e.getClass()); return n == null ? 0 : n; }
+    public static synchronized Entity createEntity(int id, World w) { return make(IDtoClassMapping.get(id), w); }
+    public static synchronized int getEntityID(Entity e) { Integer n = classToIDMapping.get(e.getClass()); return n == null ? 0 : n; }
     public static synchronized String getEntityString(Entity e) {
-        String n = NAMES.get(e.getClass());
+        String n = classToStringMapping.get(e.getClass());
         if (n != null) return n;
         EntityDispatcher.EntityDispatcherEntry<?> d = EntityDispatcher.getInstance().entryForClass(e.getClass());
         return d == null ? null : d.stringID;

@@ -41,7 +41,14 @@ public abstract class ScreenMainMenuMixin {
         String bs = openhouse.mod.BackupSpace.notice;
         String s = openhouse$quiet_text();
 
-        if (bs != null) me.drawStringShadow(me.fontRenderer, bs, 2, s == null ? 12 : me.height - 10, 0xA0A0A0);
+        if (bs != null) {
+            int lw = s == null ? 0 : Math.max(openhouse.mod.Txt.width(s), 160) + 14;
+            int y = s == null ? 12 : 2;
+            for (String l : openhouse.mod.ScreenRoomCode.wrap(bs, Math.max(120, me.width - 10 - lw))) {
+                me.drawStringShadow(me.fontRenderer, l, s == null ? 2 : me.width - 2 - openhouse.mod.Txt.width(l), y, 0xA0A0A0);
+                y += 9;
+            }
+        }
 
         if (openhouse.mod.CrashReports.crashed_last) {
             if (!openhouse$crash_seen) { openhouse$crash_seen = true; openhouse.mod.CrashReports.crash_seen(); }

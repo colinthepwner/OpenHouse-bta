@@ -62,6 +62,15 @@ public final class ScreenDropIn extends Screen {
                         java.util.Set<String> say = new java.util.LinkedHashSet<>();
                         for (String x : left) say.add(DropIn.shown(x));
                         left = say;
+                        if (got == 0) {
+
+                            for (java.util.Map.Entry<File, java.util.List<String>> e : l.need.entrySet()) {
+                                java.util.List<String> no = new ArrayList<>(e.getValue());
+                                no.removeAll(found);
+                                if (!no.isEmpty()) DropIn.cant_find(e.getKey(), DropIn.mod_name(e.getKey()), no);
+                            }
+                            try { pack = DropIn.build(); return; } catch (DropIn.Lacking none) { }
+                        }
                         if (got == 0) throw new java.io.IOException("Couldn't find " + String.join(", ", left) + " on Modrinth. Add " + (left.size() == 1 ? "it" : "them") + " to mods/" + DropIn.FOLDER + " yourself.");
                     }
                     try { pack = DropIn.build(); return; }

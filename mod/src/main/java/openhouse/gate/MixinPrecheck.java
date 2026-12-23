@@ -54,6 +54,7 @@ final class MixinPrecheck {
             if (newer) soft_require(mc, cfg);
             String pkg = (String) field(mc, "mixinPackage");
             if (pkg == null || pkg.isEmpty()) continue;
+            FarPlugin.look(mc, pkg);
             if (!pkg.endsWith(".")) pkg += ".";
             for (String lf : new String[] { "mixinClasses", "mixinClassesClient", "mixinClassesServer" }) {
                 @SuppressWarnings("unchecked") List<String> lst = (List<String>) field(mc, lf);

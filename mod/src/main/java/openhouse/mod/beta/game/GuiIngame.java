@@ -21,6 +21,8 @@ public class GuiIngame extends Gui {
     public float prevVignetteBrightness = 1.0F;
 
     public GuiIngame(Minecraft mc) { this.mc = mc; }
+
+    public static GuiIngame of(net.minecraft.client.gui.hud.HudIngame h) { Minecraft m = (Minecraft) openhouse.mod.beta.jar.JarRun.mc(h); return m == null ? null : m.field_2820; }
     public void renderGameOverlay(float pt, boolean screen, int x, int y) { }
     public void updateTick() { updateCounter++; }
     public void clearChatMessages() { chatMessageList.clear(); if (!Beta.server()) ClientGuis.chat_clear(); }

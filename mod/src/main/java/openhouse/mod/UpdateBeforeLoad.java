@@ -88,6 +88,7 @@ public final class UpdateBeforeLoad {
                 File up = Updater.splash_up;
                 for (int i = 0; i < 40 && up != null && !up.isFile(); i++) try { Thread.sleep(100); } catch (InterruptedException ignored) { }
                 try { Thread.sleep(up != null && up.isFile() ? 350 : 600); } catch (InterruptedException ignored) { }
+                SortPre.swapping = true;
                 System.exit(0);
             }
         } finally {
@@ -150,6 +151,7 @@ public final class UpdateBeforeLoad {
             javax.swing.SwingUtilities.invokeLater(() -> dlg[0].dispose());
         }
         OpenHouseMod.LOG.info("updated to OpenHouse {} before loading: starting again on it", r.version);
+        SortPre.swapping = true;
         System.exit(0);
     }
 }

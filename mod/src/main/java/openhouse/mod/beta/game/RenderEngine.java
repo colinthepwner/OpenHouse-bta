@@ -43,8 +43,9 @@ public class RenderEngine {
         textureNameToImageMap.put(id, im);
         return id;
     }
-    public void setupTexture(BufferedImage im, int id) { if (gl()) Pages.fill(id, method_1099(im), im.getWidth(), im.getHeight(), blurTexture, clampTexture, true); }
-    public void method_1095(int[] px, int w, int h, int id) { if (gl()) Pages.fill(id, px, w, h, blurTexture, clampTexture, false); }
+
+    public void setupTexture(BufferedImage im, int id) { if (gl()) Pages.fill(id, method_1099(im), im.getWidth(), im.getHeight(), blurTexture, clampTexture, true); bindTexture(id); }
+    public void method_1095(int[] px, int w, int h, int id) { if (gl()) Pages.fill(id, px, w, h, blurTexture, clampTexture, false); bindTexture(id); }
     public void deleteTexture(int id) { textureNameToImageMap.remove(id); if (gl()) Pages.drop(id); }
 
     public int[] method_1092(String path) {

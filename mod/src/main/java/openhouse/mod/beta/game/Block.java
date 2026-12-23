@@ -237,7 +237,7 @@ public class Block extends BlockLogic {
     static int free_slot(int id, String ns, boolean pair) {
         Block had = blocksList[id] != null ? blocksList[id] : blocksList[id + 1];
         net.minecraft.core.block.Block<?> b = had.block;
-        if (had.view && had.blockID == id || b.namespaceId().toString().equals(ns + ":block/b" + id))
+        if (b.namespaceId().toString().equals(ns + ":block/b" + id))
             throw new IllegalArgumentException("Slot " + id + " is already occupied by " + blocksList[id] + " when adding a block of " + Beta.mod);
         int i = Beta.moved_id(ns + ":" + id, id, n -> n > 96 && blocksList[n] == null && Beta.beta_block_free(n) && (!pair || n < 255 && blocksList[n + 1] == null && Beta.beta_block_free(n + 1)));
         if (i > 0) { Beta.log("block " + had.blockID + " of " + Beta.mod + " is " + b.namespaceId() + " already, it's " + i + " now"); return i; }

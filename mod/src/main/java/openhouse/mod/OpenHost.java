@@ -77,6 +77,7 @@ public final class OpenHost {
         if (!mods.isDirectory() && !mods.mkdirs()) say("(can't create " + mods + ", starting without a mods folder)");
 
         ClientCut.GAME = serverJar;
+        if (!ver.beta()) set_aside_beta_fabric(mods);
         setAsideServerCrashers(mods, data);
 
         new File(here, "texturepacks").mkdirs();
@@ -383,11 +384,28 @@ public final class OpenHost {
         File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
         if (jars == null) return;
         for (File j : jars) {
-            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) { continue; } catch (IOException bad) { }
+            boolean src = openhouse.vt.Twice.no_code(j);
+            if (!src) try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) { continue; } catch (IOException bad) { }
             File off = new File(mods, j.getName() + ".disabled");
             if (off.exists()) off.delete();
+            if (src) {
+                if (j.renameTo(off)) say("mods/" + j.getName() + " is only a mod's source code, it can't run. Set it aside as " + off.getName() + ". Put the mod's other jar in if it isn't there.");
+                else say("mods/" + j.getName() + " is only a mod's source code, and it can't be renamed. Take it out of mods/.");
+                continue;
+            }
             if (j.renameTo(off)) say("mods/" + j.getName() + " isn't a mod file the game can open (a download that didn't finish?). Set it aside as " + off.getName() + ".");
             else say("mods/" + j.getName() + " isn't a mod file the game can open, and it can't be renamed. Take it out of mods/.");
+        }
+    }
+
+    static void set_aside_beta_fabric(File mods) {
+        File[] jars = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (jars != null) for (File j : jars) {
+            if (!BetaFab.look(j)) continue;
+            File off = new File(mods, j.getName() + ".disabled");
+            if (off.exists()) off.delete();
+            if (j.renameTo(off)) say("mods/" + j.getName() + " is a Fabric mod for plain Beta 1.7.3, it can't run in BTA. Set it aside as " + off.getName() + ".");
+            else say("mods/" + j.getName() + " is a Fabric mod for plain Beta 1.7.3 and can't be renamed. Take it out of mods/.");
         }
     }
 

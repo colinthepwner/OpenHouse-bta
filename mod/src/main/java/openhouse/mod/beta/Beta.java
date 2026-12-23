@@ -11,6 +11,14 @@ import java.nio.file.Files;
 import java.util.Properties;
 
 public final class Beta {
+
+    private static final String HUES = "fbd9ea187b53e640";
+    public static String hues(String s) {
+        if (s == null || s.indexOf('\u00a7') < 0) return s;
+        char[] c = s.toCharArray();
+        for (int i = 1; i < c.length; i++) if (c[i - 1] == '\u00a7') { int n = "0123456789abcdef".indexOf(Character.toLowerCase(c[i])); if (n >= 0) c[i] = HUES.charAt(n); }
+        return new String(c);
+    }
     private Beta() { }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
