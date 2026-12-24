@@ -48,6 +48,13 @@ public final class Joiner {
         this.log = log;
     }
 
+    public static int home_port(String key) {
+        if (key == null || key.isEmpty()) return 0;
+        int h = 17;
+        for (char c : key.toUpperCase(java.util.Locale.ROOT).toCharArray()) h = h * 31 + c;
+        return 21000 + Math.floorMod(h, 25000);
+    }
+
     public Joiner(File dataDir, String code, Consumer<String> log) {
         this(dataDir, code, Rtc.PREFIX + code, false, log);
     }
@@ -164,7 +171,7 @@ public final class Joiner {
                 long started = System.currentTimeMillis();
                 List<String> args = new ArrayList<>();
                 args.add(peerId);
-                args.add(String.valueOf(port));
+                args.add(String.valueOf(port > 0 ? port : home_port(code)));
                 if (relayOnly) args.add("--relay");
                 if (pack) args.add("--pack");
                 Process p = Rtc.start(self, libs, "openhouse.rtc.JoinMain", args);

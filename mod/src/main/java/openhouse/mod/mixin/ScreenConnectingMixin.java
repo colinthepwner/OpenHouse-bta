@@ -23,6 +23,7 @@ public abstract class ScreenConnectingMixin {
 
         openhouse.mod.OpenHouseMod.connectingTo(host, port);
         openhouse$target = openhouse.mod.OpenHouseMod.targetFor(host, port);
+        openhouse.mod.OpenHouseMod.on_server(mc, host, port);
     }
 
     @ModifyArg(method = "lambda$new$0",

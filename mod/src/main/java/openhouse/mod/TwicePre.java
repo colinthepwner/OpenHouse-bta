@@ -20,6 +20,7 @@ final class TwicePre {
 
     static void run() throws Exception {
 
+        Unpin.run();
         try { SortPre.run(); } catch (Throwable t) { LOG.info("couldn't sort mods/ by BTA version: {}", t.toString()); }
         if (!OpenHouseMod.PACK.isEmpty() || Boolean.getBoolean("openhouse.nodropin") || !openhouse.gate.Gate.copy().isEmpty() || "tried".equals(System.getProperty("openhouse.twice"))) return;
         String prop = System.getProperty("fabric.modsFolder", "");

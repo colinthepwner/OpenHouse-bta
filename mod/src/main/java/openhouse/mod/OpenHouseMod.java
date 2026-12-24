@@ -357,6 +357,17 @@ public final class OpenHouseMod implements ClientModInitializer {
     static volatile String connectHost;
     static volatile int connectPort;
 
+    public static void on_server(net.minecraft.client.Minecraft mc, String host, int port) {
+        try {
+            if (mc == null) mc = net.minecraft.client.Minecraft.getMinecraft();
+            if (mc == null) return;
+
+            String t = host == null ? "" : targetFor(host, port);
+            if (t.startsWith("room:")) mc.setServer("room-" + t.substring(5).replaceAll("[^A-Za-z0-9_-]", "_"), 0);
+            else mc.setServer(host, port);
+        } catch (Throwable t) { }
+    }
+
     public static void connectingTo(String host, int port) {
         ModWrap.bridged_now = false;
 

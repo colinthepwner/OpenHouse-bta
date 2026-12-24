@@ -417,7 +417,7 @@ public final class LocalServer {
     private List<String> runServer(File serverJar, File dir, File world, File modsDir, File share, File gate) throws Exception {
         LevelFix fix = LevelFix.before(world, username);
         {
-            port = freePort();
+            port = home_port(world);
             writeSettings(dir, world);
             List<String> cmd = new ArrayList<>();
             cmd.add(new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath());
@@ -807,6 +807,14 @@ public final class LocalServer {
             File f = new File(cs.getLocation().toURI());
             return f.isFile() ? f : null;
         } catch (Throwable t) { return null; }
+    }
+
+    static int home_port(File world) throws IOException {
+        int p = openhouse.Joiner.home_port("world:" + world.getName());
+        try (ServerSocket s = new ServerSocket()) {
+            s.bind(new java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"), p));
+            return p;
+        } catch (IOException e) { return freePort(); }
     }
 
     static int freePort() throws IOException {

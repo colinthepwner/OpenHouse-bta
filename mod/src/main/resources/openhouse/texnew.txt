@@ -514,3 +514,17 @@ item/bucket_lava	item/bucket_iron/lava_1
 item/bucket_milk	item/bucket_iron/milk_1
 item/bucket_water	item/bucket_iron/water_1
 item/tool_firestriker	item/tool_firestriker_iron
+gui/hud/heart/full	gui/hud/heart/survival/full
+gui/hud/heart/full_blinking	gui/hud/heart/survival/full_blinking
+gui/hud/heart/half	gui/hud/heart/survival/half
+gui/hud/heart/half_blinking	gui/hud/heart/survival/half_blinking
+gui/hud/heart/preview_full	gui/hud/heart/survival/preview/full
+gui/hud/heart/preview_half	gui/hud/heart/survival/preview/half
+gui/hud/heart/preview_half_right	gui/hud/heart/survival/preview/half_right
+gui/hud/heart/hardcore_full	gui/hud/heart/hardcore/full
+gui/hud/heart/hardcore_full_blinking	gui/hud/heart/hardcore/full_blinking
+gui/hud/heart/hardcore_half	gui/hud/heart/hardcore/half
+gui/hud/heart/hardcore_half_blinking	gui/hud/heart/hardcore/half_blinking
+gui/hud/heart/hardcore_preview_full	gui/hud/heart/hardcore/preview/full
+gui/hud/heart/hardcore_preview_half	gui/hud/heart/hardcore/preview/half
+gui/hud/heart/hardcore_preview_half_right	gui/hud/heart/hardcore/preview/half_right

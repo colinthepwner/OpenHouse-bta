@@ -36,5 +36,6 @@ public final class TexNew {
         } catch (Exception e) { OpenHouseMod.LOG.info("old texture names: {}", e.toString()); }
         return tab = m;
     }
-    static boolean there(String k) { return TexNew.class.getResource("/assets/minecraft/textures/" + k + ".png") != null; }
+
+    static boolean there(String k) { return TexNew.class.getResource("/assets/minecraft/textures/" + (k.startsWith("gui/") ? "gui/sprites/" + k.substring(4) : k) + ".png") != null; }
 }

@@ -18,6 +18,7 @@ public abstract class OldConnectMixin {
     @Inject(method = "run", at = @At("HEAD"), require = 0)
     private void openhouse$where(CallbackInfo ci) {
         openhouse.mod.OpenHouseMod.connectingTo(hostName, port);
+        openhouse.mod.OpenHouseMod.on_server(null, hostName, port);
     }
 
     @ModifyArg(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/net/packet/Packet2Handshake;<init>(Ljava/lang/String;)V"), require = 0)

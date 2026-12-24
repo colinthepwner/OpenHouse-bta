@@ -1279,6 +1279,7 @@ public final class Up {
                     if (sup_call) supered = true;
                     if (sup_call && mi.owner.equals(DYN) && mi.desc.equals("()V")) continue;
                     if (sup_call && world_ctor(m, mi) || color_ctor(m, mi)) continue;
+                    if (repair_ctor(m, mi)) continue;
                     if (f != null) block_args(m, mi, f);
                     if (modc(mi.owner) == null) init(c, m, mi, sup_call);
                     continue;
@@ -1950,6 +1951,11 @@ public final class Up {
             fi.owner = O71;
             fixed++;
             return true;
+        } else if (fi.getOpcode() == Opcodes.GETSTATIC && fi.name.equals("field_31002_bk") && fi.owner.equals("net/minecraft/core/item/ItemDye")) {
+
+            m.instructions.set(fi, new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v8/SItemDye", "get_field_31002_bk", "()[I", false));
+            fixed++;
+            return true;
         }
         if (l.size() == 0) return false;
         m.instructions.insertBefore(fi, l);
@@ -2161,6 +2167,20 @@ public final class Up {
                 t = fi.owner.equals("net/minecraft/client/render/TextureFX") && (fi.name.equals("tileWidthTerrain") || fi.name.equals("tileWidthItems"));
         if (!w && !t) return false;
         m.instructions.set(fi, new IntInsnNode(Opcodes.SIPUSH, w ? 1024 : 16));
+        fixed++;
+        return true;
+    }
+
+    static final String REP = "net/minecraft/core/data/registry/recipe/entry/RecipeEntryRepairable";
+    boolean repair_ctor(MethodNode m, MethodInsnNode mi) {
+        if (!mi.owner.equals(REP) || !mi.desc.equals("(Lnet/minecraft/core/item/Item;Lnet/minecraft/core/item/Item;)V")) return false;
+        InsnList pre = new InsnList();
+        pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "repair_mat", "(Ljava/lang/Object;)Lnet/minecraft/core/data/registry/recipe/RecipeSymbol;", false));
+        pre.add(new InsnNode(Opcodes.SWAP));
+        pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, O71, "repair_in", "(Ljava/lang/Object;)Lnet/minecraft/core/item/ItemStack;", false));
+        pre.add(new InsnNode(Opcodes.SWAP));
+        m.instructions.insertBefore(mi, pre);
+        mi.desc = "(Lnet/minecraft/core/item/ItemStack;Lnet/minecraft/core/data/registry/recipe/RecipeSymbol;)V";
         fixed++;
         return true;
     }
@@ -2502,6 +2522,29 @@ public final class Up {
             String s = new String(files.get(aw), StandardCharsets.UTF_8);
             files.put(aw, s.replaceFirst("^(\\s*(?:accessWidener|classTweaker)\\s+v\\d+\\s+)\\S+", "$1" + Matcher.quoteReplacement(Vt.AW_NS)).getBytes(StandardCharsets.UTF_8));
         }
+        if (!f.widen.isEmpty()) {
+            if (aw == null || !files.containsKey(aw)) {
+                byte[] j = files.get("fabric.mod.json");
+                aw = null;
+                if (j != null) {
+                    aw = "openhouse-up.accesswidener";
+                    String js = new String(j, StandardCharsets.UTF_8), key = "\"accessWidener\": \"" + aw + "\"";
+                    Matcher o = Pattern.compile("\"(?:accessWidener|classTweaker)\"\\s*:\\s*\"[^\"]*\"").matcher(js);
+                    Matcher sv = Pattern.compile("\"schemaVersion\"\\s*:\\s*\\d+\\s*,").matcher(js);
+                    js = o.find() ? js.substring(0, o.start()) + key + js.substring(o.end())
+                            : sv.find() ? js.substring(0, sv.end()) + "\n  " + key + "," + js.substring(sv.end())
+                            : js.replaceFirst("\\{", Matcher.quoteReplacement("{\n  " + key + ","));
+                    files.put("fabric.mod.json", js.getBytes(StandardCharsets.UTF_8));
+                    files.put(aw, ("accessWidener v2 " + Vt.AW_NS + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            if (aw != null) {
+                StringBuilder b = new StringBuilder(new String(files.get(aw), StandardCharsets.UTF_8));
+                if (b.length() > 0 && b.charAt(b.length() - 1) != '\n') b.append('\n');
+                for (String l : f.widen) b.append(l).append('\n');
+                files.put(aw, b.toString().getBytes(StandardCharsets.UTF_8));
+            }
+        }
         log.accept("finished for this 7.3 game: " + f.narrowed + " fields retyped, " + f.trimmed + " calls trimmed, " + f.bridged + " methods 7.3 wants bridged, " + f.gone.values().stream().mapToInt(Integer::intValue).sum() + " uses of things 7.3 hasn't got left out, " + f.guarded + " methods guarded");
         f.gone.forEach((k, n) -> log.accept("  not on this BTA: " + k + " x" + n));
         return write(files);
@@ -2823,6 +2866,38 @@ public final class Up {
         }
         static void pop(InsnList l, Type t) { l.add(new InsnNode(t.getSize() == 2 ? Opcodes.POP2 : Opcodes.POP)); }
 
+        final Set<String> widen = new java.util.TreeSet<>();
+        boolean shut(int acc, ClassNode c, String o) {
+            if ((acc & Opcodes.ACC_PUBLIC) != 0 || !game.containsKey(o)) return false;
+            return (acc & Opcodes.ACC_PROTECTED) == 0 || !under(c.name, o);
+        }
+        void open_f(ClassNode c, FieldInsnNode fi) {
+            Set<String> seen = new HashSet<>();
+            for (String o = fi.owner; o != null && seen.add(o); ) {
+                ClassNode k = cls(o);
+                if (k == null || own.containsKey(o)) return;
+                for (FieldNode f : k.fields) if (f.name.equals(fi.name) && f.desc.equals(fi.desc)) {
+                    if (shut(f.access, c, o)) widen.add("accessible field " + o + " " + f.name + " " + f.desc);
+                    return;
+                }
+                o = k.superName;
+            }
+        }
+        void open_m(ClassNode c, MethodInsnNode mi) {
+            Set<String> seen = new HashSet<>();
+            for (String o = mi.owner; o != null && !o.startsWith("[") && seen.add(o); ) {
+                ClassNode k = cls(o);
+                if (k == null || own.containsKey(o)) return;
+                for (MethodNode x : k.methods) if (x.name.equals(mi.name) && x.desc.equals(mi.desc)) {
+                    if (!shut(x.access, c, o)) return;
+                    widen.add("accessible method " + o + " " + x.name + " " + x.desc);
+
+                    if ((x.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC)) == Opcodes.ACC_PRIVATE && !x.name.equals("<init>")) widen.add("extendable method " + o + " " + x.name + " " + x.desc);
+                    return;
+                }
+                o = k.superName;
+            }
+        }
         boolean method(ClassNode c, MethodNode m) {
             if (m.instructions == null || m.instructions.size() == 0) return false;
             boolean changed = false, stubbed = false;
@@ -2833,6 +2908,7 @@ public final class Up {
                     if (known(fi.owner)) {
                         boolean[] found = { false };
                         String now = field(fi.owner, fi.name, fi.desc, found);
+                        if (found[0]) open_f(c, fi);
                         if (!found[0]) {
                             Type t = Type.getType(fi.desc);
                             boolean put = fi.getOpcode() == Opcodes.PUTFIELD || fi.getOpcode() == Opcodes.PUTSTATIC;
@@ -2867,6 +2943,7 @@ public final class Up {
                     }
                 } else if (i instanceof MethodInsnNode) {
                     MethodInsnNode mi = (MethodInsnNode) i;
+                    if (known(mi.owner)) open_m(c, mi);
                     if (known(mi.owner) && !has_m(mi.owner, mi.name, mi.desc)) {
                         String t = trimmed(mi.owner, mi.name, mi.desc);
                         Type[] args = Type.getArgumentTypes(mi.desc);
