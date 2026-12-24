@@ -27,8 +27,16 @@ public final class Mixins implements IMixinConfigPlugin {
         ".ScreenRightClickMixin", ".RichPresenceMixin" };
     static boolean social(String mixin) { for (String x : SOCIAL) if (mixin.contains(x)) return true; return false; }
 
+    public static boolean in_way(String target, String mixin) {
+        String w = MixinPrecheck.blocked(target, mixin);
+        if (w == null) return false;
+        if (MixinErrors.SKIPPED.add("openhouse " + mixin + " " + target))
+            System.out.println("[openhouse] " + mixin.substring(mixin.lastIndexOf('.') + 1) + " left out of " + target.substring(target.lastIndexOf('.') + 1) + ": " + w);
+        return true;
+    }
     static final String[] MIXOFF = System.getProperty("openhouse.mixoff", "").split(",");
-    @Override public boolean shouldApplyMixin(String target, String mixin) {
+    @Override public boolean shouldApplyMixin(String target, String mixin) { return fits(target, mixin) && !in_way(target, mixin); }
+    boolean fits(String target, String mixin) {
         if (!mine) return false;
         if (Gate.rube() && social(mixin)) return false;
         for (String o : MIXOFF) if (!o.isEmpty() && mixin.contains(o)) return false;

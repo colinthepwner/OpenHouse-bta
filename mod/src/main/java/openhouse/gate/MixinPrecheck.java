@@ -48,6 +48,8 @@ final class MixinPrecheck {
         } catch (Throwable ignored) { }
         for (org.spongepowered.asm.mixin.transformer.Config conf : org.spongepowered.asm.mixin.Mixins.getConfigs()) if (!cfgs.contains(conf.getConfig())) cfgs.add(conf.getConfig());
         boolean newer = Unfinal.newer();
+
+        String side_off = net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT ? "mixinClassesServer" : "mixinClassesClient";
         for (org.spongepowered.asm.mixin.extensibility.IMixinConfig mc : cfgs) {
             String cfg = mc.getName();
             if (cfg == null || cfg.startsWith("openhouse")) continue;
@@ -56,6 +58,8 @@ final class MixinPrecheck {
             if (pkg == null || pkg.isEmpty()) continue;
             FarPlugin.look(mc, pkg);
             if (!pkg.endsWith(".")) pkg += ".";
+            Object cp = field(mc, "mixinPriority");
+            int cfg_prio = cp instanceof Integer && (Integer) cp >= 0 ? (Integer) cp : 1000;
             for (String lf : new String[] { "mixinClasses", "mixinClassesClient", "mixinClassesServer" }) {
                 @SuppressWarnings("unchecked") List<String> lst = (List<String>) field(mc, lf);
                 if (lst == null) continue;
@@ -66,8 +70,10 @@ final class MixinPrecheck {
                     new ClassReader(b).accept(cn, ClassReader.SKIP_CODE);
                     Mx m = new Mx(); m.cfg = cfg; m.name = n; m.lst = lst; m.cn = cn;
                     if (has(cn.invisibleAnnotations, PSEUDO) || has(cn.visibleAnnotations, PSEUDO)) continue;
+                    int prio = cfg_prio;
                     for (AnnotationNode a : anns(cn.invisibleAnnotations, cn.visibleAnnotations)) {
                         if (!MIXIN.equals(a.desc) || a.values == null) continue;
+                        if (val(a, "priority") instanceof Integer) prio = (Integer) val(a, "priority");
                         for (int i = 0; i + 1 < a.values.size(); i += 2) {
                             Object v = a.values.get(i + 1);
                             if (v instanceof List) for (Object o : (List<?>) v) {
@@ -78,6 +84,7 @@ final class MixinPrecheck {
                     }
                     for (MethodNode mn : cn.methods) {
                         List<AnnotationNode> as = anns(mn.invisibleAnnotations, mn.visibleAnnotations);
+                        if (!lf.equals(side_off)) note_over(cl, m, mn, as, prio);
                         String[] nd = need(mn.name, as, true);
                         if (nd != null) { m.need.add(nd); m.need_desc.add(has(as, SHADOW) ? mn.desc : null); }
                         else if (!mn.name.startsWith("<")) { added.add(mn.name + mn.desc); added.add(mn.name); }
@@ -114,6 +121,87 @@ final class MixinPrecheck {
                 System.out.println("[openhouse] " + m.cn.name.replace('/', '.') + " (" + m.cfg + ") doesn't fit this BTA - left out before it could break the game: no " + miss);
         }
         System.out.println("[openhouse] mixin precheck: " + all.size() + " mixins of " + cfgs.size() + " configs looked at, " + out + " left out");
+    }
+
+    static final String OVERWRITE = "Lorg/spongepowered/asm/mixin/Overwrite;";
+
+    static final Map<String, Object[]> OVER = new HashMap<>();
+
+    static void note_over(ClassLoader cl, Mx m, MethodNode mn, List<AnnotationNode> as, int prio) {
+        if (mn.name.startsWith("<") || (mn.access & org.objectweb.asm.Opcodes.ACC_ABSTRACT) != 0) return;
+        boolean ow = has(as, OVERWRITE);
+
+        if (!ow) for (AnnotationNode a : as) if (a.desc.startsWith("Lorg/spongepowered/") || a.desc.startsWith("Lcom/llamalad7/")) return;
+        for (String t : m.tgts) {
+            if (!ow) {
+                ClassNode g = game(cl, t);
+                boolean there = false;
+                if (g != null) for (MethodNode gm : g.methods) if (gm.name.equals(mn.name) && gm.desc.equals(mn.desc)) { there = true; break; }
+                if (!there) continue;
+            }
+            String k = t + "." + mn.name + mn.desc;
+            Object[] o = OVER.get(k);
+            if (o == null || (Integer) o[1] < prio) OVER.put(k, new Object[] { m.cn.name.replace('/', '.') + " (" + m.cfg + ")", prio });
+        }
+    }
+
+    static String blocked(String target, String mixin) {
+        if (OVER.isEmpty()) return null;
+        try {
+            String pre = target.replace('.', '/') + ".";
+            boolean any = false;
+            for (String k : OVER.keySet()) if (k.startsWith(pre)) { any = true; break; }
+            if (!any) return null;
+            byte[] b = bytes(MixinPrecheck.class.getClassLoader(), mixin.replace('.', '/'));
+            if (b == null) return null;
+            ClassNode cn = new ClassNode();
+            new ClassReader(b).accept(cn, ClassReader.SKIP_CODE);
+            int prio = 1000;
+            for (AnnotationNode a : anns(cn.invisibleAnnotations, cn.visibleAnnotations)) if (MIXIN.equals(a.desc) && val(a, "priority") instanceof Integer) prio = (Integer) val(a, "priority");
+            for (MethodNode mn : cn.methods) for (AnnotationNode a : anns(mn.invisibleAnnotations, mn.visibleAnnotations)) {
+                if (!(a.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/") || a.desc.startsWith("Lcom/llamalad7/mixinextras/")) || anywhere(a)) continue;
+                Object ms = val(a, "method");
+                if (!(ms instanceof List)) continue;
+                for (Object o : (List<?>) ms) {
+                    String who = over(pre, String.valueOf(o), prio);
+                    if (who != null) return who;
+                }
+            }
+        } catch (Throwable t) { System.out.println("[openhouse] couldn't check " + mixin + " for replaced methods: " + t); }
+        return null;
+    }
+
+    static boolean anywhere(AnnotationNode a) {
+        if (a.desc.endsWith("/WrapMethod;")) return true;
+        Object at = val(a, "at");
+        List<?> ats = at instanceof List ? (List<?>) at : at == null ? null : java.util.Collections.singletonList(at);
+        if (ats == null || ats.isEmpty()) return false;
+        for (Object o : ats) {
+            if (!(o instanceof AnnotationNode)) return false;
+            String v = String.valueOf(val((AnnotationNode) o, "value")).toUpperCase(java.util.Locale.ROOT);
+            if (!v.equals("HEAD") && !v.equals("RETURN") && !v.equals("TAIL")) return false;
+        }
+        return true;
+    }
+
+    static String over(String pre, String ref, int prio) {
+        if (ref.startsWith("L") && ref.indexOf(';') > 0 && (ref.indexOf('(') < 0 || ref.indexOf(';') < ref.indexOf('('))) ref = ref.substring(ref.indexOf(';') + 1);
+        int p = ref.indexOf('(');
+        String name = p < 0 ? ref : ref.substring(0, p), desc = p < 0 ? null : ref.substring(p);
+        if (name.endsWith("*") || name.endsWith("+") || name.indexOf('{') >= 0) return null;
+        for (Map.Entry<String, Object[]> e : OVER.entrySet()) {
+            String k = e.getKey();
+            if (!k.startsWith(pre) || (Integer) e.getValue()[1] < prio) continue;
+            int q = k.indexOf('(', pre.length());
+            String kn = k.substring(pre.length(), q), kd = k.substring(q);
+            if (!kn.equals(name) || desc != null && !desc.equals(kd)) continue;
+            return e.getValue()[0] + " has its own " + kn;
+        }
+        return null;
+    }
+    static Object val(AnnotationNode a, String key) {
+        if (a.values != null) for (int i = 0; i + 1 < a.values.size(); i += 2) if (key.equals(a.values.get(i))) return a.values.get(i + 1);
+        return null;
     }
 
     static String[] need(String name, List<AnnotationNode> as, boolean method) {
