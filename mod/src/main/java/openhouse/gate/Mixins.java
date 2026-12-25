@@ -100,5 +100,7 @@ public final class Mixins implements IMixinConfigPlugin {
         if (mixin.endsWith(".WidenMixin")) Widen.apply(node);
         if (mixin.endsWith(".NewerUnfinalMixin")) Unfinal.apply(node);
     }
-    @Override public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) { }
+    @Override public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) {
+        if (mixin.endsWith(".WorldThreadHooksMixin")) TickHooks.apply(node);
+    }
 }

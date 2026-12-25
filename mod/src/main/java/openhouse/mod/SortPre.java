@@ -84,10 +84,39 @@ final class SortPre {
         } catch (Exception e) { LOG.info("couldn't put a mod back that was set aside for its source code: {}", e.toString()); }
     }
 
+    static final Set<String> OTHER = Set.of("legacybridge");
+    static boolean other(File jar) { String id = DropIn.mod_id(jar); return id != null && OTHER.contains(id); }
+    static boolean other_here(File mods, boolean look) {
+        for (String id : OTHER) if (FabricLoader.getInstance().isModLoaded(id)) return true;
+        if (!look) return false;
+        File[] f = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        if (f != null) for (File x : f) if (other(x)) return true;
+        return false;
+    }
+
+    static boolean other_back(File mods, File ov, Properties notes) {
+        File[] f = ov.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        boolean any = false;
+        if (f != null) for (File x : f) {
+            if (!other(x)) continue;
+            File to = new File(mods, x.getName());
+            try {
+                if (to.exists()) to = new File(ov, x.getName() + ".disabled");
+                Files.move(x.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                notes.remove("moved|" + x.getName());
+                any = true;
+                LOG.info("{} was moved to mods/{} by mistake: it's back in {}", x.getName(), DropIn.FOLDER, to.getParentFile().equals(mods) ? "mods/" : "there, set aside");
+            } catch (Exception e) { LOG.warn("couldn't move {} back to mods/: {}. move it there yourself", x.getName(), e.toString()); }
+        }
+        return any;
+    }
+
     static void sort(File mods, File ov, File data, String copy, Properties notes, List<File> aside) {
         finish(mods, ov, notes);
         damaged(mods, ov, notes);
+        boolean back = copy.isEmpty() && other_back(mods, ov, notes);
         if (takes_beta(copy)) { libs(mods, ov); zips(ov); }
+        if (copy.isEmpty() && other_here(mods, back)) { LOG.info("another loader for old mods is in: mods/ is left to it, mods/{} is still read", DropIn.FOLDER); return; }
         File[] f = mods.listFiles((d, n) -> { String l = n.toLowerCase(java.util.Locale.ROOT); return l.endsWith(".jar") || l.endsWith(".zip") && (LIBS.contains(new File(d, n)) || beta(new File(d, n))); });
         if (f == null) return;
         java.util.Arrays.sort(f);
@@ -180,7 +209,7 @@ final class SortPre {
             if (beta(x)) return takes_beta(copy) ? "b1.7.3" : "";
             String id = DropIn.mod_id(x);
 
-            if (id == null || openhouse.gate.Gate.ours(id) || openhouse.vt.Live.is_lib(x)) return "";
+            if (id == null || openhouse.gate.Gate.ours(id) || OTHER.contains(id) || openhouse.vt.Live.is_lib(x)) return "";
             if (copy.isEmpty() && DropIn.rubeb(x)) return "";
             String up = openhouse.vt.Up.source(Files.readAllBytes(x.toPath()), g::has);
             if (up != null) return up.equals("71") ? "7.1" : "7.2";

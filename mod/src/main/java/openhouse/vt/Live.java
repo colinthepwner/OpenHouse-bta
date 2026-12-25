@@ -603,6 +603,8 @@ public final class Live {
                 if (!en.getName().endsWith(".class") || en.getName().startsWith("META-INF/")) continue;
                 ClassNode c = new ClassNode();
                 try (InputStream in = z.getInputStream(en)) { new ClassReader(in.readAllBytes()).accept(c, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES); }
+
+                if (!en.getName().equals(c.name + ".class")) continue;
                 mine.put(c.name, c);
             }
         }

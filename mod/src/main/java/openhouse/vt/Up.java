@@ -196,7 +196,8 @@ public final class Up {
         };
         for (Map.Entry<String, byte[]> e : files.entrySet()) {
             if (!e.getKey().endsWith(".class") || e.getKey().startsWith("META-INF/")) continue;
-            try { new ClassReader(e.getValue()).accept(new ClassRemapper(new ClassNode(), grab), ClassReader.SKIP_FRAMES); } catch (RuntimeException ignored) { }
+
+            try { ClassReader cr = new ClassReader(e.getValue()); if (!e.getKey().equals(cr.getClassName() + ".class")) continue; cr.accept(new ClassRemapper(new ClassNode(), grab), ClassReader.SKIP_FRAMES); } catch (RuntimeException ignored) { }
         }
         String json = files.containsKey("fabric.mod.json") ? new String(files.get("fabric.mod.json"), StandardCharsets.UTF_8) : "";
         int best = 0; String v = null;
@@ -639,6 +640,8 @@ public final class Up {
         { "net/minecraft/client/render/entity/LivingRenderer", "shouldRenderPass", "(" + Up.EL + "IF)Z", "prepareArmor" },
         { "net/minecraft/client/render/entity/EntityRenderer", "doRenderPreview", "(Lnet/minecraft/client/render/tessellator/Tessellator;" + Up.E + "DDDFF)V", "renderPreview" },
         { "net/minecraft/core/world/World", "isBlockIndirectlyGettingPowered", "(III)Z", "hasNeighborSignal" },
+
+        { "net/minecraft/core/data/DataLoader", "loadRecipes", "(Ljava/lang/String;)V", "loadRecipesFromFile" },
     };
 
     static final String[][] UP_F = {
@@ -855,6 +858,34 @@ public final class Up {
         List<String> ts = mix.get(n);
         if (ts != null) p.addAll(ts);
         return p;
+    }
+
+    String wide(String owner, String name, String desc) {
+        Type[] a = Type.getArgumentTypes(desc);
+        Deque<String> q = new ArrayDeque<>(); Set<String> seen = new HashSet<>();
+        q.add(owner);
+        while (!q.isEmpty()) {
+            String o = q.poll();
+            if (!seen.add(o)) continue;
+            String pre = o + " " + name + " (";
+            for (Map.Entry<String, String> e : inv_m.entrySet()) {
+                if (!e.getKey().startsWith(pre)) continue;
+                String d2 = e.getKey().substring(pre.length() - 1);
+                Type[] b = Type.getArgumentTypes(d2);
+                if (b.length != a.length || !Type.getReturnType(d2).equals(Type.getReturnType(desc))) continue;
+                boolean ok = true;
+                for (int i = 0; i < a.length && ok; i++) ok = a[i].equals(b[i]) || a[i].getSort() == Type.OBJECT && b[i].getSort() == Type.OBJECT && below(a[i].getInternalName(), b[i].getInternalName());
+                if (ok) return e.getValue();
+            }
+            q.addAll(parents(o));
+        }
+        return null;
+    }
+    boolean below(String a, String b) {
+        Deque<String> q = new ArrayDeque<>(); Set<String> seen = new HashSet<>();
+        q.add(a);
+        while (!q.isEmpty()) { String o = q.poll(); if (!seen.add(o)) continue; if (o.equals(b)) return true; q.addAll(parents(o)); }
+        return false;
     }
     static final Map<String, String> HAND = new HashMap<>();
     static { for (String[] e : UP_M) HAND.put(e[0] + " " + e[1] + " " + e[2], e[3]); }
@@ -2290,7 +2321,7 @@ public final class Up {
         if (n.startsWith("<") || n.isEmpty()) return d == null ? s : n + up_desc(d);
         for (String t : ts) {
             String nn = null;
-            if (d != null) nn = member(t, n, d, true);
+            if (d != null) { nn = member(t, n, d, true); if (nn == null) nn = wide(t, n, d); }
             else {
                 Set<String> got = new HashSet<>();
                 Deque<String> q = new ArrayDeque<>(); Set<String> seen = new HashSet<>();
@@ -2406,6 +2437,8 @@ public final class Up {
             if (!x.matches()) continue;
             String to = "assets/" + x.group(1) + "/textures/" + x.group(2) + "/" + x.group(3);
             if (!files.containsKey(to)) add.put(to, e.getValue());
+
+            if (strip(e.getValue()) && !files.containsKey(to + ".mcmeta") && !files.containsKey(e.getKey() + ".mcmeta")) add.put(to + ".mcmeta", "{\"animation\":{}}".getBytes(StandardCharsets.UTF_8));
         }
 
         Pattern j = Pattern.compile("^assets/(?!minecraft/)([^/]+)/model/(.+\\.json)$");
@@ -2416,6 +2449,12 @@ public final class Up {
             if (!files.containsKey(to)) add.put(to, e.getValue());
         }
         files.putAll(add);
+    }
+
+    static boolean strip(byte[] png) {
+        if (png.length < 24 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return false;
+        int w = (png[16] & 255) << 24 | (png[17] & 255) << 16 | (png[18] & 255) << 8 | png[19] & 255, h = (png[20] & 255) << 24 | (png[21] & 255) << 16 | (png[22] & 255) << 8 | png[23] & 255;
+        return w > 0 && h > w && h % w == 0;
     }
 
     void refmaps(Map<String, byte[]> files) {

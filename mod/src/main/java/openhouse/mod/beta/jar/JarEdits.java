@@ -120,7 +120,8 @@ public final class JarEdits {
             String w = t[5].equals("own") ? was.get(t[3] + " " + t[4]) : null;
 
             boolean here = w == null ? t[5].equals("own") && find(c, t[3], t[4]) != null : !w.isEmpty();
-            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, here ? c.name : c.superName, w == null || w.isEmpty() ? t[3] : w, t[4], false));
+            String[] up = here ? null : above(c, t[3], t[4]);
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, here ? c.name : up != null ? up[0] : c.superName, w == null || w.isEmpty() ? t[3] : w, t[4], up != null && up[1] != null));
             m.instructions.add(ret(t[4]));
             size(m); c.methods.add(m);
         }
@@ -132,11 +133,17 @@ public final class JarEdits {
         if (m == null) { m = new MethodNode(Opcodes.ACC_PUBLIC, t[2], t[3], null, null); m.instructions.add(new InsnNode(Opcodes.RETURN)); size(m); c.methods.add(m); }
         InsnList l = new InsnList();
         LabelNode a = lab(), z = lab(), h = lab(), on = lab();
+        gone(l, mod, a, on);
         l.add(a); l.add(new VarInsnNode(Opcodes.ALOAD, 0)); args(l, t[3], 1);
         l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, t[4], t[5], t[6], false)); l.add(z); l.add(new JumpInsnNode(Opcodes.GOTO, on));
         l.add(h); oops(l, mod + ": " + c.name + "." + t[2]); l.add(on);
         m.tryCatchBlocks.add(new TryCatchBlockNode(a, z, h, "java/lang/Throwable"));
         m.instructions.insert(l);
+    }
+
+    static void gone(InsnList l, String mod, LabelNode live, LabelNode was) {
+        l.add(new org.objectweb.asm.tree.FieldInsnNode(Opcodes.GETSTATIC, RUN, "gone_any", "Z")); l.add(new JumpInsnNode(Opcodes.IFEQ, live));
+        l.add(new LdcInsnNode(mod)); l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RUN, "gone", "(Ljava/lang/String;)Z", false)); l.add(new JumpInsnNode(Opcodes.IFNE, was));
     }
     static void oops(InsnList l, String what) { l.add(new LdcInsnNode(what)); l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RUN, "oops", "(Ljava/lang/Throwable;Ljava/lang/String;)Z", false)); l.add(new InsnNode(Opcodes.POP)); }
 
@@ -147,14 +154,41 @@ public final class JarEdits {
         if (o != null) { o.name = "was$" + mod + "$" + t[2]; o.access = o.access & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED) | Opcodes.ACC_PUBLIC; was.put(t[2] + " " + t[3], o.name); }
         else was.put(t[2] + " " + t[3], "");
         InsnList l = m.instructions;
-        LabelNode a = lab(), z = lab(), h = lab();
+        LabelNode a = lab(), z = lab(), h = lab(), fb = lab();
+        String[] up = o == null ? above(c, t[2], t[3]) : null;
+        if (o != null || up != null) gone(l, mod, a, fb);
         l.add(a); l.add(new VarInsnNode(Opcodes.ALOAD, 0)); args(l, t[3], 1);
         l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, t[4], t[5], t[6], false)); l.add(z); l.add(ret(t[3]));
-        l.add(h); oops(l, mod + ": " + c.name + "." + t[2]);
-        l.add(new VarInsnNode(Opcodes.ALOAD, 0)); args(l, t[3], 1);
-        l.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, o == null ? c.superName : c.name, o == null ? t[2] : o.name, t[3], false)); l.add(ret(t[3]));
+        l.add(h);
+
+        if (o == null && up == null) { l.add(new InsnNode(Opcodes.DUP)); oops(l, mod + ": " + c.name + "." + t[2]); l.add(new InsnNode(Opcodes.ATHROW)); }
+        else {
+            oops(l, mod + ": " + c.name + "." + t[2]);
+            l.add(fb);
+            l.add(new VarInsnNode(Opcodes.ALOAD, 0)); args(l, t[3], 1);
+            l.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, o == null ? up[0] : c.name, o == null ? t[2] : o.name, t[3], o == null && up[1] != null)); l.add(ret(t[3]));
+        }
         m.tryCatchBlocks.add(new TryCatchBlockNode(a, z, h, "java/lang/Throwable"));
         size(m); c.methods.add(m);
+    }
+
+    static String[] above(ClassNode c, String name, String desc) {
+        if (has(c.superName, name, desc, new java.util.HashSet<>())) return new String[] { c.superName, null };
+        for (String i : c.interfaces) if (has(i, name, desc, new java.util.HashSet<>())) return new String[] { i, "itf" };
+        return null;
+    }
+    static boolean has(String n, String name, String desc, java.util.Set<String> seen) {
+        if (n == null || !seen.add(n)) return false;
+        ClassNode k = new ClassNode();
+        try (InputStream in = JarEdits.class.getResourceAsStream("/" + n + ".class")) {
+            if (in == null) return false;
+            new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(k, org.objectweb.asm.ClassReader.SKIP_CODE);
+        } catch (Exception e) { return false; }
+        MethodNode m = find(k, name, desc);
+        if (m != null) return (m.access & Opcodes.ACC_ABSTRACT) == 0;
+        if (has(k.superName, name, desc, seen)) return true;
+        for (String i : k.interfaces) if (has(i, name, desc, seen)) return true;
+        return false;
     }
 
     static LabelNode lab() { return new LabelNode(new Label()); }
@@ -192,6 +226,7 @@ public final class JarEdits {
             for (Map.Entry<String, String> e : bad.entrySet()) log.accept("jar: an edit of " + e.getKey().replace(" u", "'s (") + ") in " + c.name + "." + m.name + " doesn't fit, left out: " + e.getValue());
         }
         if (r != null) c.methods.set(c.methods.indexOf(m), r);
+        if (r != null) for (String[] t : good) JarBeat.EDITED.computeIfAbsent(c.name.replace('/', '.') + "." + m.name, k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(mod.get(t));
         return good.size();
     }
 

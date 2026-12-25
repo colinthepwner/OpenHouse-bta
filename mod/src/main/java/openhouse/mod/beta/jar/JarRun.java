@@ -111,8 +111,69 @@ public final class JarRun {
         for (Class<?> c : new java.util.ArrayList<>(HELD)) if (c.getName().startsWith("rubeb." + mod + ".")) { HELD.remove(c); statics(c); }
     }
 
+    static final int ENOUGH = 8;
+    public static volatile boolean gone_any;
+    private static final java.util.Set<String> GONE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Map<String, java.util.Set<String>> DOWN = new HashMap<>();
+    public static boolean gone(String mod) { return GONE.contains(mod); }
+    private static boolean down(String what) {
+        int c = what.indexOf(": ");
+        if (c <= 0) return false;
+        String mod = what.substring(0, c);
+        if (GONE.contains(mod)) return true;
+        java.util.Set<String> d = DOWN.computeIfAbsent(mod, k -> new java.util.HashSet<>());
+        if (!d.add(what) || d.size() < ENOUGH) return false;
+        GONE.add(mod); gone_any = true;
+        System.out.println("[RUBE beta] " + mod + " changes more of how the game works than can be carried over: its changes to the game's own code are off now");
+        try { openhouse.mod.beta.ml.Boot.BROKE.put(mod, false); openhouse.mod.ModStatus.again(); } catch (Throwable ignored) { }
+        return true;
+    }
+
+    static final int STUCK = 30;
+    static {
+        Thread w = new Thread(JarRun::watch, "RUBE beta watch");
+        w.setDaemon(true);
+        w.start();
+    }
+    static String mod_of(String cls) {
+        if (!cls.startsWith("rubeb.")) return null;
+        int d = cls.indexOf('.', 6);
+        return d > 6 && cls.startsWith("Jar_", d + 1) ? cls.substring(6, d) : null;
+    }
+    static void watch() {
+        Map<String, Integer> cnt = new HashMap<>();
+        int was = JarBeat.n, looks = 0;
+        for (;;) {
+            try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
+            try {
+                if (JarBeat.n != was) { was = JarBeat.n; cnt.clear(); looks = 0; continue; }
+                looks++;
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+                    StackTraceElement[] st = e.getValue();
+                    for (int i = 0; i < Math.min(8, st.length); i++) {
+                        String mod = mod_of(st[i].getClassName());
+
+                        java.util.Set<String> in = mod != null ? java.util.Collections.singleton(mod) : JarBeat.EDITED.get(st[i].getClassName() + "." + st[i].getMethodName());
+                        boolean any = false;
+                        if (in != null) for (String m : in) if (!GONE.contains(m)) { seen.add(e.getKey().getId() + " " + m); any = true; }
+                        if (any) break;
+                    }
+                }
+                for (String k : seen) if (cnt.merge(k, 1, Integer::sum) >= STUCK && cnt.get(k) * 2 >= looks) stuck(k.substring(k.indexOf(' ') + 1));
+            } catch (Throwable ignored) { }
+        }
+    }
+    static synchronized void stuck(String mod) {
+        if (!GONE.add(mod)) return;
+        gone_any = true;
+        System.out.println("[RUBE beta] " + mod + " had the game stuck in its changes to the game's own code: they're off now");
+        try { openhouse.mod.beta.ml.Boot.BROKE.put(mod, false); openhouse.mod.ModStatus.again(); } catch (Throwable ignored) { }
+    }
+
     public static synchronized boolean oops(Throwable t, String what) {
         if (other(t)) return false;
+        if (down(what)) return true;
         int n = BAD.merge(what, 1, Integer::sum);
         if (n <= 2) { System.out.println("[RUBE beta] jar edit broke: " + what + ": " + t); for (int i = 0; i < Math.min(6, t.getStackTrace().length); i++) System.out.println("    at " + t.getStackTrace()[i]); }
         if (n == 10) System.out.println("[RUBE beta] jar edit " + what + " is off now, it keeps breaking");

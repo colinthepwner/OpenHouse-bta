@@ -10,6 +10,8 @@ public final class ItemFrom {
     static final ConcurrentHashMap<String, String> names = new ConcurrentHashMap<>();
 
     public static String desc(ItemStack s) {
+        String p = Patches.desc(s);
+        if (!p.isEmpty()) return p;
         String n = name(s);
         if (n.isEmpty()) return n;
         String d = ItemDesc.of(s);

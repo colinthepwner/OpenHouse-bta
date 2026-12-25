@@ -10,6 +10,8 @@ public final class SaveFileGuard {
     private SaveFileGuard() { }
 
     static final long MAX = 16L << 20;
+    static long settle = 5000;
+    static final String LATER = new String("later");
 
     static final java.util.Map<String, Long> fine = new java.util.concurrent.ConcurrentHashMap<>();
     static long stamp(File f) { return f.lastModified() * 1_000_003L + f.length(); }
@@ -38,6 +40,7 @@ public final class SaveFileGuard {
                     Long was = fine.get(f.getPath());
                     if (was != null && was == st) continue;
                     String r = checkFile(w, f, backupsRoot == null ? null : new File(backupsRoot, w.getName()));
+                    if (r == LATER) continue;
                     if (r == null) fine.put(f.getPath(), stamp(f));
                     if (r != null) { out.add(w.getName() + ": " + r); log.accept(w.getName() + ": " + r); }
                 } catch (Throwable t) {
@@ -95,7 +98,9 @@ public final class SaveFileGuard {
     }
 
     static String checkFile(File world, File f, File backups) throws IOException {
-        if (!gzip(f) || readable(f)) return null;
+        if (!gzip(f) || whole(f)) return null;
+
+        if (System.currentTimeMillis() - f.lastModified() < settle) return LATER;
         String rel = rel(world, f);
         List<File> tries = new ArrayList<>();
         tries.add(new File(f.getParentFile(), f.getName() + "_new"));
@@ -107,7 +112,7 @@ public final class SaveFileGuard {
             for (File b : bs) if (new File(b, "complete").isFile()) tries.add(new File(b, rel));
         }
         File good = null;
-        for (File t : tries) if (t.isFile() && readable(t)) { good = t; break; }
+        for (File t : tries) if (t.isFile() && whole(t)) { good = t; break; }
         File aside = new File(f.getParentFile(), f.getName() + ".broken");
         for (int i = 2; aside.exists(); i++) aside = new File(f.getParentFile(), f.getName() + ".broken-" + i);
         Files.move(f.toPath(), aside.toPath());
@@ -135,8 +140,18 @@ public final class SaveFileGuard {
 
     static boolean gzip(File f) {
         try (InputStream in = new FileInputStream(f)) {
-            return in.read() == 0x1f && in.read() == 0x8b;
+            return in.read() == 0x1f && in.read() == 0x8b && in.read() == 8;
         } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static boolean whole(File f) {
+        byte[] b = new byte[8192];
+        try (InputStream in = new java.util.zip.GZIPInputStream(new FileInputStream(f), 8192)) {
+            while (in.read(b) >= 0) { }
+            return true;
+        } catch (Throwable t) {
             return false;
         }
     }

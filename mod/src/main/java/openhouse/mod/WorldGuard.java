@@ -93,6 +93,34 @@ public final class WorldGuard {
         }
     }
 
+    static void settle(File world) {
+        long until = System.currentTimeMillis() + 15_000, was = -1;
+        while (System.currentTimeMillis() < until) {
+            long now = stamp_of(world);
+            if (now == was && now >= 0) return;
+            was = now;
+            try { Thread.sleep(700); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+        }
+        LOG.info("{} is still being written to, backing it up anyway", world.getName());
+    }
+
+    static long stamp_of(File world) {
+        long[] h = { 17 };
+        boolean[] busy = { false };
+        try (Stream<Path> s = Files.walk(world.toPath())) {
+            s.forEach(f -> {
+                File x = f.toFile();
+                String n = x.getName();
+                if (!x.isFile()) return;
+                if (n.endsWith(".tmp")) { if (System.currentTimeMillis() - x.lastModified() < 60_000) busy[0] = true; return; }
+                h[0] = h[0] * 31 + n.hashCode();
+                h[0] = h[0] * 31 + x.length();
+                h[0] = h[0] * 31 + x.lastModified();
+            });
+        } catch (Exception e) { return -1; }
+        return busy[0] ? -1 : h[0] & Long.MAX_VALUE;
+    }
+
     private static File backupLocked(File world, String why) throws IOException {
         if (!new File(world, "level.dat").isFile()) return null;
 
@@ -106,6 +134,7 @@ public final class WorldGuard {
         String stamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date());
         File dest = new File(root, stamp + "-" + why);
         for (int i = 2; dest.exists(); i++) dest = new File(root, stamp + "-" + why + "-" + i);
+        settle(world);
         long t0 = System.currentTimeMillis();
         int linked = 0, copied = 0;
         Path from = world.toPath();

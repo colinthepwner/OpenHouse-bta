@@ -36,7 +36,7 @@ final class DropIn {
     static List<File> jars() {
         File[] f = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         List<File> l = new ArrayList<>();
-        if (f != null) for (File x : f) if (x.isFile() && !BetaFab.is(x)) l.add(x);
+        if (f != null) for (File x : f) if (x.isFile() && !BetaFab.is(x) && !SortPre.other(x)) l.add(x);
         return l;
     }
 

@@ -78,7 +78,33 @@ public final class WorldThread {
     public static long deferred;
     static long d0;
     public static void soon(Runnable r) { soon.add(r); }
-    public static void drain_soon() { Runnable r; while ((r = soon.poll()) != null) r.run(); }
+    public static void drain_soon() {
+        Runnable r;
+        while ((r = soon.poll()) != null) r.run();
+        if (!ticking) while ((r = hooks.poll()) != null) r.run();
+    }
+
+    static final ConcurrentLinkedQueue<Runnable> hooks = new ConcurrentLinkedQueue<>();
+    static final java.util.Map<String, java.lang.invoke.MethodHandle> hook_h = new java.util.concurrent.ConcurrentHashMap<>();
+    public static long hooked;
+    public static void hook(Object self, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, Class<?> in, String name) throws Throwable {
+        String k = in.getName() + "." + name;
+        java.lang.invoke.MethodHandle h = hook_h.get(k);
+        if (h == null) {
+            java.lang.reflect.Method m = in.getDeclaredMethod(name, org.spongepowered.asm.mixin.injection.callback.CallbackInfo.class);
+            m.setAccessible(true);
+            h = java.lang.invoke.MethodHandles.lookup().unreflect(m).asType(java.lang.invoke.MethodType.methodType(void.class, Object.class, org.spongepowered.asm.mixin.injection.callback.CallbackInfo.class));
+            hook_h.put(k, h);
+        }
+        if (!here()) { h.invokeExact(self, ci); return; }
+        java.lang.invoke.MethodHandle go = h;
+        if (hooked++ == 0) OpenHouseMod.LOG.info("single player: another mod's every-tick hook stays on the game thread ({})", name);
+        hooks.add(() -> {
+            try { go.invokeExact(self, ci); }
+            catch (RuntimeException | Error e) { throw e; }
+            catch (Throwable t) { throw new RuntimeException(t); }
+        });
+    }
 
     public static boolean apart(World w) { return w == on && !here() && busy(); }
 

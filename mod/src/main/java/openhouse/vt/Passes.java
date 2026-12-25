@@ -20,7 +20,7 @@ public final class Passes {
     private Passes() { }
 
     static final String[][] INTO = {
-        { "net/minecraft/client/render/entity/MobRendererPlayer", "PlayerPasses7", "prepareArmor(Lnet/minecraft/core/entity/player/Player;IF)Z=oh7$armour", "renderSpecials(Lnet/minecraft/core/entity/player/Player;F)V=oh7$extras" },
+        { "net/minecraft/client/render/entity/MobRendererPlayer", "PlayerPasses7", "prepareArmor(Lnet/minecraft/core/entity/player/Player;IF)Z=oh7$armour", "renderSpecials(Lnet/minecraft/core/entity/player/Player;F)V=oh7$extras", "setupRotations(Lnet/minecraft/core/entity/player/Player;FFF)V=oh7$turn", "renderPlayer(Lnet/minecraft/core/entity/player/Player;DDDFF)V=oh7$head" },
         { "net/minecraft/client/render/entity/MobRendererZombieArmored", "ZombiePasses7", "prepareArmor(Lnet/minecraft/core/entity/monster/MobZombieArmored;IF)Z=oh7$armour" },
     };
     static final String V8 = "openhouse/v8/";

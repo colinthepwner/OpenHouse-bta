@@ -66,6 +66,8 @@ public final class ModStatus {
     static Map<String, Of> mods;
     static int said_was = -1;
 
+    public static void again() { said_was = -1; }
+
     static synchronized Of get(String id) {
         if (mods == null) {
             mods = new HashMap<>();

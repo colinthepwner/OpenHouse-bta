@@ -658,6 +658,7 @@ public class Vt {
 
     MethodNode cur_m;
     String cur_class;
+    ClassNode cur_node;
     static boolean same_pkg(String a, String b) { return a.substring(0, Math.max(0, a.lastIndexOf('/'))).equals(b.substring(0, Math.max(0, b.lastIndexOf('/')))); }
 
     FieldNode field_node(String owner, String name, String desc) {
@@ -712,6 +713,7 @@ public class Vt {
             own.put(c.name, c);
             if (game(c.name) && !G8.containsKey(c.name)) THEIRS.add(c.name);
         }
+        if (BACK && !ours) { owed_owners(files); churn_scan(files); }
         for (Map.Entry<String, byte[]> e : files.entrySet()) {
             if (e.getKey().startsWith("META-INF/jars/") && e.getKey().endsWith(".jar")) {
 
@@ -897,6 +899,7 @@ public class Vt {
         boolean bucket_mx = mixin && BACK && bucket_mixin(c);
         if (mixin && BACK) mixin_drops(c);
         cur_class = c.name;
+        cur_node = c;
         if (mixin) for (List<AnnotationNode> l : Arrays.asList(c.visibleAnnotations, c.invisibleAnnotations)) if (l != null) for (AnnotationNode a : l)
             if (a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") && a.values != null) for (int i = 0; i < a.values.size(); i += 2)
                 if (a.values.get(i).equals("value") && a.values.get(i + 1) instanceof List && !((List<?>) a.values.get(i + 1)).isEmpty())
@@ -909,6 +912,7 @@ public class Vt {
             ClassNode k = g7.get(r);
             if (k != null && (k.access & Opcodes.ACC_PUBLIC) == 0 && !same_pkg(cur_class, r)) widen.add("accessible class " + r);
         }
+        if (BACK && !ours) grown(c);
         if (!mixin) base_swap(c);
         if (!mixin && BACK) particle7(c);
         if (BACK) armour7(c);
@@ -971,6 +975,7 @@ public class Vt {
         frames_needed = false;
         frames |= text_args(c);
         if (BACK) frames |= take_turns(c, mixin);
+        if (BACK && !ours) frames |= churn_turns(c);
         if (mixin) { soften(c); frames |= wrap(c); }
         else if (entry.contains(c.name)) frames |= wrap(c, true);
         ClassWriter w = frames ? new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
@@ -1522,6 +1527,101 @@ public class Vt {
         for (MethodNode m : c.methods) if (m.desc.startsWith("(Lnet/minecraft/client/render/tessellator/TessellatorGeneral;") && (m.name.equals("render") || m.name.equals("renderStandalone"))) return true;
         return false;
     }
+
+    final Set<String> owed_owner = new HashSet<>();
+    String grown_to(String owner, String desc) {
+        if (game(owner) || owner.startsWith("turniplabs/") || !PACK.containsKey(owner) && !owed_file.contains(owner)) return null;
+        ClassNode x = own.get(owner);
+        if (x == null) return null;
+        String pre = desc.substring(0, desc.lastIndexOf(')')), hit = null;
+        for (MethodNode q : x.methods) {
+            if (!q.name.equals("<init>")) continue;
+            if (q.desc.equals(desc)) return null;
+            if (!q.desc.startsWith(pre) || !q.desc.endsWith(")V")) continue;
+            boolean objs = true;
+            for (Type t : Type.getArgumentTypes("(" + q.desc.substring(pre.length()))) objs &= t.getSort() == Type.OBJECT;
+            if (!objs) continue;
+            if (hit != null) return null;
+            hit = q.desc;
+        }
+        return hit;
+    }
+    final Set<String> owed_file = new HashSet<>();
+    boolean kind_of(String n, String want) {
+        Set<String> seen = new HashSet<>();
+        Deque<String> q = new ArrayDeque<>(Collections.singleton(n));
+        while (!q.isEmpty()) {
+            String k = q.poll();
+            if (k == null || !seen.add(k)) continue;
+            if (k.equals(want)) return true;
+            ClassNode c = own.containsKey(k) ? own.get(k) : g7.containsKey(k) ? g7.get(k) : shim.get(k);
+            if (c == null) continue;
+            q.add(c.superName);
+            if (c.interfaces != null) q.addAll(c.interfaces);
+        }
+        return false;
+    }
+
+    void owed_owners(Map<String, byte[]> files) {
+        owed_owner.clear(); owed_file.clear();
+        for (String f : files.keySet()) if (f.endsWith(".class")) owed_file.add(f.substring(0, f.length() - 6));
+        for (String n : owed_file) {
+            ClassNode s = own.get(n);
+            if (s == null || s.superName == null || owed_file.contains(s.superName) || !PACK.containsKey(s.superName) || game(s.superName)) continue;
+            ClassNode full = new ClassNode();
+            new ClassReader(files.get(n + ".class")).accept(full, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            for (MethodNode m : full.methods) {
+                if (!m.name.equals("<init>")) continue;
+                for (AbstractInsnNode in : m.instructions.toArray())
+                    if (in instanceof MethodInsnNode mi && mi.name.equals("<init>") && mi.owner.equals(s.superName) && grown_to(mi.owner, mi.desc) != null) owed_owner.add(n);
+            }
+        }
+        for (boolean more = !owed_owner.isEmpty(); more; ) {
+            more = false;
+            for (String n : owed_file) { ClassNode s = own.get(n); if (s != null && owed_owner.contains(s.superName)) more |= owed_owner.add(n); }
+        }
+    }
+    void grown(ClassNode c) {
+        for (MethodNode m : c.methods) {
+            if (m.instructions == null) continue;
+            boolean ctor = m.name.equals("<init>"), stat = (m.access & Opcodes.ACC_STATIC) != 0, made = !ctor;
+            Map<String, Integer> news = new HashMap<>();
+            for (AbstractInsnNode in : m.instructions.toArray()) {
+                if (in.getOpcode() == Opcodes.NEW) { news.merge(((TypeInsnNode) in).desc, 1, Integer::sum); continue; }
+                if (!(in instanceof MethodInsnNode mi) || in.getOpcode() != Opcodes.INVOKESPECIAL || !mi.name.equals("<init>")) continue;
+
+                boolean up = news.getOrDefault(mi.owner, 0) == 0;
+                if (up) { if (!ctor || made) continue; }
+                else news.merge(mi.owner, -1, Integer::sum);
+                String to = grown_to(mi.owner, mi.desc);
+                if (to != null) {
+                    Type[] all = Type.getArgumentTypes(to);
+                    InsnList add = new InsnList();
+                    for (int i = Type.getArgumentTypes(mi.desc).length; i < all.length; i++) {
+                        String e = all[i].getInternalName();
+                        if (!up && made && !stat && kind_of(c.name, e)) { add.add(new VarInsnNode(Opcodes.ALOAD, 0)); continue; }
+                        add.add(new LdcInsnNode(all[i]));
+                        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "owner", "(Ljava/lang/Class;)Ljava/lang/Object;", false));
+                        add.add(new TypeInsnNode(Opcodes.CHECKCAST, e));
+                    }
+                    m.instructions.insertBefore(mi, add);
+                    m.maxStack += all.length;
+                    if (GROWN_SAID.add(mi.owner + mi.desc)) System.out.println("[vt] " + mi.owner + " is built with more these days: " + mi.desc + " -> " + to + " [from " + c.name + "]");
+                    mi.desc = to;
+                } else if (!up && made && !stat && owed_owner.contains(mi.owner)) {
+                    m.instructions.insertBefore(mi, new VarInsnNode(Opcodes.ALOAD, 0));
+                    m.instructions.insertBefore(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "owner_in", "(Ljava/lang/Object;)V", false));
+                    InsnList after = new InsnList();
+                    after.add(new InsnNode(Opcodes.ACONST_NULL));
+                    after.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "owner_in", "(Ljava/lang/Object;)V", false));
+                    m.instructions.insert(mi, after);
+                    m.maxStack += 1;
+                }
+                if (up) made = true;
+            }
+        }
+    }
+    static final Set<String> GROWN_SAID = java.util.concurrent.ConcurrentHashMap.newKeySet();
     void base_swap(ClassNode c) {
         if (BACK) { back_swap(c); return; }
 
@@ -5193,6 +5293,17 @@ public class Vt {
 
             if (go != null && !known_class(go) && x.getOpcode() == Opcodes.GETSTATIC) return stub_field(new FieldInsnNode(Opcodes.GETSTATIC, go, x.name, x.desc));
             if (go == null || !known_class(go)) return null;
+
+            if (BACK && cur_node != null && x.owner.equals(cur_node.name) && cur_class != null && !cur_class.equals(cur_node.name) && x.getOpcode() == Opcodes.GETFIELD
+                    && !has_field(go, x.name, x.desc) && has_field(cur_class, x.name, x.desc) && ancestors(cur_class).contains(go)) {
+                if (!has_own_field(cur_node, x.name, x.desc)) {
+                    FieldNode sf = new FieldNode(Opcodes.ACC_PROTECTED, x.name, x.desc, null, null);
+                    sf.invisibleAnnotations = new ArrayList<>(Collections.singletonList(new AnnotationNode(SHADOW)));
+                    cur_node.fields.add(sf);
+                }
+                rewired++;
+                return null;
+            }
             if (has_field(go, x.name, x.desc)) {
 
                 FieldNode fn = field_node(go, x.name, x.desc);
@@ -8334,7 +8445,9 @@ public class Vt {
         { "net/minecraft/core/block/BlockLogicRail", "onNeighborChanged", "Lnet/minecraft/core/block/Blocks;getBlock(I)Lnet/minecraft/core/block/Block;", "", "Lnet/minecraft/core/block/Blocks;RAIL_POWERED:Lnet/minecraft/core/block/Block;", "", "BEFORE" },
     };
 
-    static boolean plain_invoke(AnnotationNode a, String t) {
+    static boolean plain_invoke(AnnotationNode a, String t) { return plain_invoke(a, t, false); }
+
+    static boolean plain_invoke(AnnotationNode a, String t, boolean side) {
         for (int i = 0; i + 1 < a.values.size(); i += 2) {
             if (a.values.get(i).equals("slice")) return false;
             if (!a.values.get(i).equals("at")) continue;
@@ -8346,7 +8459,7 @@ public class Vt {
                     if (key.equals("target")) mine = t.equals(val);
                     else if (key.equals("value")) plain &= "INVOKE".equals(val);
 
-                    else if (key.equals("shift") && val instanceof String[] sh && sh.length == 2 && sh[1].equals("BEFORE")) { }
+                    else if (key.equals("shift") && val instanceof String[] sh && sh.length == 2 && (side || sh[1].equals("BEFORE"))) { }
                     else if (!key.equals("remap")) plain = false;
                 }
                 if (mine) return plain;
@@ -8367,11 +8480,12 @@ public class Vt {
             sug = ht.length - 1;
         }
         if (in.size() != 1 || !inj && !(on_call && h.visibleParameterAnnotations == null && h.invisibleParameterAnnotations == null)) return false;
-        MethodNode from = in.get(0), to = null;
-        String aim = null;
-        int n = 0;
+        MethodNode from = in.get(0), to = null, same_to = null;
+        String aim = null, same_aim = null;
+        int n = 0, same = 0;
         for (MethodNode tm : tc.methods) {
-            if (tm == from || !tm.desc.equals("()V") || tm.name.startsWith("<") || tm.instructions == null) continue;
+
+            if (tm == from || !(tm.desc.equals("()V") || inj && sug == 0 && tm.desc.endsWith(")V")) || tm.name.startsWith("<") || tm.instructions == null) continue;
             if (((tm.access ^ from.access) & Opcodes.ACC_STATIC) != 0) continue;
             boolean called = false;
             for (AbstractInsnNode x : from.instructions) called |= x instanceof MethodInsnNode y && y.owner.equals(tc.name) && y.name.equals(tm.name) && y.desc.equals(tm.desc);
@@ -8383,7 +8497,10 @@ public class Vt {
 
             if (sug > 0 && (!hit || sole_locals(h, tc, at_method(a, tm.name + tm.desc)) != sug)) continue;
             to = tm; aim = re; n++;
+            if (re.startsWith("L" + owner + ";" + rest.substring(0, p) + "(")) { same_to = tm; same_aim = re; same++; }
         }
+
+        if (n > 1 && same == 1) { to = same_to; aim = same_aim; n = 1; }
         if (n != 1) return false;
         if (inj) pulled_inj.add(new Object[] { h, a, to.name + to.desc });
         for (int i = 0; i + 1 < a.values.size(); i += 2) if (a.values.get(i).equals("method")) a.values.set(i + 1, new ArrayList<>(Collections.singletonList(to.name + to.desc)));
@@ -8432,6 +8549,8 @@ public class Vt {
                         if (to != null) { set_at_target(a, t, to); rewired++; continue; }
                         if (at_pulled_out(a, m, tc, in, t, owner, rest, p, f)) { rewired++; continue; }
                     }
+
+                    if (!hit && BACK && p >= 0 && a.desc.equals(INJECT) && !plain_invoke(a, t) && plain_invoke(a, t, true) && at_pulled_out(a, m, tc, in, t, owner, rest, p, f)) { rewired++; continue; }
                     if (!hit) SILENT_HOOKS.add(c.name + "." + m.name + ": " + tgt.substring(tgt.lastIndexOf('/') + 1) + "." + in.get(0).name + " never gets to " + t);
                 }
             }
@@ -8498,7 +8617,56 @@ public class Vt {
         }
         return k.superName != null && keeps(k.superName, seen);
     }
-    void turn_round(ClassNode c, MethodNode m) {
+
+    final Set<String> churned = new HashSet<>();
+    static final Set<String> CHURN = new HashSet<>(Arrays.asList("clear", "remove", "removeIf", "removeAll", "retainAll", "poll", "pollFirst", "pollLast", "pop", "removeFirst", "removeLast"));
+    static boolean bag(String d) {
+        if (!d.startsWith("Ljava/util/") || d.startsWith("Ljava/util/concurrent/")) return false;
+        return d.endsWith("List;") || d.endsWith("Map;") || d.endsWith("Set;") || d.endsWith("Queue;") || d.endsWith("Deque;") || d.endsWith("Collection;") || d.endsWith("Stack;") || d.endsWith("Vector;");
+    }
+    void churn_scan(Map<String, byte[]> files) {
+        churned.clear();
+        Set<String> cand = new HashSet<>();
+        for (String n : owed_file) {
+            ClassNode k = own.get(n);
+            if (k == null) continue;
+            boolean mx = is_mixin(k);
+            for (FieldNode f : k.fields) if (bag(f.desc) && ((f.access & Opcodes.ACC_STATIC) != 0 || mx) && shadow_of(f.visibleAnnotations, f.invisibleAnnotations) == null) cand.add(n + "." + f.name);
+        }
+        if (cand.isEmpty()) return;
+        for (String n : owed_file) {
+            ClassNode k = new ClassNode();
+            new ClassReader(files.get(n + ".class")).accept(k, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            for (MethodNode m : k.methods) {
+                if (m.instructions == null || m.name.equals("<clinit>")) continue;
+                for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                    if (!(in instanceof FieldInsnNode f) || in.getOpcode() != Opcodes.GETSTATIC && in.getOpcode() != Opcodes.GETFIELD || !cand.contains(f.owner + "." + f.name)) continue;
+                    int seen = 0;
+                    for (AbstractInsnNode x = in.getNext(); x != null && seen < 5; x = x.getNext()) {
+                        if (x.getOpcode() < 0) continue;
+                        seen++;
+                        if (x instanceof FieldInsnNode) break;
+                        if (!(x instanceof MethodInsnNode mi)) continue;
+                        if (mi.owner.startsWith("java/util/") && CHURN.contains(mi.name)) churned.add(f.owner + "." + f.name);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    boolean churn_turns(ClassNode c) {
+        if (churned.isEmpty() || (c.access & Opcodes.ACC_INTERFACE) != 0) return false;
+        boolean any = false;
+        for (MethodNode m : c.methods) {
+            if (m.instructions == null || m.instructions.size() == 0 || m.name.startsWith("<")) continue;
+            boolean uses = false;
+            for (AbstractInsnNode in : m.instructions) if (in instanceof FieldInsnNode f && churned.contains(f.owner + "." + f.name)) { uses = true; break; }
+            if (uses) { turn_round(c, m, "#lists"); any = true; }
+        }
+        return any;
+    }
+    void turn_round(ClassNode c, MethodNode m) { turn_round(c, m, ""); }
+    void turn_round(ClassNode c, MethodNode m, String tail) {
         int at = Math.max(m.maxLocals, (Type.getArgumentsAndReturnSizes(m.desc) >> 2) + 1);
         m.maxLocals = at + 2;
         LabelNode s0 = new LabelNode(), s1 = new LabelNode();
@@ -8508,7 +8676,7 @@ public class Vt {
         }
         InsnList go = new InsnList();
         String[] p = c.name.split("/");
-        go.add(new LdcInsnNode(real_id != null ? real_id : p.length > 2 ? p[0] + "/" + p[1] : c.name));
+        go.add(new LdcInsnNode((real_id != null ? real_id : p.length > 2 ? p[0] + "/" + p[1] : c.name) + tail));
         go.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Miss", "turn", "(Ljava/lang/String;)Ljava/lang/Object;", false));
         go.add(new VarInsnNode(Opcodes.ASTORE, at));
         go.add(s0);
@@ -9580,6 +9748,8 @@ public class Vt {
         if (g == null && desc.equals("Z")) g = find(owner, "is" + up, "()Z");
         if (g == null && desc.equals("Z")) g = find(owner, "has" + up, "()Z");
         if (put) g = find(owner, "set" + up, "(" + desc + ")V");
+
+        if (put && g == null) g = find(owner, "set" + up + "Raw", "(" + desc + ")V");
         if (g == null || g == OBJ_ANY || ((g.access & Opcodes.ACC_STATIC) != 0) != stat) return null;
         return g;
     }

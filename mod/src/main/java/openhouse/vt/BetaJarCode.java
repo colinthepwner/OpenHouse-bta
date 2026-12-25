@@ -631,6 +631,12 @@ final class BetaJarCode {
         wl.add(new JumpInsnNode(Opcodes.IFEQ, s)); wl.add(new InsnNode(Opcodes.ICONST_M1)); wl.add(new InsnNode(Opcodes.IRETURN));
         wl.add(s);
 
+        LabelNode live = new LabelNode(new Label());
+        wl.add(new org.objectweb.asm.tree.FieldInsnNode(Opcodes.GETSTATIC, BetaJar.RUN, "gone_any", "Z")); wl.add(new JumpInsnNode(Opcodes.IFEQ, live));
+        wl.add(new LdcInsnNode(b.id)); wl.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BetaJar.RUN, "gone", "(Ljava/lang/String;)Z", false)); wl.add(new JumpInsnNode(Opcodes.IFEQ, live));
+        wl.add(new InsnNode(Opcodes.ICONST_M1)); wl.add(new InsnNode(Opcodes.IRETURN));
+        wl.add(live);
+
         if (xs.isEmpty() && !bag && !rets && ex.length() == 0 && (BetaIn.sub(heir, "net/minecraft/core/block/BlockLogic") || BetaIn.sub(heir, "net/minecraft/core/item/Item"))) {
             LabelNode up = new LabelNode(new Label());
             wl.add(new org.objectweb.asm.tree.FieldInsnNode(Opcodes.GETSTATIC, BetaJar.RUN, "up", "Z")); wl.add(new JumpInsnNode(Opcodes.IFNE, up));

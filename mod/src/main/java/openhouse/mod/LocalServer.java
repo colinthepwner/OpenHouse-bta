@@ -219,6 +219,7 @@ public final class LocalServer {
                 if (added > 0) OpenHouseMod.LOG.info("gave the server {} file{} from your {} folder{}", added, added == 1 ? "" : "s",
                         String.join(", ", shared), shared.size() == 1 ? "" : "s");
             }
+            Patches.give(FabricLoader.getInstance().getGameDir().toFile(), dir);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> stopAndWait(30000, false), "openhouse local server stop"));
 
             List<ServerMods.Entry> smods = ServerMods.for_server_bta(mods, serverJar, gameVersion());

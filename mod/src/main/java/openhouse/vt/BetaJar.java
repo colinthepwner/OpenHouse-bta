@@ -194,6 +194,8 @@ final class BetaJar {
         return side.computeIfAbsent(m.name, k -> {
             ClassNode h = new ClassNode();
             h.version = m.version; h.access = m.access; h.name = m.name + "_h"; h.superName = OBJ;
+
+            b.mine.putIfAbsent(h.name, h);
             return h;
         });
     }
