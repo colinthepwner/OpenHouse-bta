@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Mixin;
         "net.minecraft.client.render.block.model.BlockModelDispatcher",
         "net.minecraft.client.render.block.color.BlockColorDispatcher",
         "net.minecraft.client.render.texture.stitcher.IconCoordinate",
-        "net.minecraft.client.render.terrain.ChunkRendererMultiDraw"
+        "net.minecraft.client.render.terrain.ChunkRendererMultiDraw",
+        "net.minecraft.client.render.terrain.ChunkRenderer"
 }, priority = Integer.MAX_VALUE, remap = false)
 public abstract class MeshWatchMixin { }

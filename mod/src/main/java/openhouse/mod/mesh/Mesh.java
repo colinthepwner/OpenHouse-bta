@@ -353,6 +353,7 @@ public final class Mesh {
     static boolean safe_id(int id) { boolean[] s = safe; return s != null && id < s.length && s[id]; }
 
     static boolean safe(Block<?> b) { return safe_id(b.id()); }
+    public static boolean worker_block(Block<?> b) { return !OFF && !broke && safe_id(b.id()); }
 
     public static void broke(Throwable t) {
         if (broke) return;
@@ -404,6 +405,8 @@ public final class Mesh {
 
     public static int rebuild(ChunkRendererMultiDraw cr, boolean priority) {
         if (direct || OFF || !cr.isDirty() || cr.getClass() != ChunkRendererMultiDraw.class) return -1;
+
+        if (openhouse.mod.OldMesh.wide) return -1;
         if (broke) return -1;
         if (!DirtyFastMain.main()) return -1;
         long t0 = System.nanoTime();

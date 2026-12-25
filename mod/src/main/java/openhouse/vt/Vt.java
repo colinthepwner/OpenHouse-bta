@@ -2187,7 +2187,14 @@ public class Vt {
     }
     Fwd fwd_of(List<String> chain, String name, String desc) {
         if (GAME_JARS.isEmpty()) return null;
-        for (String a : chain) { if (!g7.containsKey(a)) continue; Fwd w = fwd_in(a).get(name + desc); if (w != null) return w; }
+        for (String a : chain) {
+            ClassNode k = g7.get(a);
+            if (k == null) continue;
+            Fwd w = fwd_in(a).get(name + desc);
+            if (w != null) return w;
+
+            for (MethodNode e : k.methods) if (e.name.equals(name) && e.desc.equals(desc) && (e.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT)) == 0) return null;
+        }
         return null;
     }
     boolean final_in(List<String> chain, String name, String desc) {
@@ -8987,6 +8994,7 @@ public class Vt {
         if (BACK) back_light(c);
         if (BACK) back_returns(c);
         if (BACK) rehome(c);
+        if (BACK) part_anchor(c);
         call_hooks(c);
         hooks(c);
         if (BACK) const_field(c);
@@ -9550,6 +9558,35 @@ public class Vt {
                 if (named > 1 && n == 1) { sels.set(k, fit); final_sels.add(fit); rewired++; }
             }
             a.values.set(i + 1, sels);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    void part_anchor(ClassNode c) {
+        String tgt = mixin_target(c);
+        if (tgt == null || ours) return;
+        for (MethodNode m : c.methods) for (List<AnnotationNode> l : Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
+            if (l == null) continue;
+            for (AnnotationNode a : l) {
+                if (!a.desc.equals(INJECT) || a.values == null) continue;
+                List<String> sels = new ArrayList<>();
+                for (int i = 0; i + 1 < a.values.size(); i += 2) if (a.values.get(i).equals("method") && a.values.get(i + 1) instanceof List) for (Object o : (List<?>) a.values.get(i + 1)) sels.add((String) o);
+                if (sels.size() != 1) continue;
+                String sel = sels.get(0), nm = sel.contains("(") ? sel.substring(0, sel.indexOf('(')) : sel;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    if (!a.values.get(i).equals("at")) continue;
+                    Object v = a.values.get(i + 1);
+                    for (Object o : v instanceof List ? (List<Object>) v : Collections.singletonList(v)) {
+                        if (!(o instanceof AnnotationNode at) || at.values == null) continue;
+                        String tg = null;
+                        for (int k = 0; k + 1 < at.values.size(); k += 2) if (at.values.get(k).equals("target")) tg = String.valueOf(at.values.get(k + 1));
+                        String to = tg == null ? null : Passes.anchor(tgt, nm, tg);
+                        if (to == null) continue;
+                        at.values = new ArrayList<>(Arrays.asList("value", to));
+                        rewired++;
+                    }
+                }
+            }
         }
     }
 

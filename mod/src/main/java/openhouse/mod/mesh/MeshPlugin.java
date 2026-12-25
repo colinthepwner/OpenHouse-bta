@@ -94,7 +94,8 @@ public final class MeshPlugin implements IMixinConfigPlugin {
             }
         }
         for (MethodNode m : n.methods) {
-            if (!hot(target, m.name) || foreign.contains(m.name + m.desc)) continue;
+
+            if (!hot(target, m.name) || foreign.contains(m.name + m.desc) || !own.contains(m.name + m.desc)) continue;
             for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext())
                 if (in instanceof MethodInsnNode mi && mi.owner.equals(n.name) && foreign.contains(mi.name + mi.desc) && !(m.name.equals("rebuild") && stood.contains(mi.name + mi.desc))) {
                     watched.put(target, "hook in " + m.name + " -> " + mi.name);

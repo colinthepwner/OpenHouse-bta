@@ -22,7 +22,17 @@ public final class Passes {
     static final String[][] INTO = {
         { "net/minecraft/client/render/entity/MobRendererPlayer", "PlayerPasses7", "prepareArmor(Lnet/minecraft/core/entity/player/Player;IF)Z=oh7$armour", "renderSpecials(Lnet/minecraft/core/entity/player/Player;F)V=oh7$extras", "setupRotations(Lnet/minecraft/core/entity/player/Player;FFF)V=oh7$turn", "renderPlayer(Lnet/minecraft/core/entity/player/Player;DDDFF)V=oh7$head" },
         { "net/minecraft/client/render/entity/MobRendererZombieArmored", "ZombiePasses7", "prepareArmor(Lnet/minecraft/core/entity/monster/MobZombieArmored;IF)Z=oh7$armour" },
+
+        { "net/minecraft/client/render/terrain/ChunkRenderer", "ChunkPasses7", "updateRenderer()V=oh7$mesh" },
     };
+
+    static final String[][] ANCHORS = {
+        { "net/minecraft/client/render/terrain/ChunkRenderer", "updateRenderer", "Lnet/minecraft/core/block/Block;getRenderBlockPass()I", "TAIL" },
+    };
+    static String anchor(String cls, String method, String call) {
+        for (String[] r : ANCHORS) if (r[0].equals(cls) && r[1].equals(method) && r[2].equals(call)) return r[3];
+        return null;
+    }
     static final String V8 = "openhouse/v8/";
 
     static String[] row(String cls) {
