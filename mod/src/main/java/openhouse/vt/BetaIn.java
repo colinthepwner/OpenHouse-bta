@@ -554,7 +554,6 @@ public final class BetaIn {
         if (fit != mine) { mine.clear(); mine.putAll(fit); }
         for (String n : new ArrayList<>(mine.keySet())) { patched_screen(n); own_feature(n); }
         List<ClassNode> own = new ArrayList<>();
-        Set<String> left = new HashSet<>();
         for (java.util.Iterator<String> it = mine.keySet().iterator(); it.hasNext(); ) {
             String n = it.next();
             if (api(n) == null && (C.containsKey(n) || n.equals("net/minecraft/client/Minecraft"))) { own.add(mine.get(n)); it.remove(); }
@@ -591,6 +590,7 @@ public final class BetaIn {
     }
     BetaJar jar;
     boolean papi;
+    final Set<String> left = new HashSet<>();
 
     void prep() {
         BetaJar.prep(this);
@@ -659,6 +659,13 @@ public final class BetaIn {
         }
 
         if (mods.stream().anyMatch(n -> n.substring(n.lastIndexOf('.') + 1).startsWith("mod_"))) mods.removeIf(n -> !n.substring(n.lastIndexOf('.') + 1).startsWith("mod_"));
+
+        mods.removeIf(n -> {
+            String s = n.substring(n.lastIndexOf('.') + 1);
+            if (!s.startsWith("mod_") || !left.contains(s.substring(4))) return false;
+            say("its " + s + " is what ours does already");
+            return true;
+        });
         Remapper rm = new Remapper() { @Override public String map(String n) { return cls(n); } };
         List<ClassNode> os = new ArrayList<>();
         for (ClassNode c : mine.values()) { ClassNode o = new ClassNode(); c.accept(new ClassRemapper(o, rm)); os.add(o); }

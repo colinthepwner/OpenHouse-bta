@@ -135,6 +135,8 @@ public class Vt {
         String ib = "turniplabs/halplibe/helper/ItemBuilder", it = "Lnet/minecraft/core/item/Item;";
         LIB_CALLS.put(ib + ".setIcon(Ljava/lang/String;)L" + ib + ";", new String[] { "openhouse/v7/Hl3", "setIcon", "L" + ib + ";" });
         LIB_CALLS.put(ib + ".build(" + it + ")" + it, new String[] { "openhouse/v7/Hl3", "build", "L" + ib + ";" });
+
+        LIB_CALLS.put(ib + ".setItemModel(Ljava/util/function/Function;)L" + ib + ";", new String[] { "openhouse/v7/Hl3", "setItemModel", "L" + ib + ";" });
         G8.clear(); G8F = null; FOUND_RENAMES = null; KIND_SWAP = null; WRAP_SWAP = null; SIMPLE = null; SIMPLE_OLD = null;
         Print.reset();
         renames(BACK_F);
@@ -4740,6 +4742,7 @@ public class Vt {
             rewired++;
             return;
         }
+        if (BACK && item_model_ns(in_m, x)) return;
         String ret = "(" + x.desc.substring(1, x.desc.indexOf(')')) + ")L" + x.owner + ";";
 
         String ret7 = ret.replace("L" + LAYER, "L");
@@ -4763,6 +4766,35 @@ public class Vt {
         x.setOpcode(Opcodes.INVOKESTATIC); x.owner = fowner; x.name = fname; x.desc = ret; x.itf = false;
         if (!ret7.equals(ret) && !fowner.equals(gen_class)) layer_args(in_m, x);
         rewired++;
+    }
+
+    boolean item_model_ns(MethodNode in_m, MethodInsnNode x) {
+        String it = "Lnet/minecraft/core/item/Item;";
+        if (x.getOpcode() != Opcodes.INVOKESPECIAL || !x.owner.startsWith("net/minecraft/client/render/item/model/") || !x.desc.equals("(" + it + "Ljava/lang/String;)V")) return false;
+        ClassNode k = g7.get(x.owner);
+        if (k == null) return false;
+        boolean has_z = false;
+        for (MethodNode t : k.methods) {
+            if (!t.name.equals("<init>")) continue;
+            if (t.desc.equals(x.desc)) return false;
+            if (t.desc.equals("(" + it + "Z)V")) has_z = true;
+        }
+        if (!has_z) return false;
+        boolean fresh = new_dup(in_m, x) != null;
+        if (!fresh && !in_m.name.equals("<init>")) return false;
+        int ns = in_m.maxLocals++;
+        InsnList pre = new InsnList(), post = new InsnList();
+        pre.add(new VarInsnNode(Opcodes.ASTORE, ns));
+        pre.add(new InsnNode(Opcodes.ICONST_0));
+        post.add(fresh ? new InsnNode(Opcodes.DUP) : new VarInsnNode(Opcodes.ALOAD, 0));
+        post.add(new VarInsnNode(Opcodes.ALOAD, ns));
+        post.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/SItemModel", "by_key", "(Ljava/lang/Object;Ljava/lang/String;)V", false));
+        in_m.instructions.insertBefore(x, pre);
+        in_m.instructions.insert(x, post);
+        x.desc = "(" + it + "Z)V";
+        in_m.maxStack += 2;
+        rewired++;
+        return true;
     }
 
     void swap_args(MethodNode in_m, MethodInsnNode x, String desc7, String fr) {
