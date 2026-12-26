@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -59,7 +60,7 @@ public final class Live {
         try (InputStream in = Live.class.getResourceAsStream("/openhouse-ren/" + c + ".txt")) { if (in != null) ren = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
         if ((c.equals("72") || c.equals("71") || c.equals("173")) && ren == null) throw new IOException("this OpenHouse has no name table for copy " + c);
         Vt.target(c, ren);
-        g7 = null; g7_key = null; shim = null;
+        g7 = null; g7_key = null; shim = null; simple73 = null;
     }
 
     static String here(String n) { return n.startsWith("openhouse/v7/") && !V.equals("openhouse/v7/") ? V + n.substring("openhouse/v7/".length()) : n; }
@@ -132,14 +133,31 @@ public final class Live {
         byte[] up = Up.run(raw, sv, id, log);
         if (COPY.equals("8")) return late_client(up);
 
+        Set<String> own = new HashSet<>();
+        for (String f : Up.read(up).keySet()) if (f.endsWith(".class")) own.add(f.substring(0, f.length() - 6));
         return Up.fit73(Up.write(remap_jar(up, new Remapper() {
             @Override public String map(String n) {
+
+                String mv = moved73(n, own);
+                if (mv != null) return mv;
 
                 if (n.equals("turniplabs/halplibe/util/ConfigUpdater")) return "openhouse/v7/CfgUp71";
                 if (n.equals("turniplabs/halplibe/util/TomlConfigHandler")) return "openhouse/v7/TomlCfg71";
                 return n.startsWith("openhouse/v8/") ? "openhouse/v7/" + n.substring("openhouse/v8/".length()) : n;
             }
         })), g7, log);
+    }
+
+    static Map<String, List<String>> simple73;
+    static String moved73(String n, Set<String> own) {
+        if (!n.startsWith("net/minecraft/") || g7.containsKey(n) || own.contains(n)) return null;
+        if (simple73 == null) {
+            Map<String, List<String>> m = new HashMap<>();
+            for (String k : g7.keySet()) if (k.startsWith("net/minecraft/")) m.computeIfAbsent(k.substring(k.lastIndexOf('/') + 1), x -> new ArrayList<>()).add(k);
+            simple73 = m;
+        }
+        List<String> c = simple73.get(n.substring(n.lastIndexOf('/') + 1));
+        return c == null || c.size() != 1 || n.contains("$") != c.get(0).contains("$") ? null : c.get(0);
     }
 
     public static final String PACK_LIBS = "openhouse-v7-libs.jar";
@@ -803,7 +821,7 @@ public final class Live {
         Vt.GAME_JARS.clear();
         for (File f : game) if (f != null && f.isFile()) Vt.GAME_JARS.add(f.getPath());
         Passes.see(g);
-        g7 = g;
+        g7 = g; simple73 = null;
         g7_key = key;
 
         try {

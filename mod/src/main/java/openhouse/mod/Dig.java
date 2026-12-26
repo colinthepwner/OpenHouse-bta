@@ -51,6 +51,31 @@ public final class Dig {
 
     static float shared(int x, int y, int z) { synchronized (shown) { Float f = shown.get(key(x, y, z)); return f == null ? 0 : f; } }
 
+    static final boolean SAY = Boolean.getBoolean("openhouse.dig.say");
+    private static java.lang.reflect.Field[] old_mine;
+    static TilePosc mining_of(Object ctl, PlayerControllerAccessor pc) {
+        if (openhouse.gate.Gate.copy().isEmpty()) return pc.openhouse$mining();
+        try {
+            if (old_mine == null) {
+                java.lang.reflect.Field[] f = new java.lang.reflect.Field[3];
+                String[] n = { "miningX", "miningY", "miningZ" };
+                for (int i = 0; i < 3; i++) {
+                    for (Class<?> c = ctl.getClass(); c != null && f[i] == null; c = c.getSuperclass())
+                        try { f[i] = c.getDeclaredField(n[i]); } catch (NoSuchFieldException ignored) { }
+                    if (f[i] == null) { f = new java.lang.reflect.Field[0]; break; }
+                    f[i].setAccessible(true);
+                }
+                old_mine = f;
+            }
+            if (old_mine.length < 3) return null;
+            Object x = old_mine[0].get(ctl), y = old_mine[1].get(ctl), z = old_mine[2].get(ctl);
+            if (!(x instanceof Integer) || !(y instanceof Integer) || !(z instanceof Integer)) return null;
+            return new TilePos((Integer) x, (Integer) y, (Integer) z);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     public static void tick(Minecraft mc) {
         ticks++;
         if (!(mc.thePlayer instanceof PlayerLocalMultiplayer) || mc.currentWorld == null || !openhouse.mod.voice.Voice.server_has_voice()) {
@@ -62,13 +87,14 @@ public final class Dig {
         TilePosc m = null;
         float p = 0;
         PlayerControllerAccessor pc = mc.playerController instanceof PlayerControllerAccessor ? (PlayerControllerAccessor) mc.playerController : null;
-        if (pc != null) { m = pc.openhouse$mining(); p = pc.openhouse$progress(); }
+        if (pc != null) { m = mining_of(mc.playerController, pc); p = pc.openhouse$progress(); }
         boolean active = m != null && p > 0;
         if (active) {
             TilePos at = new TilePos(m.x(), m.y(), m.z());
             if (!at.equals(sent) || ticks - sent_at >= 4) {
                 int side = mc.objectMouseOver instanceof HitResult.Tile && ((HitResult.Tile) mc.objectMouseOver).tilePos.equals(at) ? ((HitResult.Tile) mc.objectMouseOver).side.id : 1;
                 send(me, at, side);
+                if (SAY) OpenHouseMod.LOG.info("dig told: {} {} {} at {}", at.x, at.y, at.z, p);
                 sent = at;
                 sent_at = ticks;
             }
@@ -116,7 +142,7 @@ public final class Dig {
         ICamera cam = mc.activeCamera;
         if (w == null || cam == null) return;
         PlayerControllerAccessor pc = mc.playerController instanceof PlayerControllerAccessor ? (PlayerControllerAccessor) mc.playerController : null;
-        TilePosc mine = pc == null || pc.openhouse$progress() <= 0 ? null : pc.openhouse$mining();
+        TilePosc mine = pc == null || pc.openhouse$progress() <= 0 ? null : mining_of(mc.playerController, pc);
         GLRenderer.pushFrame();
         try {
             TessellatorGeneral t = GLRenderer.getTessellator();

@@ -2510,6 +2510,10 @@ public final class Up {
         }
         Fit f = new Fit(own, game);
         Set<ClassNode> touched = new HashSet<>();
+
+        for (ClassNode c : own.values()) if (mesh73(c)) touched.add(c);
+        for (ClassNode c : own.values()) if (itemblock73(c, f)) touched.add(c);
+        for (ClassNode c : own.values()) if (late73(c)) touched.add(c);
         for (ClassNode c : own.values()) for (MethodNode m : new ArrayList<>(c.methods)) if (f.method(c, m)) touched.add(c);
         for (ClassNode c : own.values()) if (f.abstracts(c)) touched.add(c);
         for (ClassNode c : own.values()) if (grid73(c)) touched.add(c);
@@ -2598,6 +2602,84 @@ public final class Up {
             MethodInsnNode y = (MethodInsnNode) x;
             if (y.name.equals("addVertexWithUV") && y.desc.equals("(DDDDD)V") && y.owner.startsWith("net/minecraft/client/render/")) m.instructions.set(y, new MethodInsnNode(Opcodes.INVOKESTATIC, g, "vertex", "(Ljava/lang/Object;DDDDD)V", false));
             else if (y.name.equals("glPopMatrix")) m.instructions.insert(y, new MethodInsnNode(Opcodes.INVOKESTATIC, g, "popped", "()V", false));
+        }
+        return on;
+    }
+
+    static final String CR73 = "net/minecraft/client/render/terrain/ChunkRenderer";
+    @SuppressWarnings("unchecked")
+    static boolean mesh73(ClassNode c) {
+        boolean on = false, mixin = false;
+        if (c.invisibleAnnotations != null) for (AnnotationNode a : c.invisibleAnnotations) {
+            if (!a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") || a.values == null) continue;
+            for (int i = 0; i + 1 < a.values.size(); i += 2) if (a.values.get(i + 1) instanceof List) for (Object v : (List<?>) a.values.get(i + 1))
+                mixin |= v instanceof Type ? ((Type) v).getInternalName().equals(CR73) : String.valueOf(v).replace('.', '/').equals(CR73);
+        }
+        for (MethodNode m : c.methods) {
+            for (AbstractInsnNode x : m.instructions.toArray()) {
+                if (!(x instanceof MethodInsnNode) || x.getOpcode() != Opcodes.INVOKEVIRTUAL) continue;
+                MethodInsnNode y = (MethodInsnNode) x;
+                if (!y.owner.equals("net/minecraft/client/render/block/model/BlockModel") || !y.name.equals("render") || !y.desc.equals("(Lnet/minecraft/core/block/Block;III)Z")) continue;
+                m.instructions.set(y, new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Mesh71", "render", "(Ljava/lang/Object;Ljava/lang/Object;III)Z", false));
+                on = true;
+            }
+            if (!mixin || m.visibleAnnotations == null) continue;
+            for (AnnotationNode a : m.visibleAnnotations) {
+                if (!a.desc.equals("Lorg/spongepowered/asm/mixin/injection/Inject;") || a.values == null) continue;
+                boolean here = false;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) if (a.values.get(i).equals("method") && a.values.get(i + 1) instanceof List)
+                    for (Object o : (List<?>) a.values.get(i + 1)) here |= String.valueOf(o).equals("updateRenderer") || String.valueOf(o).startsWith("updateRenderer(");
+                if (!here) continue;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    if (!a.values.get(i).equals("at")) continue;
+                    Object v = a.values.get(i + 1);
+                    for (Object o : v instanceof List ? (List<Object>) v : java.util.Collections.singletonList(v)) {
+                        if (!(o instanceof AnnotationNode) || ((AnnotationNode) o).values == null) continue;
+                        AnnotationNode at = (AnnotationNode) o;
+                        boolean gone = false;
+                        for (int k = 0; k + 1 < at.values.size(); k += 2) gone |= at.values.get(k).equals("target") && String.valueOf(at.values.get(k + 1)).contains("getRenderBlockPass");
+                        if (!gone) continue;
+                        at.values = new ArrayList<>(Arrays.asList("value", "TAIL"));
+                        on = true;
+                    }
+                }
+            }
+        }
+        return on;
+    }
+
+    static final String IB73 = "net/minecraft/core/item/block/ItemBlock";
+    static boolean itemblock73(ClassNode c, Fit f) {
+        boolean on = false;
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (!(x instanceof MethodInsnNode) || x.getOpcode() != Opcodes.INVOKESPECIAL) continue;
+            MethodInsnNode y = (MethodInsnNode) x;
+            if (!y.name.equals("<init>") || !y.desc.equals("(Lnet/minecraft/core/block/Block;)V")) continue;
+
+            if (m.name.equals("<init>") && y.owner.equals(c.superName)) continue;
+            boolean ib = false;
+            ClassNode k = f.cls(y.owner);
+            for (int d = 0; k != null && d < 12 && !ib; d++) { ib = k.name.equals(IB73); k = k.superName == null ? null : f.cls(k.superName); }
+            if (!ib && !y.owner.equals(IB73)) continue;
+            InsnList pre = new InsnList();
+            pre.add(new InsnNode(Opcodes.DUP));
+            pre.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Ids71", "free", "(Ljava/lang/Object;)V", false));
+            m.instructions.insertBefore(y, pre);
+            on = true;
+        }
+        return on;
+    }
+
+    static boolean late73(ClassNode c) {
+        boolean on = false;
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions.toArray()) {
+            if (x.getOpcode() != Opcodes.GETSTATIC) continue;
+            FieldInsnNode y = (FieldInsnNode) x;
+            if (!y.owner.startsWith("net/minecraft/")) continue;
+            boolean map = y.desc.equals("Ljava/util/Map;");
+            if (!map && !y.desc.equals("Ljava/util/List;")) continue;
+            m.instructions.insert(y, new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Ids71", map ? "map" : "list", map ? "(Ljava/util/Map;)Ljava/util/Map;" : "(Ljava/util/List;)Ljava/util/List;", false));
+            on = true;
         }
         return on;
     }
@@ -2899,7 +2981,11 @@ public final class Up {
                 case Type.LONG: l.add(new InsnNode(Opcodes.LCONST_0)); break;
                 case Type.FLOAT: l.add(new InsnNode(Opcodes.FCONST_0)); break;
                 case Type.DOUBLE: l.add(new InsnNode(Opcodes.DCONST_0)); break;
-                case Type.OBJECT: case Type.ARRAY: l.add(new InsnNode(Opcodes.ACONST_NULL)); break;
+                case Type.OBJECT: case Type.ARRAY:
+
+                    if (t.getDescriptor().equals("Lnet/minecraft/core/data/tag/Tag;")) l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "openhouse/v7/Ids71", "no_tag", "()Lnet/minecraft/core/data/tag/Tag;", false));
+                    else l.add(new InsnNode(Opcodes.ACONST_NULL));
+                    break;
                 default: l.add(new InsnNode(Opcodes.ICONST_0));
             }
         }

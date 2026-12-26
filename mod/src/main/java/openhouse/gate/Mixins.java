@@ -35,7 +35,11 @@ public final class Mixins implements IMixinConfigPlugin {
         return true;
     }
     static final String[] MIXOFF = System.getProperty("openhouse.mixoff", "").split(",");
-    @Override public boolean shouldApplyMixin(String target, String mixin) { return fits(target, mixin) && !in_way(target, mixin); }
+    static int guarded;
+    @Override public boolean shouldApplyMixin(String target, String mixin) {
+        if (guarded < 64) { guarded++; PluginGuard.wrap_all(); }
+        return fits(target, mixin) && !in_way(target, mixin);
+    }
     boolean fits(String target, String mixin) {
         if (!mine) return false;
         if (Gate.rube() && social(mixin)) return false;
@@ -44,6 +48,10 @@ public final class Mixins implements IMixinConfigPlugin {
         if (mixin.contains(".Sov") && net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sovryncmds")) return false;
 
         if ((mixin.endsWith(".SovCommandsMixin") || mixin.endsWith(".SovAdminMixin")) && Gate.copy().matches("72|71|173")) return false;
+
+        if (mixin.endsWith(".MeshCell71Mixin") && Gate.copy().matches("72|71|173")) return false;
+
+        if ((mixin.endsWith(".BetaGuessAt") || mixin.endsWith(".BetaGuessMixin")) && !Gate.copy().isEmpty()) return false;
         boolean v7 = Gate.v7();
         if (mixin.endsWith(".NewerUnfinalMixin")) return !v7 && Unfinal.newer();
         if (v7 && (mixin.endsWith(".WorldSlotMixin") || mixin.endsWith(".StreamerChatMixin") || mixin.endsWith(".PlayerListNamesMixin"))) return false;
@@ -95,7 +103,8 @@ public final class Mixins implements IMixinConfigPlugin {
         return v7 || !(mixin.endsWith(".StreamerChatOldMixin") || mixin.endsWith(".PlayerListNamesOldMixin"));
     }
     @Override public void acceptTargets(Set<String> mine, Set<String> others) { }
-    @Override public List<String> getMixins() { return null; }
+
+    @Override public List<String> getMixins() { PluginGuard.wrap_all(); return null; }
     @Override public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {
         if (mixin.endsWith(".WidenMixin")) Widen.apply(node);
         if (mixin.endsWith(".NewerUnfinalMixin")) Unfinal.apply(node);

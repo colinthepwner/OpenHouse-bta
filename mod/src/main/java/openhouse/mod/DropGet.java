@@ -48,6 +48,18 @@ final class DropGet {
         for (String id : new ArrayList<>(gone)) {
             line = mine;
             for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(id)) line = o[3];
+
+            if (id.indexOf('#') >= 0 && DropIn.shown(id).equals("halplibe")) {
+                now = "Looking for a newer HalpLibe on Modrinth";
+                take(pick(HALPLIBE, line), gone, dir, added);
+                JsonElement all = gone.contains(id) ? json(API + "project/" + HALPLIBE + "/version?loaders=" + enc("[\"bta-babric\"]")) : null;
+                int tried = 0;
+                if (all != null && all.isJsonArray()) for (JsonElement x : all.getAsJsonArray()) {
+                    if (!gone.contains(id) || tried++ >= 4) break;
+                    take(obj(x), gone, dir, added);
+                }
+                continue;
+            }
             for (String q : queries(id)) {
                 if (!gone.contains(id)) break;
                 now = "Looking for " + DropIn.shown(id) + " on Modrinth";
@@ -119,7 +131,13 @@ final class DropGet {
         boolean any_cls = false;
         for (String g : gone) any_cls |= g.indexOf('@') >= 0;
         if (any_cls) DropIn.names(jar, cls, 0);
-        for (String g : gone) { int at = g.indexOf('@'); if (at >= 0 && java.util.Arrays.stream(g.substring(at + 1).split(",")).anyMatch(cls::contains)) ids.add(g); }
+
+        for (String g : gone) {
+            int at = g.indexOf('@');
+            if (at < 0) continue;
+            if (g.indexOf('#') >= 0) { if (ids.contains(g.substring(0, at)) && DropIn.jar_has(jar, g.substring(at + 1).split(","))) ids.add(g); }
+            else if (java.util.Arrays.stream(g.substring(at + 1).split(",")).anyMatch(cls::contains)) ids.add(g);
+        }
         ids.retainAll(gone);
         if (ids.isEmpty()) return false;
         dir.mkdirs();

@@ -37,6 +37,17 @@ public final class WorldShots {
         try { grab(mc, world); } catch (Throwable t) { OpenHouseMod.LOG.debug("world shot failed: {}", t.toString()); }
     }
 
+    private static Boolean old_r;
+    private static boolean has_old(Object r) {
+        if (old_r == null) {
+            boolean h = false;
+            for (Class<?> c = r.getClass(); c != null && !h; c = c.getSuperclass())
+                try { c.getDeclaredField("worldFramebuffer"); h = true; } catch (NoSuchFieldException ignored) { }
+            old_r = h;
+        }
+        return old_r;
+    }
+
     private static int[] old_fb(Object r) {
         try {
             java.lang.reflect.Field f = null;
@@ -73,8 +84,8 @@ public final class WorldShots {
 
     private static void grab(Minecraft mc, String world) {
 
-        int fb = 0, w = mc.gameWindow.getWidthPixels(), h = mc.gameWindow.getHeightPixels();
-        if (mc.renderer instanceof net.minecraft.client.render.shader.ShadersRenderer && !(mc.renderer instanceof openhouse.mod.mixin.ShadersRendererAccessor)) {
+        int fb = 0, w, h;
+        if (mc.renderer instanceof net.minecraft.client.render.shader.ShadersRenderer && has_old(mc.renderer)) {
 
             int[] o = old_fb(mc.renderer);
             if (o == null) return;
@@ -86,7 +97,7 @@ public final class WorldShots {
             if (o == null || o.isDeleted()) return;
             fb = o.getId();
             w = o.getSize().x(); h = o.getSize().y();
-        }
+        } else { w = mc.gameWindow.getWidthPixels(); h = mc.gameWindow.getHeightPixels(); }
         if (w < 16 || h < 16) return;
         ByteBuffer buf = BufferUtils.createByteBuffer(w * h * 4);
         int read_fb = GL41.glGetInteger(GL41.GL_READ_FRAMEBUFFER_BINDING);

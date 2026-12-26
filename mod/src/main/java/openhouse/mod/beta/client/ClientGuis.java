@@ -84,7 +84,8 @@ public final class ClientGuis {
         Screen s = Views.bta(g);
         mc.currentScreen = s != null ? s : host(g);
         mc.setIngameNotInFocus();
-        mc.currentScreen.opened(mc.resolution.getScaledWidthScreenCoords(), mc.resolution.getScaledHeightScreenCoords());
+        int[] wh = openhouse.mod.OpenHouseMod.gui_size(mc);
+        mc.currentScreen.opened(wh[0], wh[1]);
         mc.skipRenderWorld = false;
         seen();
     }

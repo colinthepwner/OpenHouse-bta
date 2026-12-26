@@ -322,7 +322,24 @@ public final class OpenHouseMod implements ClientModInitializer {
     public static int[] gui_size(Minecraft mc) {
         java.util.function.Function<Minecraft, int[]> f = size_fn;
         if (f != null) return f.apply(mc);
+        if (!openhouse.gate.Gate.copy().isEmpty()) { int[] o = old_size(mc.resolution); if (o != null) return o; }
         return new int[] { mc.resolution.getScaledWidthScreenCoords(), mc.resolution.getScaledHeightScreenCoords() };
+    }
+
+    private static java.lang.reflect.Field[] old_wh;
+    private static int[] old_size(Object res) {
+        try {
+            if (old_wh == null) {
+                boolean getter = true;
+                try { res.getClass().getMethod("getScaledWidthScreenCoords"); } catch (NoSuchMethodException e) { getter = false; }
+                old_wh = getter ? new java.lang.reflect.Field[0]
+                    : new java.lang.reflect.Field[] { res.getClass().getField("scaledWidth"), res.getClass().getField("scaledHeight") };
+            }
+            return old_wh.length < 2 ? null : new int[] { old_wh[0].getInt(res), old_wh[1].getInt(res) };
+        } catch (Throwable t) {
+            old_wh = new java.lang.reflect.Field[0];
+            return null;
+        }
     }
 
     public static File gameDir() { return FabricLoader.getInstance().getGameDir().toFile(); }

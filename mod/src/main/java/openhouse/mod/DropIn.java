@@ -540,6 +540,8 @@ final class DropIn {
             if (dep != null) for (String id : dep.keySet()) if (!have.contains(id)) gone.add(id);
 
             if (dropped(e.getKey())) for (String g : class_needs(new File(pack, e.getKey()), e.getValue(), classes)) if (!gone.contains(g)) gone.add(g);
+
+            if (dropped(e.getKey())) for (String g : stale_libs(e.getKey(), e.getValue(), metas, pack)) if (!gone.contains(g)) gone.add(g);
             if (gone.isEmpty()) continue;
             String name = openhouse.Json.str(e.getValue().get("name"));
             List<String> say = new ArrayList<>();
@@ -575,37 +577,9 @@ final class DropIn {
         Set<String> roots = new java.util.LinkedHashSet<>(), guesses = new HashSet<>();
         java.util.Map<String, Set<String>> lost = new java.util.LinkedHashMap<>();
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
-            java.util.Map<String, Object> ep = openhouse.Json.obj(meta.get("entrypoints"));
-            if (ep != null) for (java.util.Map.Entry<String, Object> st : ep.entrySet()) {
-                if (!ALWAYS.contains(st.getKey()) || !(st.getValue() instanceof List)) continue;
-                for (Object o : (List<?>) st.getValue()) {
-                    java.util.Map<String, Object> om = openhouse.Json.obj(o);
-                    String v = o instanceof String ? (String) o : om == null ? null : openhouse.Json.str(om.get("value"));
-                    if (v != null) roots.add(v.split("::")[0].replace('.', '/'));
-                }
-            }
-            Object mx = meta.get("mixins");
-            if (mx instanceof List) for (Object o : (List<?>) mx) {
-                java.util.Map<String, Object> om = openhouse.Json.obj(o);
-                String cfg = o instanceof String ? (String) o : om == null ? null : openhouse.Json.str(om.get("config"));
-                java.util.zip.ZipEntry ce = cfg == null ? null : z.getEntry(cfg);
-                if (ce == null) continue;
-                java.util.Map<String, Object> c = meta(z, ce);
-
-                if (c == null || c.get("plugin") != null) continue;
-                String pkg = openhouse.Json.str(c.get("package"));
-                if (pkg == null) continue;
-                for (String side : new String[] { "mixins", "client", "server" }) if (c.get(side) instanceof List)
-                    for (Object m : (List<?>) c.get(side)) if (m instanceof String) roots.add((pkg + "." + m).replace('.', '/'));
-            }
+            roots.addAll(start_classes(z, meta));
             ClassLoader cl = DropIn.class.getClassLoader();
-            Set<String> optional = new HashSet<>();
-            for (String k : new String[] { "suggests", "recommends" }) { java.util.Map<String, Object> o = openhouse.Json.obj(meta.get(k)); if (o != null) for (String id : o.keySet()) optional.add(id.toLowerCase(java.util.Locale.ROOT)); }
-            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
-                java.util.zip.ZipEntry ze = en.nextElement();
-                if (!ze.getName().endsWith(".class")) continue;
-                try (java.io.InputStream in = z.getInputStream(ze)) { checked_ids(in.readAllBytes(), optional); } catch (Exception ignored) { }
-            }
+            Set<String> optional = optional_ids(z, meta);
             for (String r : roots) {
                 java.util.zip.ZipEntry ce = z.getEntry(r + ".class");
                 if (ce == null) continue;
@@ -635,6 +609,162 @@ final class DropIn {
             }
         } catch (Exception ignored) { }
         return out;
+    }
+
+    static List<String> stale_libs(String name, java.util.Map<String, Object> meta, java.util.Map<String, java.util.Map<String, Object>> metas, File pack) {
+        List<String> out = new ArrayList<>();
+        if (openhouse.gate.Gate.copy().isEmpty()) return out;
+        File mine = at(name);
+        if (!mine.isFile() || BetaFab.is(mine)) return out;
+        ClassLoader cl = DropIn.class.getClassLoader();
+        List<java.util.zip.ZipFile> open = new ArrayList<>();
+        List<String> open_n = new ArrayList<>();
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(mine)) {
+
+            java.util.Map<String, Set<String>> asked = new java.util.LinkedHashMap<>();
+            Set<String> seen = new HashSet<>(start_classes(z, meta));
+            java.util.ArrayDeque<String> q = new java.util.ArrayDeque<>(seen);
+            while (!q.isEmpty()) {
+                java.util.zip.ZipEntry ce = z.getEntry(q.poll() + ".class");
+                if (ce == null) continue;
+                org.objectweb.asm.tree.ClassNode c = new org.objectweb.asm.tree.ClassNode();
+                try (java.io.InputStream in = z.getInputStream(ce)) { new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(c, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES); }
+                catch (RuntimeException e) { continue; }
+                for (org.objectweb.asm.tree.MethodNode m : c.methods) for (org.objectweb.asm.tree.AbstractInsnNode x : m.instructions) {
+                    String o, k;
+                    if (x instanceof org.objectweb.asm.tree.MethodInsnNode) { o = ((org.objectweb.asm.tree.MethodInsnNode) x).owner; k = ((org.objectweb.asm.tree.MethodInsnNode) x).name + ((org.objectweb.asm.tree.MethodInsnNode) x).desc; }
+                    else if (x instanceof org.objectweb.asm.tree.FieldInsnNode) { o = ((org.objectweb.asm.tree.FieldInsnNode) x).owner; k = ((org.objectweb.asm.tree.FieldInsnNode) x).name + ":" + ((org.objectweb.asm.tree.FieldInsnNode) x).desc; }
+                    else continue;
+                    if (o.startsWith("[")) continue;
+                    if (z.getEntry(o + ".class") != null) { if (seen.add(o)) q.add(o); }
+                    else if (!not_a_mods(o)) asked.computeIfAbsent(o, kk -> new java.util.TreeSet<>()).add(k);
+                }
+            }
+            if (asked.isEmpty()) return out;
+            for (String n : metas.keySet()) {
+                if (n.equals(name)) continue;
+                File f = at(n);
+                if (!f.isFile()) f = new File(pack, n);
+                try { open.add(new java.util.zip.ZipFile(f)); open_n.add(n); } catch (Exception ignored) { }
+            }
+            java.util.Map<String, org.objectweb.asm.tree.ClassNode> nodes = new java.util.HashMap<>();
+            java.util.Map<String, List<String>> lost = new java.util.LinkedHashMap<>();
+            for (java.util.Map.Entry<String, Set<String>> e : asked.entrySet()) {
+                String home = null;
+                for (int i = 0; i < open.size() && home == null; i++) if (open.get(i).getEntry(e.getKey() + ".class") != null) home = open_n.get(i);
+                String id = home == null ? null : openhouse.Json.str(metas.get(home).get("id"));
+                if (id == null) continue;
+                for (String k : e.getValue()) if (Boolean.FALSE.equals(has_member(e.getKey(), k, open, nodes, 0))) lost.computeIfAbsent(id, kk -> new ArrayList<>()).add(e.getKey() + "#" + k);
+            }
+            if (lost.isEmpty()) return out;
+            Set<String> optional = optional_ids(z, meta);
+
+            if (openhouse.vt.Up.source(Files.readAllBytes(mine.toPath()), n -> cl.getResource(n + ".class") != null) != null) return out;
+            for (java.util.Map.Entry<String, List<String>> e : lost.entrySet()) {
+                if (optional.contains(e.getKey().toLowerCase(java.util.Locale.ROOT))) continue;
+                List<String> l = e.getValue();
+                out.add(e.getKey() + "@" + String.join(",", l.subList(0, Math.min(3, l.size()))));
+            }
+        } catch (Exception | LinkageError ignored) { }
+        finally { for (java.util.zip.ZipFile o : open) try { o.close(); } catch (Exception ignored) { } }
+        return out;
+    }
+
+    static boolean not_a_mods(String c) {
+        if (c.startsWith("net/minecraft/") || c.startsWith("com/mojang/") || c.startsWith("openhouse/") || c.startsWith("rube7/")) return true;
+        for (String lp : LIB_PREFIX) if (c.startsWith(lp)) return true;
+        for (String[] l : openhouse.vt.Live.LIBS7) if (c.startsWith(l[0])) return true;
+        return false;
+    }
+
+    static Boolean has_member(String owner, String k, List<java.util.zip.ZipFile> jars, java.util.Map<String, org.objectweb.asm.tree.ClassNode> nodes, int depth) {
+        org.objectweb.asm.tree.ClassNode c = nodes.get(owner);
+        if (c == null && !nodes.containsKey(owner)) {
+            for (java.util.zip.ZipFile z : jars) {
+                java.util.zip.ZipEntry e = z.getEntry(owner + ".class");
+                if (e == null) continue;
+                try (java.io.InputStream in = z.getInputStream(e)) { c = new org.objectweb.asm.tree.ClassNode(); new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(c, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG); }
+                catch (Exception bad) { c = null; }
+                break;
+            }
+
+            if (c == null && !owner.startsWith("net/minecraft/") && !owner.startsWith("com/mojang/")) try (java.io.InputStream in = DropIn.class.getClassLoader().getResourceAsStream(owner + ".class")) {
+                if (in != null) { c = new org.objectweb.asm.tree.ClassNode(); new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(c, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG); }
+            } catch (Exception bad) { c = null; }
+            nodes.put(owner, c);
+        }
+        if (c == null || depth > 12) return null;
+        boolean field = k.indexOf('(') < 0, loose = k.contains("Lnet/minecraft/") || k.contains("Lcom/mojang/");
+        String nm = field ? k.substring(0, k.indexOf(':')) : k.substring(0, k.indexOf('('));
+        if (field) { for (org.objectweb.asm.tree.FieldNode f : c.fields) if (loose ? f.name.equals(nm) : (f.name + ":" + f.desc).equals(k)) return true; }
+        else for (org.objectweb.asm.tree.MethodNode m : c.methods) if (loose ? m.name.equals(nm) : (m.name + m.desc).equals(k)) return true;
+        List<String> up = new ArrayList<>(c.interfaces);
+        if (c.superName != null) up.add(c.superName);
+        boolean all = true;
+        for (String u : up) {
+            if (u.equals("java/lang/Object")) continue;
+            Boolean r = has_member(u, k, jars, nodes, depth + 1);
+            if (Boolean.TRUE.equals(r)) return true;
+            if (r == null) all = false;
+        }
+        return all ? Boolean.FALSE : null;
+    }
+
+    static boolean jar_has(byte[] jar, String[] asks) {
+        java.util.Map<String, org.objectweb.asm.tree.ClassNode> nodes = new java.util.HashMap<>();
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(jar))) {
+            for (java.util.zip.ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                String n = e.getName();
+                if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                org.objectweb.asm.tree.ClassNode c = new org.objectweb.asm.tree.ClassNode();
+                try { new org.objectweb.asm.ClassReader(z.readAllBytes()).accept(c, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG); } catch (RuntimeException bad) { continue; }
+                nodes.put(c.name, c);
+            }
+        } catch (Exception e) { return false; }
+        for (String a : asks) {
+            int h = a.indexOf('#');
+            if (h < 0 || !nodes.containsKey(a.substring(0, h)) || Boolean.FALSE.equals(has_member(a.substring(0, h), a.substring(h + 1), new ArrayList<>(), nodes, 0))) return false;
+        }
+        return true;
+    }
+
+    static Set<String> start_classes(java.util.zip.ZipFile z, java.util.Map<String, Object> meta) throws java.io.IOException {
+        Set<String> roots = new java.util.LinkedHashSet<>();
+        java.util.Map<String, Object> ep = openhouse.Json.obj(meta.get("entrypoints"));
+        if (ep != null) for (java.util.Map.Entry<String, Object> st : ep.entrySet()) {
+            if (!ALWAYS.contains(st.getKey()) || !(st.getValue() instanceof List)) continue;
+            for (Object o : (List<?>) st.getValue()) {
+                java.util.Map<String, Object> om = openhouse.Json.obj(o);
+                String v = o instanceof String ? (String) o : om == null ? null : openhouse.Json.str(om.get("value"));
+                if (v != null) roots.add(v.split("::")[0].replace('.', '/'));
+            }
+        }
+        Object mx = meta.get("mixins");
+        if (mx instanceof List) for (Object o : (List<?>) mx) {
+            java.util.Map<String, Object> om = openhouse.Json.obj(o);
+            String cfg = o instanceof String ? (String) o : om == null ? null : openhouse.Json.str(om.get("config"));
+            java.util.zip.ZipEntry ce = cfg == null ? null : z.getEntry(cfg);
+            if (ce == null) continue;
+            java.util.Map<String, Object> c = meta(z, ce);
+
+            if (c == null || c.get("plugin") != null) continue;
+            String pkg = openhouse.Json.str(c.get("package"));
+            if (pkg == null) continue;
+            for (String side : new String[] { "mixins", "client", "server" }) if (c.get(side) instanceof List)
+                for (Object m : (List<?>) c.get(side)) if (m instanceof String) roots.add((pkg + "." + m).replace('.', '/'));
+        }
+        return roots;
+    }
+
+    static Set<String> optional_ids(java.util.zip.ZipFile z, java.util.Map<String, Object> meta) {
+        Set<String> optional = new HashSet<>();
+        for (String k : new String[] { "suggests", "recommends" }) { java.util.Map<String, Object> o = openhouse.Json.obj(meta.get(k)); if (o != null) for (String id : o.keySet()) optional.add(id.toLowerCase(java.util.Locale.ROOT)); }
+        for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+            java.util.zip.ZipEntry ze = en.nextElement();
+            if (!ze.getName().endsWith(".class")) continue;
+            try (java.io.InputStream in = z.getInputStream(ze)) { checked_ids(in.readAllBytes(), optional); } catch (Exception ignored) { }
+        }
+        return optional;
     }
 
     static String lib_id(String cls) {
@@ -759,7 +889,7 @@ final class DropIn {
 
     static String said(String need) {
         for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(need)) return o[1] + " for BTA " + o[3];
-        return shown(need);
+        return need.indexOf('#') >= 0 ? "a newer " + shown(need) : shown(need);
     }
 
     static java.util.Map<String, Object> meta(java.util.zip.ZipFile z, java.util.zip.ZipEntry e) throws java.io.IOException {

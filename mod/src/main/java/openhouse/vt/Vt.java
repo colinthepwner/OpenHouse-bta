@@ -126,7 +126,9 @@ public class Vt {
 
                 { "loadRenderers", "allChanged()V" }, { "dropPlayerItemWithRandomChoice", "dropItem" }, { "getDeathMessage", "getDeathMessageKey" }, { "handleChat", "handleMessage" }, { "useItem", "useItemStackOnNothing" },
 
-                { "updateRenderers", "updateDirtyChunks" }, { "drawStringCentered", "drawStringCenteredShadow" } })
+                { "updateRenderers", "updateDirtyChunks" }, { "drawStringCentered", "drawStringCenteredShadow" },
+
+                { "checkInTile", "checkAndPushInTile" } })
             NAMES7.computeIfAbsent(r[0], k -> new ArrayList<>()).add(r[1]);
         RENAMES.clear(); FIELD_ALIAS.clear(); LIB_CALLS.clear(); JDK_CALLS.clear(); MIXIN_SELECTORS.clear();
 
