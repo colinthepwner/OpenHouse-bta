@@ -210,6 +210,13 @@ final class ModTranslate {
                 ModStatus.note(tmp, res.hooks);
                 step++;
             }
+
+            List<File> parts = new ArrayList<>(), of = new ArrayList<>();
+            for (ModShare.Mod m : mods) {
+                File p = new File(pack, m.file + ".part");
+                if (p.isFile()) { parts.add(p); of.add(orig(pack, m.file)); }
+            }
+            openhouse.vt.Lend.pack(parts, of, game, new File(OpenHouseMod.dataDir(), "lib"), s -> OpenHouseMod.LOG.info(s));
             HookFeed.all_in();
             if (!back) { from_8(pack, game); df7(pack); }
             else {

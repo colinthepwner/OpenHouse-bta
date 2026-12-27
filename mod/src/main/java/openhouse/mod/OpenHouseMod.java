@@ -234,10 +234,17 @@ public final class OpenHouseMod implements ClientModInitializer {
             Screen s = mc.currentScreen;
             if (mc.currentWorld != null && mc.isMultiplayerWorld()) {
                 ls.hostIn = true;
-            } else if (mc.currentWorld == null && !(s instanceof net.minecraft.client.gui.ScreenConnecting)
-                    && (ls.hostIn || s instanceof net.minecraft.client.gui.ScreenConnectFailed)) {
+                ls.host_gone = 0;
+            } else if (s instanceof net.minecraft.client.gui.ScreenConnecting) {
+
+                ls.hostTried = true;
+                ls.host_gone = 0;
+            } else if (mc.currentWorld == null
+                    && (ls.hostIn || s instanceof net.minecraft.client.gui.ScreenConnectFailed || ls.hostTried && ++ls.host_gone > 40)) {
                 String[] why = disconnectReason(s);
-                if (ls.hostDisconnected())
+
+                boolean popup = s != null && s.getClass().getName().contains("Popup");
+                if (ls.hostDisconnected() && !popup)
 
                     mc.displayScreen(why != null ? new ScreenOpenToFriends(ls, why) : new ScreenOpenToFriends(ls, true));
             }

@@ -57,6 +57,8 @@ public final class LocalServer {
 
     volatile boolean hostIn;
     volatile boolean hostLeft;
+    volatile boolean hostTried;
+    int host_gone;
     private volatile List<ServerMods.Entry> serverMods = new ArrayList<>();
 
     private final java.util.ArrayDeque<String> recent = new java.util.ArrayDeque<>();
@@ -549,7 +551,8 @@ public final class LocalServer {
             int from = 0;
             for (int k = tail.size() - 1; k >= 0; k--) if (tail.get(k).contains("/ERROR]")) { from = k; break; }
             List<String> story = tail.subList(from, tail.size());
-            String id = ServerMods.crashMod(story, serverMods);
+
+            String id = what != null && what.contains("accessed from another location") ? null : ServerMods.crashMod(story, serverMods);
             if (id != null) for (ServerMods.Entry e : serverMods) if (e.id.equals(id)) mod = e.name;
 
             boolean learned = false;
@@ -698,6 +701,14 @@ public final class LocalServer {
     }
 
     public static void wait_for_old(String world, java.util.function.Consumer<String> say) {
+
+        LocalServer mine = current;
+        if (mine != null && !mine.solo && world.equals(mine.worldDir) && (mine.state == State.READY || mine.state == State.STARTING)) {
+            OpenHouseMod.LOG.info("{} is still open to friends with nobody hosting it - closing it first", world);
+            say.accept("Waiting for the world to finish saving");
+            mine.hostLeft = true;
+            mine.stopAndWait(60000, false);
+        }
         File f = new File(new File(OpenHouseMod.dataDir(), "server"), RUNNING);
         if (!f.isFile()) return;
         try {

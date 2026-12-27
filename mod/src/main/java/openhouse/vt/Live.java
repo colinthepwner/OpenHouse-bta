@@ -68,7 +68,7 @@ public final class Live {
 
     public static synchronized void begin(List<File> jars) throws IOException {
         Vt.STUBS.clear(); Vt.LIB_REFS.clear(); Vt.PACK.clear(); Vt.PACK_FLAT.clear();
-        for (File f : jars) Vt.scan(own_copy(Files.readAllBytes(f.toPath())));
+        for (File f : jars) Vt.scan(own_copy(Bulk.read(f)));
         Up.THEM.clear(); Up.DF71 = false;
         older_todo = new java.util.ArrayList<>(jars);
         in_pack = true;
@@ -81,7 +81,7 @@ public final class Live {
         older_todo = null;
         if (jars == null || !COPY.equals("8") && !COPY.equals("7")) return;
         Map<String, Map<String, ClassNode>> by = new HashMap<>();
-        for (File f : jars) older(Files.readAllBytes(f.toPath()), by, 0);
+        for (File f : jars) older(Bulk.read(f), by, 0);
         for (Map.Entry<String, Map<String, ClassNode>> e : by.entrySet()) for (ClassNode c : Up.shape(e.getValue(), e.getKey())) Vt.PACK.put(c.name, c);
     }
     private static void older(byte[] jar, Map<String, Map<String, ClassNode>> by, int depth) throws IOException {
@@ -424,6 +424,15 @@ public final class Live {
     }
 
     public static synchronized Result mod(File in, File out, List<File> game, Consumer<String> log) throws IOException {
+        File slim = Bulk.slim(in);
+        if (slim == null) return mod_one(in, out, game, log);
+        try {
+            Result r = mod_one(slim, out, game, log);
+            Bulk.fill(out, in);
+            return r;
+        } finally { Bulk.drop(slim); }
+    }
+    private static Result mod_one(File in, File out, List<File> game, Consumer<String> log) throws IOException {
         maps(game, log);
         older_ones();
 

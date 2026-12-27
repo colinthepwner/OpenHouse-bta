@@ -797,7 +797,10 @@ public final class OpenHost {
         File out = new File(data, "mods-for-this-bta");
         List<String> cmd = new ArrayList<>();
         cmd.add(javaBinary());
-        cmd.add("-Xmx1G");
+
+        long big = 0;
+        for (File f : jars) big = Math.max(big, f.length());
+        cmd.add("-Xmx" + Math.max(1024, Math.min(4096, 1024 + (big >> 20) * 4)) + "M");
         cmd.add("-cp");
         StringBuilder cp = new StringBuilder(self.getAbsolutePath());
         for (File f : loader) if (f.getName().startsWith("asm")) cp.append(File.pathSeparator).append(f.getAbsolutePath());

@@ -72,6 +72,7 @@ public final class HostPrep {
             if (same) { for (int i = 1; i < was.size(); i++) System.out.println(was.get(i)); return; }
         }
         List<String> said = new ArrayList<>();
+        boolean no_keep = false;
         Live.NO_CLIENT = true;
 
         String game8 = System.getProperty("openhouse.game8", "");
@@ -114,10 +115,29 @@ public final class HostPrep {
             Live.begin(old);
             File stubs = new File(out, Live.PACK_STUBS), libs7 = new File(out, Live.PACK_LIBS7);
             try {
+                List<File> made = new ArrayList<>(), parts = new ArrayList<>();
+                List<Live.Result> res = new ArrayList<>();
                 for (File m : old) {
-                    File to = new File(out, m.getName() + seal.ext()), tmp = new File(out, m.getName() + ".part");
+                    File tmp = new File(out, m.getName() + ".part");
                     try {
-                        Live.Result r = Live.mod(m, tmp, g, System.out::println);
+                        res.add(Live.mod(m, tmp, g, System.out::println));
+                        made.add(m);
+                        parts.add(tmp);
+                    } catch (Throwable t) {
+                        tmp.delete();
+                        t.printStackTrace(System.out);
+
+                        if (t instanceof OutOfMemoryError) no_keep = true;
+                        said.add("@drop " + m.getAbsolutePath());
+                        said.add("@say mods/" + m.getName() + " is for an older BTA and couldn't be made to fit this one (" + t + "), so it's left out of this run.");
+                    }
+                }
+
+                Lend.pack(parts, made, g, cache, System.out::println);
+                for (int i = 0; i < made.size(); i++) {
+                    File m = made.get(i), to = new File(out, m.getName() + seal.ext()), tmp = parts.get(i);
+                    Live.Result r = res.get(i);
+                    try {
                         seal.seal(out, tmp, m.getName(), m, data);
                         tmp.delete();
                         said.add("@from " + m.getAbsolutePath());
@@ -127,6 +147,8 @@ public final class HostPrep {
                     } catch (Throwable t) {
                         tmp.delete();
                         t.printStackTrace(System.out);
+
+                        if (t instanceof OutOfMemoryError) no_keep = true;
                         said.add("@drop " + m.getAbsolutePath());
                         said.add("@say mods/" + m.getName() + " is for an older BTA and couldn't be made to fit this one (" + t + "), so it's left out of this run.");
                     }
@@ -150,7 +172,8 @@ public final class HostPrep {
         List<String> keep = new ArrayList<>();
         keep.add(key);
         keep.addAll(said);
-        Files.write(state.toPath(), keep, StandardCharsets.UTF_8);
+        if (no_keep) state.delete();
+        else Files.write(state.toPath(), keep, StandardCharsets.UTF_8);
     }
 
     static boolean beta(File m) throws IOException { return m.length() < 64L << 20 && BetaIn.is_beta(Files.readAllBytes(m.toPath())); }
