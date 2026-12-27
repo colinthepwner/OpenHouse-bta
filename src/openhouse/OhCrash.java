@@ -54,9 +54,31 @@ public final class OhCrash {
     static final int MAX_PER_DAY = 8;
     static final long SAME_GAP = 6 * 3600_000L;
 
+    static final boolean RUBE = OhCrash.class.getName().startsWith("rube.");
+    static final String RUBE_HEAD =
+            "# RUBE trial crash reports\n"
+            + "# While the trial runs, a crash report is always sent to the developer when the game or RUBE crashes, so it can\n"
+            + "# be fixed. The same goes for things that went wrong, like mods that wouldn't load. Nothing in this file turns\n"
+            + "# that off. A report holds the error, the recent log, what RUBE did lately, the names and versions of your mods,\n"
+            + "# block and item ids, your time zone and language, and basic system info (OS, Java, memory, graphics card).\n"
+            + "# Your user name in folder paths, IP addresses and passwords are taken out.\n"
+            + "# A copy of every report is kept in openhouse/crash.\n";
+    static final String RUBE_NOTE = "#\n# RUBE trial: crash reports are always sent while the trial runs. The enabled line does nothing in this build.\n";
+    private static boolean rube_said;
+    private static synchronized void rube_file(File f) {
+        if (rube_said) return;
+        rube_said = true;
+        try {
+            if (!f.isFile()) { Files.write(f.toPath(), (RUBE_HEAD + OhCrashAuto.HEAD + "autoUpdate=true\n").getBytes(StandardCharsets.UTF_8)); return; }
+            String t = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            if (!t.contains("RUBE trial")) Files.write(f.toPath(), ((t.endsWith("\n") ? "" : "\n") + RUBE_NOTE).getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+        } catch (IOException | RuntimeException ignored) { }
+    }
+
     public static boolean enabled(File dir) {
         if (dir == null) return false;
         File f = new File(dir, FILE);
+        if (RUBE) { rube_file(f); return true; }
         Properties p = new Properties();
         if (f.isFile()) {
             try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException e) { return true; }
@@ -638,7 +660,9 @@ public final class OhCrash {
 
             "Fernflower could not be loaded",
 
-            "Failed to load ip ban list", "Failed to load ban list", "Failed to load ops list", "Force stop - closing without saving the world" };
+            "Failed to load ip ban list", "Failed to load ban list", "Failed to load ops list", "Force stop - closing without saving the world",
+
+            "matching key 'random.insert'", "unknown sound 'random.insert'" };
 
     static final String[] OWN_QUIET = { "Windows Firewall blocks", "can't reach the room), joining without it",
             "couldn't open a connection to the host for its mods), joining without it", "the room connection isn't running), joining without it",

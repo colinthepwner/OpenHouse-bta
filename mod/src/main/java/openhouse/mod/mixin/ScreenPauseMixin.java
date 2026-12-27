@@ -29,10 +29,12 @@ public abstract class ScreenPauseMixin {
 
     private boolean openhouse$shared, openhouse$stacked;
 
+    private boolean openhouse$drawn;
+
     @Inject(method = "init", at = @At("TAIL"))
     private void openhouse$init(CallbackInfo ci) {
         Screen s = (Screen) (Object) this;
-        openhouse$shared = openhouse$stacked = false;
+        openhouse$shared = openhouse$stacked = openhouse$drawn = false;
         I18n t = I18n.getInstance();
         int x = s.width / 2 - 100, y = s.height / 4 + 56;
         if ((!s.mc.isMultiplayerWorld() || LocalServer.solo_on()) && s.mc.currentWorld != null) {
@@ -80,6 +82,7 @@ public abstract class ScreenPauseMixin {
     @Inject(method = "render", at = @At("HEAD"))
     private void openhouse$render(int mx, int my, float partialTick, CallbackInfo ci) {
         openhouse$layout();
+        openhouse$drawn = true;
         Screen s = (Screen) (Object) this;
         for (ButtonElement b : s.buttons) {
 
@@ -130,6 +133,7 @@ public abstract class ScreenPauseMixin {
             if (b.id == COPY) copy = b;
             if (b.id == VOICE) mic = b;
         }
+        if (!openhouse$drawn) untangle(s);
         if (ours == null) return;
 
         if (openhouse$shared && !openhouse$stacked && (covered(s, ours) || covered(s, copy) || covered(s, mic))) openhouse$stacked = true;
@@ -194,6 +198,24 @@ public abstract class ScreenPauseMixin {
     }
 
     private static boolean is_ours(ButtonElement b) { return b.id >= OPEN && b.id <= REPLACE; }
+
+    private static final int[] GAME = { 0, 1, 4, 5, 6, 7 };
+    private static boolean game_btn(ButtonElement b) { for (int i : GAME) if (b.id == i) return true; return false; }
+    private static void untangle(Screen s) {
+        for (ButtonElement b : new java.util.ArrayList<>(s.buttons)) {
+            if (!b.visible || is_ours(b) || game_btn(b)) continue;
+            boolean half = false;
+
+            for (ButtonElement g : s.buttons) if (g.visible && game_btn(g) && g.yPosition != b.yPosition && overlaps(b, g)) half = true;
+            if (!half) continue;
+            int bottom = 0;
+            for (ButtonElement o : s.buttons) {
+                if (o == b || !o.visible || is_ours(o) || o.xPosition >= b.xPosition + b.width || o.xPosition + o.width <= b.xPosition) continue;
+                bottom = Math.max(bottom, o.yPosition + o.height);
+            }
+            if (bottom + 4 + b.height <= s.height) b.yPosition = bottom + 4;
+        }
+    }
 
     private static ButtonElement under(Screen s, ButtonElement ours) {
         if (ours != null) for (ButtonElement b : s.buttons) if (b.visible && !is_ours(b) && overlaps(b, ours)) return b;

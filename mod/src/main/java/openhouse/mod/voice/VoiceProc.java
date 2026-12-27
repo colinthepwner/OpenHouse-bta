@@ -27,7 +27,7 @@ final class VoiceProc {
 
     private static volatile boolean no_rnnoise;
     private Denoiser dn;
-    private final OpusEncoder enc;
+    private OpusEncoder enc;
     private final short[] half = new short[Voice.FRAME / 2];
     private final byte[] pkt = new byte[1275];
     private final ArrayDeque<short[]> pre = new ArrayDeque<>();
@@ -43,10 +43,7 @@ final class VoiceProc {
     String gate() { return String.format("%.2f/%d/%d", couple, Math.round(far_lvl), Math.round(room)); }
 
     VoiceProc() throws Exception {
-        enc = new OpusEncoder(Voice.RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
-        enc.setBitrate(BITRATE);
-        enc.setComplexity(5);
-        enc.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
+        enc = mk_enc();
         if (!no_rnnoise) {
             try {
                 dn = new Denoiser();
@@ -136,8 +133,28 @@ final class VoiceProc {
         dn = null;
     }
 
+    private static OpusEncoder mk_enc() throws Exception {
+        OpusEncoder e = new OpusEncoder(Voice.RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+        e.setBitrate(BITRATE);
+        e.setComplexity(5);
+        e.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
+        return e;
+    }
+
+    private static final int TRIP = Integer.getInteger("openhouse.voice.trip", 0);
+    private int enc_n;
+    private int enc_fails;
+    private static boolean enc_said;
     private void encode(short[] f, Out out) throws Exception {
-        int n = enc.encode(f, 0, Voice.FRAME, pkt, 0, pkt.length);
+        int n;
+        try { if (TRIP > 0 && ++enc_n == TRIP) throw new AssertionError(); n = enc.encode(f, 0, Voice.FRAME, pkt, 0, pkt.length); enc_fails = 0; }
+        catch (Throwable t) {
+
+            if (++enc_fails > 25) throw new IllegalStateException("voice encoder keeps failing", t);
+            if (!enc_said) { enc_said = true; openhouse.mod.OpenHouseMod.LOG.info("[voice] encoder tripped ({}), made a new one", VoiceMic.at(t)); }
+            enc = mk_enc();
+            return;
+        }
         if (n <= 0) return;
         byte[] c = new byte[n];
         System.arraycopy(pkt, 0, c, 0, n);

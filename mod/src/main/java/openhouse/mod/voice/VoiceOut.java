@@ -30,7 +30,7 @@ final class VoiceOut implements Runnable {
 
     static final class Spk {
         final int id;
-        final OpusDecoder dec;
+        OpusDecoder dec;
         final ConcurrentLinkedQueue<short[]> pending = new ConcurrentLinkedQueue<>();
         volatile long last;
         volatile boolean ended = true, known;
@@ -77,7 +77,7 @@ final class VoiceOut implements Runnable {
         Spk s = spk.get(id);
         if (s == null) {
             if (len == 0) return;
-            try { s = new Spk(id); } catch (Exception e) { return; }
+            try { s = new Spk(id); } catch (Throwable e) { return; }
             Spk had = ((ConcurrentHashMap<Integer, Spk>) spk).putIfAbsent(id, s);
             if (had != null) s = had;
         }
@@ -85,7 +85,12 @@ final class VoiceOut implements Runnable {
             if (len == 0) { s.ended = true; return; }
             short[] pcm = new short[Voice.FRAME];
             int n;
-            try { n = s.dec.decode(d, off, len, pcm, 0, Voice.FRAME, false); } catch (Exception e) { return; }
+            try { n = s.dec.decode(d, off, len, pcm, 0, Voice.FRAME, false); }
+            catch (Throwable e) {
+
+                try { s.dec = new OpusDecoder(Voice.RATE, 1); } catch (Throwable ignored) { }
+                return;
+            }
             if (n <= 0) return;
             VoiceLevel.apply(s.lv, pcm);
             s.ended = false;

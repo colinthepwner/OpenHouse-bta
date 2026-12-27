@@ -63,6 +63,25 @@ public final class Gate {
 
     public static boolean ours(String id) { return "openhouse".equals(id) || "rube".equals(id); }
 
+    static void tellus(Throwable t) {
+        try {
+
+            long end;
+            try (java.io.InputStream in = Gate.class.getResourceAsStream("/rube-end.txt")) {
+                if (in == null) return;
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                for (int c; (c = in.read()) >= 0; ) o.write(c);
+                end = Long.parseLong(o.toString("US-ASCII").trim());
+            }
+            if (System.currentTimeMillis() / 1000 >= end) return;
+            if (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null) t = t.getCause();
+            java.io.File g = FabricLoader.getInstance().getGameDir().toFile();
+            openhouse.OhCrash.Report r = new openhouse.OhCrash.Report("Game", "RUBE failed to start: its trial check broke").error(t).mine();
+            Thread th = new Thread(() -> openhouse.OhCrash.send(g, r, true), "rube report");
+            th.setDaemon(true); th.start(); th.join(6000);
+        } catch (Throwable ignored) { }
+    }
+
     static volatile Boolean off;
 
     public static boolean off() {
@@ -74,7 +93,7 @@ public final class Gate {
             boolean v;
 
             try { v = FabricLoader.getInstance().isModLoaded("OPENHOUSE".toLowerCase(java.util.Locale.ROOT)) | !(Boolean) Class.forName("rube.trial.Lock").getMethod("ok").invoke(null); }
-            catch (Throwable t) { System.out.println("[rube] trial check failed, staying off: " + t); v = true; }
+            catch (Throwable t) { System.out.println("[rube] trial check failed, staying off: " + t); v = true; tellus(t); }
             off = v;
             return v;
         }

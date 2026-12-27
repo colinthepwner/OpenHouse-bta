@@ -106,6 +106,17 @@ final class VoiceMic implements Runnable {
 
     void start() { t.start(); }
 
+    private int trips;
+
+    static String at(Throwable e) {
+        StringBuilder sb = new StringBuilder(String.valueOf(e));
+        Throwable c = e.getCause() != null ? e.getCause() : e;
+        if (c != e) sb.append(" <- ").append(c);
+        StackTraceElement[] st = c.getStackTrace();
+        for (int i = 0; i < st.length && i < 4; i++) sb.append(i == 0 ? " at " : " < ").append(st[i].getClassName().replaceAll("^.*\\.", "")).append('.').append(st[i].getMethodName()).append(':').append(st[i].getLineNumber());
+        return sb.toString();
+    }
+
     boolean talking() { VoiceProc p = proc; return p != null && p.talking(); }
     float level() { VoiceProc p = proc; return p == null ? 0 : p.level; }
 
@@ -137,17 +148,27 @@ final class VoiceMic implements Runnable {
                 live = this;
                 if (!run) { l.close(); break; }
                 problem = null;
-                l.start();
-                while (run) {
-                    int got = 0;
-                    while (got < raw.length && run) {
-                        int n = l.read(raw, got, raw.length - got);
-                        if (n <= 0) { if (!l.isOpen() || !run) break; nap(2); continue; }
-                        got += n;
+
+                try {
+                    l.start();
+                    int ok = 0;
+                    while (run) {
+                        int got = 0;
+                        while (got < raw.length && run) {
+                            int n = l.read(raw, got, raw.length - got);
+                            if (n <= 0) { if (!l.isOpen() || !run) break; nap(2); continue; }
+                            got += n;
+                        }
+                        if (got < raw.length) break;
+                        for (int i = 0; i < f.length; i++) f[i] = (short) ((raw[i * 2] & 0xFF) | raw[i * 2 + 1] << 8);
+                        run_frame(p, f, out);
+                        if (++ok == 500) trips = 0;
                     }
-                    if (got < raw.length) break;
-                    for (int i = 0; i < f.length; i++) f[i] = (short) ((raw[i * 2] & 0xFF) | raw[i * 2 + 1] << 8);
-                    run_frame(p, f, out);
+                } catch (Throwable e) {
+                    if (!run) break;
+                    if (++trips > 5) throw e;
+                    openhouse.mod.OpenHouseMod.LOG.info("[voice] mic tripped ({}), opening it again", at(e));
+                    echo = new VoiceEcho();
                 }
                 p.end(out);
                 try { l.close(); } catch (Throwable ignored) { }
@@ -156,7 +177,7 @@ final class VoiceMic implements Runnable {
             }
         } catch (Throwable e) {
             problem = "Microphone failed";
-            openhouse.mod.OpenHouseMod.LOG.warn("[voice] mic thread stopped: {}", e.toString());
+            openhouse.mod.OpenHouseMod.LOG.warn("[voice] mic thread stopped: {}", at(e));
         } finally {
             if (live == this) live = null;
             p.end(out);
