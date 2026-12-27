@@ -3747,7 +3747,8 @@ public class Vt {
         if (jdk != null) { x.owner = jdk; x.itf = false; rewired++; return; }
         if (x.getOpcode() == Opcodes.INVOKESTATIC && x.owner.startsWith("org/lwjgl/opengl/") && gl_call(x)) { rewired++; return; }
 
-        if (cur_class != null && cur_class.startsWith("turniplabs/halplibe/") && x.name.equals("forEach") && x.desc.equals("(Ljava/util/function/Consumer;)V")
+        String me = cur_node != null ? cur_node.name : cur_class;
+        if (me != null && me.startsWith("turniplabs/halplibe/") && x.name.equals("forEach") && x.desc.equals("(Ljava/util/function/Consumer;)V")
                 && (x.owner.equals("java/util/List") || x.owner.equals("java/util/ArrayList") || x.owner.equals("java/lang/Iterable") || x.owner.equals("java/util/Collection"))) {
             x.setOpcode(Opcodes.INVOKESTATIC); x.owner = "openhouse/v7/Miss"; x.name = "each"; x.desc = "(Ljava/lang/Iterable;Ljava/util/function/Consumer;)V"; x.itf = false;
             rewired++;
