@@ -51,7 +51,23 @@ footer { margin-top: 28px; font-size: 13px; color: #777; }
 <script>
 const st_txt = { works: 'Works', partly: 'Mostly works', no: "Doesn't work" };
 const kinds = [['blocks', 'block'], ['items', 'item'], ['mobs', 'mob'], ['recipes', 'recipe'], ['sounds', 'sound'], ['textures', 'texture']];
-let mods = [], game = '', stat = '';
+let mods = [], game = '', stat = '', latest = '';
+
+function out_yet(v) {
+  const a = String(v).split('.').map(Number), b = String(latest).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((a[i] || 0) != (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+  return true;
+}
+
+function sort_out(m) {
+  m.now = m.status; m.lbl = st_txt[m.status] || m.status; m.is = '';
+  const is = m.issue;
+  if (!is) return;
+  const what = is.what[0].toUpperCase() + is.what.slice(1);
+  if (is.fixed && out_yet(is.fixed)) { m.is = what + ' in ' + is.found + ', fixed in ' + is.fixed; return; }
+  m.now = 'no'; m.lbl = 'Broken in ' + is.found;
+  m.is = what + (is.fixed ? '. Fixed in the next update' : '. Being looked at');
+}
 
 function el(tag, cls, txt) {
   const e = document.createElement(tag);
@@ -84,22 +100,22 @@ function row(m) {
   if (m.creator) mid.append(el('div', 'by', 'by ' + m.creator));
   const ins = inside(m.contents);
   if (ins) mid.append(el('div', 'in', 'Inside: ' + ins));
-  const nt = [m.needs ? 'Needs ' + m.needs : '', m.note || ''].filter(x => x).join('. ');
+  const nt = [m.needs ? 'Needs ' + m.needs : '', m.note || '', m.is].filter(x => x).join('. ');
   if (nt) mid.append(el('div', 'nt', nt));
   r.append(mid);
   const rt = el('div', 'rt');
-  rt.append(el('div', 'st ' + m.status, st_txt[m.status] || m.status), el('div', 'gm', m.game));
+  rt.append(el('div', 'st ' + m.now, m.lbl), el('div', 'gm', m.game));
   r.append(rt);
   return r;
 }
 
 function show() {
   const q = document.getElementById('q').value.trim().toLowerCase();
-  const hit = mods.filter(m => (!game || m.game == game) && (!stat || m.status == stat) && (!q || m.hay.includes(q)));
+  const hit = mods.filter(m => (!game || m.game == game) && (!stat || m.now == stat) && (!q || m.hay.includes(q)));
   const list = document.getElementById('list');
   list.replaceChildren(...hit.map(row));
   document.getElementById('none').style.display = hit.length ? 'none' : 'block';
-  const ok = hit.filter(m => m.status != 'no').length;
+  const ok = hit.filter(m => m.now != 'no').length;
   document.getElementById('cnt').textContent = hit.length + ' mod' + (hit.length == 1 ? '' : 's') + ', ' + ok + ' working';
 }
 
@@ -116,12 +132,12 @@ function bar() {
   for (const g of games) add(g, () => game, v => game = v, g);
   b.append(el('span'));
   add('Any status', () => stat, v => stat = v, '');
-  for (const s of ['works', 'partly', 'no']) if (mods.some(m => m.status == s)) add(st_txt[s], () => stat, v => stat = v, s);
+  for (const s of ['works', 'partly', 'no']) if (mods.some(m => m.now == s)) add(st_txt[s], () => stat, v => stat = v, s);
 }
 
-fetch('mods.json').then(r => r.json()).then(d => {
-  mods = d;
-  for (const m of mods) m.hay = [m.name, m.aka, m.creator, m.game, m.version, m.needs].join(' ').toLowerCase();
+Promise.all([fetch('mods.json').then(r => r.json()), fetch('state.json').then(r => r.json()).catch(() => ({}))]).then(([d, state]) => {
+  mods = d; latest = state.latest || '';
+  for (const m of mods) { sort_out(m); m.hay = [m.name, m.aka, m.creator, m.game, m.version, m.needs].join(' ').toLowerCase(); }
   bar(); show();
 }).catch(() => { document.getElementById('cnt').textContent = "Couldn't load the list."; });
 document.getElementById('q').addEventListener('input', show);
