@@ -177,5 +177,5 @@
 {"name": "Wolves Extended", "version": "", "game": "Beta 1.7.3", "creator": "Nandonalt", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"blocks": 1, "items": 1, "mobs": 0, "textures": 41, "sounds": 0, "classes": 17}},
 {"name": "WW2 Guns", "version": "v3", "game": "Beta 1.7.3", "creator": "jamioflan", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"blocks": 1, "items": 1, "mobs": 0, "textures": 38, "sounds": 30, "classes": 8}},
 {"name": "Zan's Minimap", "version": "0.10.5", "game": "Beta 1.7.3", "creator": "", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"textures": 6, "sounds": 0, "classes": 5}},
-{"name": "Zeppelin", "version": "0.13", "game": "Beta 1.7.3", "creator": "blakmajik", "icon": "", "status": "partly", "note": "craft doesn't move yet", "needs": "", "link": "", "contents": {"blocks": 1, "items": 1, "mobs": 0, "textures": 3, "sounds": 0, "classes": 21}}
+{"name": "Zeppelin", "version": "0.13", "game": "Beta 1.7.3", "creator": "blakmajik", "icon": "", "status": "partly", "note": "airships can't climb yet, fixed in the next update", "needs": "", "link": "", "contents": {"blocks": 1, "items": 1, "mobs": 0, "textures": 3, "sounds": 0, "classes": 21}}
 ]
