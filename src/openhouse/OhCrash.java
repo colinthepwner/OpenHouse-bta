@@ -654,6 +654,8 @@ public final class OhCrash {
 
             "Could not locate block model data for id", "Could not find model for id", "does not have assigned texture data",
 
+            "Missing translation: ", "isn't compatible with Loader's extended semantic version format", "using deprecated value \"modmenu:",
+
             "not on this BTA: ", "not on 7.3 (skipped): ", "not on 7.3 (ours, fine): ", "failed on 7.3 (skipped from now on): ",
 
             "failed here (skipped from now on): ",

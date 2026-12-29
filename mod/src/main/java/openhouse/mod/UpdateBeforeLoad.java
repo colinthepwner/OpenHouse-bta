@@ -47,7 +47,12 @@ public final class UpdateBeforeLoad {
         if (!downgraded && !Version.VERSION.equals(high)) { p.setProperty("highest", Version.VERSION); save(p); }
 
         if (!downgraded && openhouse.OhCrash.auto_update(OpenHouseMod.gameDir())) {
-            try { auto(); } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't update OpenHouse before loading: {}", t.toString()); }
+            tidy();
+
+            boolean ours = System.getProperty("openhouse.waiter") != null || System.getProperty("openhouse.again") != null, rough = !ours && p.getProperty("starting") != null;
+            if (!ours) { p.setProperty("starting", String.valueOf(System.currentTimeMillis())); save(p); }
+            if (rough) { try { auto(); } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't update OpenHouse before loading: {}", t.toString()); } }
+            else Update.first_ms = 8000;
             return;
         }
         String latest = p.getProperty("latest", "");
@@ -56,6 +61,24 @@ public final class UpdateBeforeLoad {
         if ("false".equalsIgnoreCase(load(new File(dir(), "settings.properties")).getProperty("promptBeforeLoad", "true").trim())) return;
         if (java.awt.GraphicsEnvironment.isHeadless()) return;
         try { ask(latest, p); } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't offer the update before loading: {}", t.toString()); }
+    }
+
+    static boolean made;
+    static void made_it() {
+        if (made) return;
+        made = true;
+        Properties p = load(state());
+        if (p.remove("starting") != null) save(p);
+    }
+
+    static void tidy() {
+        File[] fs = dir().listFiles((d, n) -> n.startsWith("openhouse-") && (n.endsWith(".jar") || n.endsWith(".part")));
+        if (fs == null) return;
+        java.util.regex.Pattern v = java.util.regex.Pattern.compile("openhouse-(\\d+(?:\\.\\d+)+)");
+        for (File f : fs) {
+            java.util.regex.Matcher m = v.matcher(f.getName());
+            if (m.find() && Version.compare(m.group(1), Version.VERSION) < 0) f.delete();
+        }
     }
 
     static void auto() throws Exception {
@@ -88,6 +111,8 @@ public final class UpdateBeforeLoad {
                 File up = Updater.splash_up;
                 for (int i = 0; i < 40 && up != null && !up.isFile(); i++) try { Thread.sleep(100); } catch (InterruptedException ignored) { }
                 try { Thread.sleep(up != null && up.isFile() ? 350 : 600); } catch (InterruptedException ignored) { }
+                Properties q = load(state());
+                if (q.remove("starting") != null) save(q);
                 SortPre.swapping = true;
                 System.exit(0);
             }

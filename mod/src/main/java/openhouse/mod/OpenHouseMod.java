@@ -198,6 +198,7 @@ public final class OpenHouseMod implements ClientModInitializer {
             openhouse.NetCheck.Result nr = openhouse.NetCheck.result;
             if (openhouse.NetCheck.shouldShow(gameDir(), nr)) { mc.displayScreen(new ScreenNetCheck(mc.currentScreen, nr)); return; }
         }
+        UpdateBeforeLoad.made_it();
 
         boolean rube = openhouse.gate.Gate.rube();
         if (mc.currentScreen instanceof ScreenMainMenu && PACK.isEmpty() && !rube) Updater.checkInBackground();

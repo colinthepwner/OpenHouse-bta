@@ -15,6 +15,8 @@ public final class Relaunch {
 
     static volatile boolean extras, plain;
 
+    static volatile boolean started;
+
     public static Process plain_again(Process dead, File packDir, String code, String name) {
         if (dead == null || dead.isAlive() || !extras || plain) return null;
         String said;
@@ -47,6 +49,7 @@ public final class Relaunch {
         long t3 = System.nanoTime();
         if (run != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.run=" + run.token);
 
+        started = true;
         handoff = openhouse.gate.Speed.on("handoff") ? Handoff.make() : null;
         if (handoff != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.handoff=" + handoff.getAbsolutePath());
         cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.waiter=" + waiter().getAbsolutePath());
@@ -136,6 +139,8 @@ public final class Relaunch {
             break;
         }
         w.delete();
+
+        for (int i = 0; i < 150 && openhouse.Update.busy; i++) try { Thread.sleep(100); } catch (InterruptedException ignored) { }
         Runtime.getRuntime().halt(pid == p.pid() ? p.exitValue() : 0);
     }
 
@@ -147,7 +152,7 @@ public final class Relaunch {
                 new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath()));
         String home = System.getProperty("openhouse.home");
         for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=") || a.startsWith("-Dopenhouse.run=") || a.startsWith("-Dopenhouse.numbers=")
+            if (a.startsWith("-Dopenhouse.again=") || a.startsWith("-Dopenhouse.autojoin=") || a.startsWith("-Dopenhouse.pack=") || a.startsWith("-Dopenhouse.home=") || a.startsWith("-Dopenhouse.run=") || a.startsWith("-Dopenhouse.numbers=")
                     || a.startsWith("-Dopenhouse.window=") || a.startsWith("-Dopenhouse.modupdate=") || a.startsWith("-agentlib:jdwp") || a.startsWith("-Xrunjdwp")) continue;
             if (a.startsWith("-Dfabric.modsFolder=") && (packDir != null || inPack)) continue;
             if (a.startsWith("-Djava.library.path=")) a = "-Djava.library.path=" + stableNatives(a.substring("-Djava.library.path=".length()));
@@ -172,6 +177,7 @@ public final class Relaunch {
             File def = new File(FabricLoader.getInstance().getGameDir().toFile(), "mods");
             if (!new File(home).getAbsoluteFile().equals(def.getAbsoluteFile())) cmd.add("-Dfabric.modsFolder=" + home);
         }
+        cmd.add("-Dopenhouse.again=1");
         if (autojoin != null) cmd.add("-Dopenhouse.autojoin=" + autojoin);
         if (numbers != null) cmd.add("-Dopenhouse.numbers=" + numbers.getAbsolutePath());
 

@@ -114,7 +114,7 @@ public final class BetaSet {
     public static synchronized void end() { now = null; }
 
     public static synchronized void begin_bytes(List<byte[]> jars) {
-        now = null;
+        now = null; USED.clear();
         if (jars.size() < 2) return;
         BetaIn.names();
         List<One> all = new ArrayList<>();
@@ -189,7 +189,7 @@ public final class BetaSet {
             for (String n : b.in.mine.keySet()) {
                 boolean both = a.in.mine.containsKey(n);
 
-                if (both ? n.indexOf('/') >= 0 || same(a.in.mine.get(n), b.in.mine.get(n)) : r.get(a).contains(n)) { near.get(a).add(b); near.get(b).add(a); if (!both) a.uses.add(b); }
+                if (both ? n.indexOf('/') >= 0 || same(a.in.mine.get(n), b.in.mine.get(n)) : r.get(a).contains(n) && fits(a.in, b.in, n)) { near.get(a).add(b); near.get(b).add(a); if (!both) a.uses.add(b); }
             }
         }
         List<List<One>> out = new ArrayList<>();
@@ -241,8 +241,8 @@ public final class BetaSet {
             Set<String> names = new HashSet<>();
             Set<One> seen = new HashSet<>(), todo = new LinkedHashSet<>(o.uses);
 
-            while (!todo.isEmpty()) { One x = todo.iterator().next(); todo.remove(x); if (x == o || !seen.add(x)) continue; todo.addAll(x.uses); for (String n : x.in.mine.keySet()) if (names.add(n) && !o.in.mine.containsKey(n)) o.in.libs.putIfAbsent(n, x.in); }
-            for (BetaIn b : new HashSet<>(o.in.libs.values())) for (String n : b.mine.keySet()) if (!o.in.mine.containsKey(n)) o.in.libs.putIfAbsent(n, b);
+            while (!todo.isEmpty()) { One x = todo.iterator().next(); todo.remove(x); if (x == o || !seen.add(x)) continue; todo.addAll(x.uses); for (String n : x.in.mine.keySet()) if (!o.in.mine.containsKey(n) && fits(o.in, x.in, n) && names.add(n)) o.in.libs.putIfAbsent(n, x.in); }
+            for (BetaIn b : new HashSet<>(o.in.libs.values())) for (String n : b.mine.keySet()) if (!o.in.mine.containsKey(n) && fits(o.in, b, n)) o.in.libs.putIfAbsent(n, b);
             o.in.gone = host.gone; o.in.gone_pkg = host.pkg;
             for (ClassNode c : o.in.mine.values()) open(c);
         }
@@ -262,6 +262,40 @@ public final class BetaSet {
         for (FieldNode f : c.fields) f.access = pub(f.access);
     }
     static int pub(int a) { return (a & Opcodes.ACC_PRIVATE) != 0 ? a : (a & ~Opcodes.ACC_PROTECTED) | Opcodes.ACC_PUBLIC; }
+
+    static final Map<BetaIn, Map<String, Set<String>>> USED = new java.util.IdentityHashMap<>();
+    static boolean fits(BetaIn a, BetaIn b, String n) {
+        if (n.indexOf('/') >= 0) return true;
+        ClassNode k = b.node(n);
+        if (k == null) return true;
+        for (String m : USED.computeIfAbsent(a, BetaSet::used).getOrDefault(n, Set.of())) if (!there(b, k, m)) return false;
+        return true;
+    }
+
+    static Map<String, Set<String>> used(BetaIn a) {
+        Map<String, Set<String>> r = new HashMap<>();
+        for (ClassNode c : a.mine.values()) for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) {
+            if (i instanceof MethodInsnNode) { MethodInsnNode x = (MethodInsnNode) i; r.computeIfAbsent(x.owner, q -> new HashSet<>()).add(x.name.equals("<init>") ? "C " + x.desc : "M " + x.name + " " + x.desc); }
+            else if (i instanceof FieldInsnNode) { FieldInsnNode x = (FieldInsnNode) i; r.computeIfAbsent(x.owner, q -> new HashSet<>()).add("F " + x.name + " " + x.desc); }
+        }
+        return r;
+    }
+    static final Set<String> OBJ = Set.of("toString", "hashCode", "equals", "getClass", "wait", "notify", "notifyAll", "clone", "finalize");
+
+    static boolean there(BetaIn b, ClassNode k, String m) {
+        String[] t = m.split(" ");
+        if (t[0].equals("C")) { for (MethodNode x : k.methods) if (x.name.equals("<init>") && x.desc.equals(t[1])) return true; return false; }
+        for (ClassNode c = k; c != null; ) {
+            if (t[0].equals("M")) { for (MethodNode x : c.methods) if (x.name.equals(t[1]) && x.desc.equals(t[2])) return true; }
+            else for (FieldNode x : c.fields) if (x.name.equals(t[1]) && x.desc.equals(t[2])) return true;
+            if (!c.interfaces.isEmpty()) return true;
+            if ("java/lang/Object".equals(c.superName)) return t[0].equals("M") && OBJ.contains(t[1]);
+            ClassNode up = c.superName == null ? null : b.node(c.superName);
+            if (up == null) return true;
+            c = up;
+        }
+        return true;
+    }
 
     static boolean foreign(String n) {
         for (String p : new String[] { "java/", "javax/", "sun/", "com/sun/", "org/lwjgl/", "paulscode/", "com/jcraft/", "net/minecraft/", "org/w3c/", "org/xml/", "argo/", "openhouse/", "org/objectweb/", "rubeb/" }) if (n.startsWith(p)) return false;

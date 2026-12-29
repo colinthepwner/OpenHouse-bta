@@ -66,6 +66,9 @@ public final class LocalServer {
     private boolean inError;
     private volatile Process proc;
     private volatile OutputStream stdin;
+
+    private final Object gate_lock = new Object();
+    private boolean gated, called_off;
     private final boolean online;
     private final String username;
     private final java.util.UUID uuid;
@@ -229,6 +232,7 @@ public final class LocalServer {
             for (Map.Entry<String, String> c : crashers.entrySet())
                 OpenHouseMod.LOG.info("keeping {} out of the Open to Friends server: {} (it still runs in this game, and friends still get it)", c.getKey(), c.getValue());
             for (int attempt = 1; ; attempt++) {
+                if (state == State.STOPPING) { set(State.STOPPED, ""); return; }
 
                 if (solo && attempt > 1) { give_up_solo("a mod stopped the server from starting"); return; }
                 List<ServerMods.Entry> left = new ArrayList<>();
@@ -317,6 +321,7 @@ public final class LocalServer {
                 return;
             }
 
+            synchronized (gate_lock) { if (called_off) return; }
             if (solo) share_files = () -> shareManifest(mods, plain, base, world);
             else {
                 if (state == State.STARTING) detail = "Backing up the world...";
@@ -324,7 +329,11 @@ public final class LocalServer {
                 shareManifest(mods, plain, base, world);
             }
             try {
-                java.nio.file.Files.write(gate.toPath(), new byte[0]);
+                synchronized (gate_lock) {
+                    if (called_off) return;
+                    gated = true;
+                    java.nio.file.Files.write(gate.toPath(), new byte[0]);
+                }
             } catch (IOException e) {
                 OpenHouseMod.LOG.warn("Open to Friends: can't tell the server the world is saved ({})", e.toString());
                 set(State.FAILED, "Couldn't hand the world to the server: " + e.getMessage());
@@ -467,9 +476,13 @@ public final class LocalServer {
 
             ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir).redirectErrorStream(true);
             pb.environment().put(ServerRoom.HOST_TOKEN_ENV, hostToken);
+
+            if (state == State.STOPPING) { set(State.STOPPED, ""); return null; }
             Process p = pb.start();
             proc = p;
             stdin = p.getOutputStream();
+
+            if (state == State.STOPPING) p.destroyForcibly();
             mark_running(dir, worldDir, p);
             if (state == State.STARTING && !detail.startsWith("Leaving out")) set(State.STARTING, "Starting the server...");
 
@@ -656,9 +669,20 @@ public final class LocalServer {
     public void stop() {
         if (state == State.STOPPED || state == State.FAILED) return;
         set(State.STOPPING, "Saving the world...");
+        if (call_off()) return;
         Thread t = new Thread(() -> stopAndWait(60000, true), "openhouse local server stop");
         t.setDaemon(true);
         t.start();
+    }
+
+    private boolean call_off() {
+        synchronized (gate_lock) {
+            if (gated) return false;
+            called_off = true;
+        }
+        Process p = proc;
+        if (p != null) p.destroyForcibly();
+        return true;
     }
 
     private void stopAndWait(long ms, boolean may_kill) {
@@ -707,7 +731,13 @@ public final class LocalServer {
             OpenHouseMod.LOG.info("{} is still open to friends with nobody hosting it - closing it first", world);
             say.accept("Waiting for the world to finish saving");
             mine.hostLeft = true;
-            mine.stopAndWait(60000, false);
+            mine.set(State.STOPPING, "Saving the world...");
+            if (!mine.call_off()) mine.stopAndWait(60000, false);
+        }
+
+        if (mine != null && world.equals(mine.worldDir) && mine.state == State.STOPPING && mine.proc != null) {
+            say.accept("Waiting for the world to finish saving");
+            try { for (int i = 0; i < 6000 && mine.state == State.STOPPING; i++) Thread.sleep(100); } catch (InterruptedException ignored) { }
         }
         File f = new File(new File(OpenHouseMod.dataDir(), "server"), RUNNING);
         if (!f.isFile()) return;

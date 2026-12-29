@@ -219,7 +219,10 @@ public class Vt {
 
     static final String BACK_F = "F net/minecraft/client/render/RenderGlobal renderChunksWide I xChunks\n"
         + "F net/minecraft/client/render/RenderGlobal renderChunksTall I yChunks\n"
-        + "F net/minecraft/client/render/RenderGlobal renderChunksDeep I zChunks\n";
+        + "F net/minecraft/client/render/RenderGlobal renderChunksDeep I zChunks\n"
+
+        + "F net/minecraft/core/world/biome/Biomes PARADISE_PARADISE Lnet/minecraft/core/world/biome/Biome; DRIFT_DRIFT\n"
+        + "F net/minecraft/client/gui/options/data/OptionsPages TEXTURE_PACKS Lnet/minecraft/client/gui/options/data/OptionsPage; ASSET_PACKS\n";
 
     static void renames(String text) {
         {
@@ -330,14 +333,20 @@ public class Vt {
         Map<String, ClassNode> m = new HashMap<>();
         if (jar.equals("-")) return m;
         try (ZipFile z = new ZipFile(jar)) {
+
+            java.util.List<ZipEntry> es = new java.util.ArrayList<>();
             for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
                 ZipEntry en = e.nextElement();
-                if (!en.getName().endsWith(".class")) continue;
-                ClassNode c = new ClassNode();
-                new ClassReader(z.getInputStream(en)).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
-                m.put(c.name, c);
+                if (en.getName().endsWith(".class")) es.add(en);
             }
-        }
+            java.util.List<ClassNode> cs = es.parallelStream().map(en -> {
+                ClassNode c = new ClassNode();
+                try (java.io.InputStream in = z.getInputStream(en)) { new ClassReader(in.readAllBytes()).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG); }
+                catch (IOException x) { throw new java.io.UncheckedIOException(x); }
+                return c;
+            }).collect(java.util.stream.Collectors.toList());
+            for (ClassNode c : cs) m.put(c.name, c);
+        } catch (java.io.UncheckedIOException x) { throw x.getCause(); }
         return m;
     }
 
@@ -9289,7 +9298,7 @@ public class Vt {
         Map<String, String> renamed = new HashMap<>();
         for (FieldNode f : c.fields) {
             AnnotationNode sh = shadow_of(f.visibleAnnotations, f.invisibleAnnotations);
-            if (sh == null) continue;
+            if (sh == null) { if (BACK && twin_shadow(c, f)) rewired++; continue; }
             boolean stat = (f.access & Opcodes.ACC_STATIC) != 0;
             if (BACK && !stat && parent_private(c, f, sh)) { rewired++; continue; }
             if (has_field(cur_class, f.name, f.desc)) {
@@ -9409,6 +9418,19 @@ public class Vt {
         if (f.visibleAnnotations == null) f.visibleAnnotations = new ArrayList<>();
         f.visibleAnnotations.add(new AnnotationNode(mut));
         f.access &= ~Opcodes.ACC_FINAL;
+        return true;
+    }
+
+    boolean twin_shadow(ClassNode c, FieldNode f) {
+        if ((f.access & Opcodes.ACC_STATIC) != 0 || cur_class == null || !g7.containsKey(cur_class)) return false;
+        boolean uniq = false;
+        for (List<AnnotationNode> l : Arrays.asList(f.visibleAnnotations, f.invisibleAnnotations)) if (l != null) for (AnnotationNode a : l) uniq |= a.desc.equals(UNIQUE);
+        if (uniq && (f.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) != 0) return false;
+        FieldNode t = null;
+        for (FieldNode k : g7.get(cur_class).fields) if (k.name.equals(f.name) && k.desc.equals(f.desc)) t = k;
+        if (t == null || (t.access & Opcodes.ACC_STATIC) != 0 || !mutable_shadow(c, f)) return false;
+        for (List<AnnotationNode> l : Arrays.asList(f.visibleAnnotations, f.invisibleAnnotations)) if (l != null) l.removeIf(a -> a.desc.equals(UNIQUE));
+        f.visibleAnnotations.add(new AnnotationNode(SHADOW));
         return true;
     }
 

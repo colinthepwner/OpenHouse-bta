@@ -23,7 +23,8 @@ public final class ScreenDropIn extends Screen {
 
     private Process kid;
     private long log_len = -1, log_moved;
-    private boolean tried_again;
+    private boolean tried_again, asked_again;
+    private long crashed_at;
     private long shown_at;
 
     public ScreenDropIn(Screen back) { super(back); this.back = back; }
@@ -114,7 +115,11 @@ public final class ScreenDropIn extends Screen {
             Process again = Relaunch.plain_again(k, pack, null, DropIn.NAME);
             if (again != null) { kid = again; quit_at = System.currentTimeMillis() + 4000; log_len = -1; return; }
             gave_up("The game didn't start again with them (it stopped, exit " + k.exitValue() + ")", "exited"); return; }
-        if (k != null && Relaunch.handoff != null && Handoff.crashed(log)) {
+        if (k != null && Relaunch.handoff != null && (crashed_at != 0 || Handoff.crashed(log))) {
+
+            long now = System.currentTimeMillis();
+            if (crashed_at == 0) crashed_at = now;
+            if (now - crashed_at < 1500) return;
 
             k.destroyForcibly();
             gave_up("The game crashed starting with them", "crashed");
@@ -138,6 +143,8 @@ public final class ScreenDropIn extends Screen {
     }
 
     private void gave_up(String what, String why) {
+        File was = pack;
+        crashed_at = 0;
         quit_at = Long.MAX_VALUE;
         kid = null;
         pack = null;
@@ -146,6 +153,8 @@ public final class ScreenDropIn extends Screen {
         OpenHouseMod.LOG.warn("{} (restart.log has the rest)", what);
         if (why != null) try {
             List<String> all = Files.readAllLines(new File(OpenHouseMod.dataDir(), "restart.log").toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
+
+            if (!asked_again && DropIn.died_needing(all, was)) { asked_again = true; work(false); return; }
             CrashReports.problem("The game restarted into the " + Rube.NAME + " mods " + why + " while starting", why, new ArrayList<>(all.subList(Math.max(0, all.size() - 200), all.size())));
         } catch (Throwable ignored) { }
     }

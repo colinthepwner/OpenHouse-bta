@@ -122,6 +122,8 @@ public final class CrashReports {
     static void died() {
         try {
             if (SortPre.swapping) return;
+
+            if (gpu != null && Relaunch.started) return;
             File log = new File(game(), "logs/latest.log");
             if (!log.isFile()) return;
             List<String> lines;

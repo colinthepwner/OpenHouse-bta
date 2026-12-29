@@ -191,6 +191,13 @@ public final class Up {
             @Override public String map(String n) { refs.add(n); return n; }
             @Override public String mapFieldName(String owner, String name, String desc) {
                 if ((owner.equals(BLK) || owner.equals(ITEM)) && (desc.equals("L" + BLK + ";") || desc.equals("L" + ITEM + ";")) && !f73(owner, name, desc)) old_home[0] = true;
+
+                if ((owner.equals(BLK) || owner.equals(ITEM)) && (desc.equals("[L" + BLK + ";") || desc.equals("[L" + ITEM + ";") || desc.equals("Ljava/util/Map;")) && !f73(owner, name, desc)) old_home[0] = true;
+                return name;
+            }
+
+            @Override public String mapMethodName(String owner, String name, String desc) {
+                if (owner.equals(BLK) && (name.equals("<init>") && desc.startsWith("(Ljava/lang/String;I") || name.equals("getBlockByName")) && !m73(owner, name, desc)) old_home[0] = true;
                 return name;
             }
         };
@@ -2007,7 +2014,7 @@ public final class Up {
             if (g == null || mod_declares(owner, nm, ds, !fld)) return;
             if (!(fld ? f73(up_type(g), nm, up_fd(ds)) : m73(up_type(g), nm, up_desc(ds)))) owner = g.equals(BLK) || blocky(g) ? BLK : itemy(g) ? ITEM : owner;
         }
-        if (!owner.equals(BLK) && !owner.equals(ITEM)) return;
+        if (!owner.equals(BLK) && !owner.equals(ITEM)) { moved_const(x); return; }
         String many = owner + "s";
         if (node73(many) == null) return;
         if (x instanceof MethodInsnNode) {
@@ -2036,11 +2043,46 @@ public final class Up {
                 for (String[] e : fs) if (e[2].equals("s") && (" " + words(e[0])).endsWith(" " + w)) { hit = e[0]; n++; }
                 if (n > 1) hit = null;
             }
+
+            String was = hit == null ? OLD_F.get(owner + "." + fi.name) : null;
+            if (was != null) for (String[] e : fs) if (e[2].equals("s") && e[0].equals(was)) hit = was;
         }
         if (hit == null) { left++; log.accept("  older BTA: no 7.3 " + many + " field for " + owner + "." + fi.name); return; }
         fi.owner = many; fi.name = hit;
         fixed++;
     }
+
+    static final Map<String, String> OLD_F = new HashMap<>();
+    static {
+        OLD_F.put(BLK + ".slabPlanksOakPainted", "SLAB_PLANKS_PAINTED");
+        OLD_F.put(BLK + ".stairsPlanksOakPainted", "STAIRS_PLANKS_PAINTED");
+        OLD_F.put(BLK + ".trapdoorPlanksOakPainted", "TRAPDOOR_PLANKS_PAINTED");
+        OLD_F.put(BLK + ".doorPlanksOakPaintedBottom", "DOOR_PLANKS_PAINTED_BOTTOM");
+        OLD_F.put(BLK + ".doorPlanksOakPaintedTop", "DOOR_PLANKS_PAINTED_TOP");
+        OLD_F.put(ITEM + ".toolFirestriker", "TOOL_FIRESTRIKER_IRON");
+    }
+
+    void moved_const(AbstractInsnNode x) {
+        if (!(x instanceof FieldInsnNode) || x.getOpcode() != Opcodes.GETSTATIC) return;
+        FieldInsnNode fi = (FieldInsnNode) x;
+        if (!Vt.game(fi.owner) || modc(fi.owner) != null || Type.getType(fi.desc).getSort() != Type.OBJECT) return;
+        String o = up_type(fi.owner), fd = up_fd(fi.desc);
+        if (f73(o, fi.name, fd)) return;
+        String w = any_order(words(fi.name));
+        for (String at : new String[] { o, o + "s" }) {
+            List<String[]> fs = f73(at);
+            if (fs == null) continue;
+            String hit = null;
+            int n = 0;
+            for (String[] e : fs) if (e[2].equals("s") && e[1].equals(fd) && any_order(words(e[0])).equals(w)) { hit = e[0]; n++; }
+            if (n != 1) continue;
+            if (!at.equals(o)) fi.owner = at;
+            fi.name = hit;
+            fixed++;
+            return;
+        }
+    }
+    static String any_order(String w) { String[] p = w.split(" "); Arrays.sort(p); return String.join(" ", p); }
     static String words(String n) {
         if (n.equals(n.toUpperCase())) return n.toLowerCase().replace("_", " ");
         return n.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase();
@@ -2497,6 +2539,7 @@ public final class Up {
     static final Set<String> OBJ_M = new HashSet<>(Arrays.asList("equals(Ljava/lang/Object;)Z", "hashCode()I", "toString()Ljava/lang/String;",
             "getClass()Ljava/lang/Class;", "notify()V", "notifyAll()V", "wait()V", "wait(J)V", "wait(JI)V", "clone()Ljava/lang/Object;", "finalize()V"));
 
+    static final Set<String> STAND73 = new HashSet<>(Arrays.asList(BLK + ".getBlockByName(Ljava/lang/String;)L" + BLK + ";"));
     public static byte[] fit73(byte[] jar, Map<String, ClassNode> game, Consumer<String> log) throws IOException {
         Map<String, byte[]> files = read(jar);
         Map<String, ClassNode> own = new LinkedHashMap<>();
@@ -3068,6 +3111,8 @@ public final class Up {
                     }
                 } else if (i instanceof MethodInsnNode) {
                     MethodInsnNode mi = (MethodInsnNode) i;
+
+                    if (mi.getOpcode() == Opcodes.INVOKESTATIC && STAND73.contains(mi.owner + "." + mi.name + mi.desc)) { mi.owner = "openhouse/v7/S" + mi.owner.substring(mi.owner.lastIndexOf('/') + 1); changed = true; }
                     if (known(mi.owner)) open_m(c, mi);
                     if (known(mi.owner) && !has_m(mi.owner, mi.name, mi.desc)) {
                         String t = trimmed(mi.owner, mi.name, mi.desc);

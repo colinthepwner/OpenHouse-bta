@@ -72,6 +72,8 @@ final class PackRun {
             Map<String, Object> ep = openhouse.Json.obj(m.get("entrypoints"));
             if (ep == null) { ep = new java.util.LinkedHashMap<>(); m.put("entrypoints", ep); }
             List<Object> pre = ep.get("preLaunch") instanceof List ? new ArrayList<>((List<Object>) ep.get("preLaunch")) : new ArrayList<>();
+
+            pre.removeIf(x -> x instanceof String && ((String) x).startsWith("rubeboot."));
             pre.add(0, boot);
             ep.put("preLaunch", pre);
             Map<String, Object> dep = openhouse.Json.obj(m.get("depends"));

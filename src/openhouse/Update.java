@@ -133,12 +133,14 @@ public final class Update {
     public interface Look { void run() throws Exception; }
     static final Object WAKE = new Object();
 
+    public static volatile boolean busy;
+    public static volatile long first_ms = 120_000L;
     public static void watch(String name, java.util.function.Supplier<String> have, Look look, java.util.function.Consumer<String> fail) {
         Thread t = new Thread(() -> {
             on_heard = () -> { synchronized (WAKE) { WAKE.notifyAll(); } };
             int n = 1;
             try {
-                synchronized (WAKE) { WAKE.wait(Math.min(PROBE_MS, 120_000L)); }
+                synchronized (WAKE) { WAKE.wait(Math.min(PROBE_MS, first_ms)); }
                 while (true) {
                     try {
                         boolean go = n++ % FULL == 0;
@@ -355,6 +357,24 @@ public final class Update {
         if (r.sha256 == null || !r.sha256.matches("[0-9a-f]{64}")) throw new IOException("the update has no checksum, not taking it");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
         File part = new File(dir, r.file + ".part"), done = new File(dir, r.file);
+
+        boolean patched = false;
+        if (r.size > 0 && r.file.startsWith("openhouse-") && from.equals(downloads())) try {
+            File base = Rtc.self();
+            patched = base.isFile() && base.length() > r.size / 2 && UpdatePatch.get(r.url, r.size, r.sha256, base, part, p);
+        } catch (Throwable t) { patched = false; }
+        if (!patched) whole(r, part, p);
+        if (done.exists() && !done.delete()) throw new IOException("can't replace " + done);
+        if (!part.renameTo(done)) throw new IOException("can't move the download into place");
+
+        if (r.rebuild && state_dir != null) {
+            state_dir.mkdirs();
+            try (OutputStream o = new FileOutputStream(new File(state_dir, TRIED), true)) { o.write((r.sha256 + "\n").getBytes(StandardCharsets.UTF_8)); }
+        }
+        return done;
+    }
+
+    static void whole(Release r, File part, Progress p) throws IOException {
         MessageDigest md;
         try { md = MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IOException(e.toString()); }
         HttpURLConnection c = open(r.url, null);
@@ -376,14 +396,6 @@ public final class Update {
             part.delete();
             throw new IOException("the download arrived damaged, try again");
         }
-        if (done.exists() && !done.delete()) throw new IOException("can't replace " + done);
-        if (!part.renameTo(done)) throw new IOException("can't move the download into place");
-
-        if (r.rebuild && state_dir != null) {
-            state_dir.mkdirs();
-            try (OutputStream o = new FileOutputStream(new File(state_dir, TRIED), true)) { o.write((r.sha256 + "\n").getBytes(StandardCharsets.UTF_8)); }
-        }
-        return done;
     }
 
     public static Process startSwap(File self, File newJar, File dataDir, List<String> targets, List<String> relaunch, File workDir) throws IOException {

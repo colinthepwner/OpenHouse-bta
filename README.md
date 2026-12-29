@@ -108,6 +108,7 @@ RUBE is OpenHouse's mod translator. It makes a mod written for one BTA! run on a
 - Mods made for BTA! 7.3 can run on 8.0.1 this way.
 - Have the same mod twice, for two versions of BTA!? The one made for your BTA! runs.
 - It's a beta. Simple mods work best, big ones may be missing parts.
+- Wondering about one mod? The [compatibility list](https://colinthepwner.github.io/OpenHouse-bta/) shows which ones were tried and how they did.
 
 ## Building
 

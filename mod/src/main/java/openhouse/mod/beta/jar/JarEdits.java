@@ -198,6 +198,13 @@ public final class JarEdits {
         return r;
     }
 
+    static void put(MethodNode m, MethodNode r) {
+        m.instructions.clear();
+        m.instructions.add(r.instructions);
+        m.tryCatchBlocks = r.tryCatchBlocks; m.localVariables = r.localVariables;
+        m.maxLocals = r.maxLocals; m.maxStack = r.maxStack;
+    }
+
     static int inside(ClassNode c, String key, Map<String, List<String[]>> by) {
         int sp = key.indexOf(' ');
         MethodNode m = find(c, key.substring(0, sp), key.substring(sp + 1));
@@ -225,7 +232,7 @@ public final class JarEdits {
             }
             for (Map.Entry<String, String> e : bad.entrySet()) log.accept("jar: an edit of " + e.getKey().replace(" u", "'s (") + ") in " + c.name + "." + m.name + " doesn't fit, left out: " + e.getValue());
         }
-        if (r != null) c.methods.set(c.methods.indexOf(m), r);
+        if (r != null) put(m, r);
         if (r != null) for (String[] t : good) JarBeat.EDITED.computeIfAbsent(c.name.replace('/', '.') + "." + m.name, k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(mod.get(t));
         return good.size();
     }
@@ -370,9 +377,27 @@ public final class JarEdits {
                 int e = x.indexOf('=');
                 r.add(new VarInsnNode(Opcodes.ILOAD, code)); r.add(new IntInsnNode(Opcodes.BIPUSH, Integer.parseInt(x.substring(0, e)))); r.add(new JumpInsnNode(Opcodes.IF_ICMPEQ, dest(t, x.substring(e + 1))));
             }
-            if (!t[14].equals("-")) r.add(new JumpInsnNode(Opcodes.GOTO, dest(t, t[14].startsWith("u") ? t[14] : "a" + t[14])));
+            if (!t[14].equals("-") && !local_only(t, give)) r.add(new JumpInsnNode(Opcodes.GOTO, dest(t, t[14].startsWith("u") ? t[14] : "a" + t[14])));
             r.add(skip);
             return r;
+        }
+
+        boolean local_only(String[] t, String[] give) {
+            if (t[14].startsWith("u") || t[5].charAt(0) != 'B' || !t[5].substring(1).equals(t[14])) return false;
+            BetaShape.Stmt s = st.get(Integer.parseInt(t[14]));
+            int var = -1;
+            for (int i = s.at; i < s.end; i++) {
+                int op = a[i].getOpcode();
+                if (op < 0) continue;
+                if (var >= 0) return false;
+                if (op >= Opcodes.ISTORE && op <= Opcodes.ASTORE) { var = ((VarInsnNode) a[i]).var; continue; }
+                boolean maths = op >= Opcodes.ACONST_NULL && op <= Opcodes.ALOAD || op >= Opcodes.IADD && op <= Opcodes.LXOR || op >= Opcodes.I2L && op <= Opcodes.DCMPG
+                    || op == Opcodes.GETSTATIC || op == Opcodes.GETFIELD || op == Opcodes.INVOKESTATIC && ((MethodInsnNode) a[i]).owner.equals("java/lang/Math");
+                if (!maths) return false;
+            }
+            if (var < 0) return false;
+            for (String g : give) { String w = g.indexOf(':') < 0 ? g : g.substring(0, g.indexOf(':')); if (w.charAt(0) != 'n' && Integer.parseInt(w.substring(1)) == var) return false; }
+            return true;
         }
         static void from_bag(InsnList r, int box, int i, char k, String type) {
             r.add(new VarInsnNode(Opcodes.ALOAD, box)); r.add(new IntInsnNode(Opcodes.BIPUSH, i)); r.add(new InsnNode(Opcodes.AALOAD));

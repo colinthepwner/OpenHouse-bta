@@ -40,6 +40,8 @@ final class DropEarly {
             return;
         }
         building[0] = false;
+        Took.lap("pack");
+        Took.say("start steps, then the restart");
         UpdateSplash.rube_done();
         Process kid;
         try { kid = Relaunch.start(pack, null, DropIn.NAME); }
@@ -87,6 +89,7 @@ final class DropEarly {
         UpdateSplash.hide();
         Plink.drain(1500);
 
+        if (!openhouse.gate.Gate.rube()) try { Updater.watch(); } catch (Throwable ignored) { }
         SortPre.swapping = true;
         System.exit(0);
     }

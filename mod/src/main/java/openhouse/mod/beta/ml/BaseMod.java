@@ -13,7 +13,7 @@ import java.util.Random;
 public abstract class BaseMod {
     public BaseMod() { }
 
-    public abstract String Version();
+    public String Version() { return ""; }
 
     public void ModsLoaded() { }
     public boolean OnTickInGame(Minecraft mc) { return false; }
@@ -31,5 +31,5 @@ public abstract class BaseMod {
     public boolean RenderWorldBlock(openhouse.mod.beta.game.RenderBlocks rb, WorldSource w, int x, int y, int z, Block b, int model) { return false; }
     public void RenderInvBlock(openhouse.mod.beta.game.RenderBlocks rb, Block b, int meta, int model) { }
 
-    public String toString() { return getClass().getName() + " " + Version(); }
+    public String toString() { return (getClass().getName() + " " + Version()).trim(); }
 }

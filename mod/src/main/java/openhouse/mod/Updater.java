@@ -84,6 +84,10 @@ public final class Updater {
 
     static void look() throws Exception {
         if (bg == Bg.DOWNLOADING) return;
+        Update.busy = true;
+        try { look_now(); } finally { Update.busy = false; }
+    }
+    static void look_now() throws Exception {
         for (Update.Release r : Update.mod_all(gameVersion())) {
             String s = staged;
             if (s != null && Version.compare(r.version, s) <= 0) return;

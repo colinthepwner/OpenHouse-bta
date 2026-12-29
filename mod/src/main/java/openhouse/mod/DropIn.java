@@ -140,6 +140,8 @@ final class DropIn {
     }
 
     static List<File> strays() {
+
+        if (SortPre.other_here(LocalServer.modsFolder(), false)) return new ArrayList<>();
         List<File> l = old_in_mods();
         l.removeIf(BetaFab::is);
         if (!l.isEmpty()) l.removeAll(twice().keySet());
@@ -358,6 +360,8 @@ final class DropIn {
             if (openhouse.gate.Gate.ours(m.id) || m.id != null && ids.contains(m.id) || keep.contains(m.file) || sit.contains(m.file) || out.containsKey(new File(LocalServer.modsFolder(), m.file))) continue;
             File from = new File(LocalServer.modsFolder(), m.file), to = new File(pack, m.file);
             keep.add(m.file);
+
+            for (File old : new File[] { PackRun.sealed(pack, m.file), ModTranslate.mark(pack, m.file), ModTranslate.orig(pack, m.file) }) if (old.isFile()) PackRun.del(old);
             if (!to.isFile() || to.length() != from.length() || to.lastModified() < from.lastModified()) Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
         File self = Rtc.self();
@@ -542,6 +546,10 @@ final class DropIn {
             if (dropped(e.getKey())) for (String g : class_needs(new File(pack, e.getKey()), e.getValue(), classes)) if (!gone.contains(g)) gone.add(g);
 
             if (dropped(e.getKey())) for (String g : stale_libs(e.getKey(), e.getValue(), metas, pack)) if (!gone.contains(g)) gone.add(g);
+
+            if (dropped(e.getKey())) for (String g : died_needs(e.getKey(), classes)) if (!gone.contains(g)) gone.add(g);
+
+            for (String[] o : openhouse.vt.Live.OLD_ID) if (gone.contains(o[2])) gone.remove(o[1]);
             if (gone.isEmpty()) continue;
             String name = openhouse.Json.str(e.getValue().get("name"));
             List<String> say = new ArrayList<>();
@@ -558,7 +566,15 @@ final class DropIn {
 
     static Set<String> pack_classes(File[] jars) {
         Set<String> s = new HashSet<>();
-        for (File f : jars) try { names(java.nio.file.Files.readAllBytes(f.toPath()), s, 0); } catch (Exception ignored) { }
+
+        for (File f : jars) try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) {
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+                java.util.zip.ZipEntry e = en.nextElement();
+                String n = e.getName();
+                if (n.endsWith(".class")) s.add(n.substring(0, n.length() - 6));
+                else if (n.endsWith(".jar")) try (java.io.InputStream in = z.getInputStream(e)) { names(in.readAllBytes(), s, 1); }
+            }
+        } catch (Exception ignored) { }
         return s;
     }
     static void names(byte[] jar, Set<String> into, int depth) {
@@ -599,7 +615,9 @@ final class DropIn {
                     lost.computeIfAbsent(root(ref), k -> new java.util.TreeSet<>()).add(ref);
                 }
             }
-            for (String id : lib_needs(z, roots, classes)) if (!optional.contains(id.startsWith("dragonfly") ? "dragonfly" : id)) out.add(id);
+
+            Set<String> asked = asked_ids(z);
+            for (String id : lib_needs(z, roots, classes)) if (!asked.contains(id.startsWith("dragonfly") ? "dragonfly" : id)) out.add(id);
 
             for (Set<String> l : lost.values()) {
                 String g = guess(shared(l));
@@ -759,12 +777,18 @@ final class DropIn {
     static Set<String> optional_ids(java.util.zip.ZipFile z, java.util.Map<String, Object> meta) {
         Set<String> optional = new HashSet<>();
         for (String k : new String[] { "suggests", "recommends" }) { java.util.Map<String, Object> o = openhouse.Json.obj(meta.get(k)); if (o != null) for (String id : o.keySet()) optional.add(id.toLowerCase(java.util.Locale.ROOT)); }
+        optional.addAll(asked_ids(z));
+        return optional;
+    }
+
+    static Set<String> asked_ids(java.util.zip.ZipFile z) {
+        Set<String> asked = new HashSet<>();
         for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
             java.util.zip.ZipEntry ze = en.nextElement();
             if (!ze.getName().endsWith(".class")) continue;
-            try (java.io.InputStream in = z.getInputStream(ze)) { checked_ids(in.readAllBytes(), optional); } catch (Exception ignored) { }
+            try (java.io.InputStream in = z.getInputStream(ze)) { checked_ids(in.readAllBytes(), asked); } catch (Exception ignored) { }
         }
-        return optional;
+        return asked;
     }
 
     static String lib_id(String cls) {
@@ -890,6 +914,80 @@ final class DropIn {
     static String said(String need) {
         for (String[] o : openhouse.vt.Live.OLD_ID) if (o[2].equals(need)) return o[1] + " for BTA " + o[3];
         return need.indexOf('#') >= 0 ? "a newer " + shown(need) : shown(need);
+    }
+
+    static final java.util.regex.Pattern NO_CLS = java.util.regex.Pattern.compile("(?:NoClassDefFoundError|ClassNotFoundException): ([\\w$]+(?:[./][\\w$]+)+)");
+    static final java.util.regex.Pattern BY_MOD = java.util.regex.Pattern.compile("provided by '([^']+)'");
+    static final java.util.regex.Pattern FRAME = java.util.regex.Pattern.compile("^\\s*at (?:knot//)?([\\w$.]+)\\.[\\w$<>]+\\(");
+    static File died_file() { return new File(OpenHouseMod.dataDir(), "died-needing.properties"); }
+
+    static boolean died_needing(List<String> log, File pack) {
+        try {
+            File[] jars = pack == null ? null : pack.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+            int at = CrashReports.died_at(log);
+            if (jars == null || at < 0) return false;
+            String cls = null, by = null;
+            List<String> frames = new ArrayList<>();
+            for (int i = at; i < log.size(); i++) {
+                String l = log.get(i);
+                if (l.contains("Error loading class")) continue;
+                java.util.regex.Matcher m = BY_MOD.matcher(l);
+                if (by == null && m.find()) by = m.group(1);
+                m = FRAME.matcher(l);
+                if (m.find()) frames.add(m.group(1).replace('.', '/'));
+                m = NO_CLS.matcher(l);
+                if (cls == null && m.find()) cls = m.group(1).replace('.', '/');
+            }
+            if (cls == null || DropIn.class.getClassLoader().getResource(cls + ".class") != null) return false;
+            String id = lib_id(cls);
+            if (id == null) {
+
+                if (cls.startsWith("net/minecraft/") || cls.startsWith("com/mojang/") || cls.startsWith("openhouse/") || cls.startsWith("rube")) return false;
+                for (String lp : LIB_PREFIX) if (cls.startsWith(lp)) return false;
+                for (String[] l7 : openhouse.vt.Live.LIBS7) if (cls.startsWith(l7[0])) return false;
+            }
+            if (pack_classes(jars).contains(cls)) return false;
+
+            List<File> drops = new ArrayList<>(strays());
+            File[] in = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+            if (in != null) for (File f : in) if (dropped(f.getName()) && !drops.contains(f)) drops.add(f);
+            File who = null;
+            java.util.Map<File, Set<String>> has = new java.util.LinkedHashMap<>();
+            for (File f : drops) {
+                Set<String> s = pack_classes(new File[] { f });
+                if (s.contains(cls)) return false;
+                has.put(f, s);
+            }
+            if (by != null) for (File f : has.keySet()) if (by.equals(mod_id(f))) who = f;
+            if (who == null) for (String fr : frames) { for (java.util.Map.Entry<File, Set<String>> e : has.entrySet()) if (e.getValue().contains(fr)) { who = e.getKey(); break; } if (who != null) break; }
+            if (who == null) return false;
+            File mine = at(who.getName());
+            String need = id != null ? id : guess(cls) + "@" + cls, k = who.getName() + "|" + mine.length();
+            java.util.Properties p = SortPre.load(died_file());
+            String was = p.getProperty(k, "");
+
+            if (java.util.Arrays.asList(was.split("\n")).contains(need)) return false;
+            p.setProperty(k, was.isEmpty() ? need : was + "\n" + need);
+            SortPre.save(died_file(), p);
+
+            new File(pack, ".built").delete();
+            OpenHouseMod.LOG.info("{} died on {}: asking for {}", who.getName(), cls, said(need));
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    static List<String> died_needs(String name, Set<String> classes) {
+        List<String> out = new ArrayList<>();
+        if (!died_file().isFile()) return out;
+        String was = SortPre.load(died_file()).getProperty(name + "|" + at(name).length());
+        if (was == null) return out;
+        for (String need : was.split("\n")) {
+            int a = need.indexOf('@');
+            boolean there = a >= 0 && classes.contains(need.substring(a + 1));
+            if (a < 0) for (String c : classes) if (need.equals(lib_id(c))) { there = true; break; }
+            if (!there && !need.isEmpty()) out.add(need);
+        }
+        return out;
     }
 
     static java.util.Map<String, Object> meta(java.util.zip.ZipFile z, java.util.zip.ZipEntry e) throws java.io.IOException {

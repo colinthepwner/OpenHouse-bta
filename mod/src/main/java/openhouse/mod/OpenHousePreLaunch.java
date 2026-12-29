@@ -126,23 +126,30 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { ModUpdate.prefetch(); } catch (Throwable t) { LOG.warn("couldn't start the mod update check: {}", t.toString()); }
+        Took.lap("loader");
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty() && !openhouse.gate.Gate.rube())
             try { UpdateBeforeLoad.run(); } catch (Throwable t) { LOG.warn("couldn't look at updates before loading: {}", t.toString()); }
+        Took.lap("update look");
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { ModUpdate.run(); } catch (Throwable t) { LOG.warn("couldn't look at mod updates before loading: {}", t.toString()); }
+        Took.lap("mod updates");
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { HalpLibeKeeper.ensure(); } catch (Throwable t) { LOG.warn("couldn't check for HalpLibe: {}", t.toString()); }
+        Took.lap("halplibe");
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
             try { PackRun.at_start(); } catch (Throwable t) { LOG.info("couldn't tidy the last pack start: {}", t.toString()); }
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT)
             try { TwicePre.run(); } catch (Throwable t) { LOG.info("couldn't look for a mod that's there twice: {}", t.toString()); }
+        Took.lap("twice check");
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { DropEarly.run(); } catch (Throwable t) { LOG.info("couldn't get mods/other-versions ready before loading: {}", t.toString()); }
+        Took.lap("other-versions");
+        Took.say("start steps");
         try {
             run();
         } catch (Throwable t) {
