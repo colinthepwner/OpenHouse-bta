@@ -597,6 +597,24 @@ public class Vt {
         return any;
     }
 
+    static String caught(List<String> have, Type[] h, int cb) {
+        for (int q = cb + 1; q < h.length; q++) if (q - cb - 1 >= have.size() || !have.get(q - cb - 1).equals(h[q].getDescriptor())) return "captured #" + (q - cb - 1);
+        return null;
+    }
+
+    List<String> made_too(ClassNode tc, MethodNode tm, int p, int first, TreeMap<Integer, String> at) {
+        TreeMap<Integer, String> all = new TreeMap<>(at);
+        try {
+            org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.BasicValue> f = new org.objectweb.asm.tree.analysis.Analyzer<>(new Types(tc)).analyze(tc.name, tm)[p];
+            for (int i = first; f != null && i < f.getLocals(); i++) {
+                Type t = f.getLocal(i).getType();
+                if (all.containsKey(i) || t == null || t.getSort() == Type.VOID || t.getDescriptor().equals("Lnull;")) continue;
+                all.put(i, t.getDescriptor());
+            }
+        } catch (Throwable e) { }
+        return new ArrayList<>(all.values());
+    }
+
     final class Types extends org.objectweb.asm.tree.analysis.SimpleVerifier {
         Types(ClassNode c) {
             super(Opcodes.ASM9, Type.getObjectType(c.name), c.superName == null ? null : Type.getObjectType(c.superName), ifaces(c), (c.access & Opcodes.ACC_INTERFACE) != 0);
@@ -10602,7 +10620,10 @@ public class Vt {
                     TreeMap<Integer, String> at = new TreeMap<>();
                     for (LocalVariableNode lv : tm.localVariables) if (lv.index >= first && tm.instructions.indexOf(lv.start) <= p && p < tm.instructions.indexOf(lv.end)) at.put(lv.index, lv.desc);
                     List<String> have = new ArrayList<>(at.values());
-                    for (int q = cb + 1; q < h.length && bad == null; q++) if (q - cb - 1 >= have.size() || !have.get(q - cb - 1).equals(h[q].getDescriptor())) bad = "captured #" + (q - cb - 1);
+                    String b = caught(have, h, cb);
+
+                    if (b != null && caught(made_too(tc, tm, p, first, at), h, cb) == null) b = null;
+                    if (bad == null) bad = b;
                 }
                 if (bad == null && !capture.equals("CAPTURE_FAILSOFT") && !capture.equals("PRINT"))
                     set(a, "locals", new String[] { "Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", "CAPTURE_FAILSOFT" });

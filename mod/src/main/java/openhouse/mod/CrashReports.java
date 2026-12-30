@@ -19,7 +19,19 @@ public final class CrashReports {
 
     public static volatile boolean crashed_last;
     static File crash_mark() { return new File(game(), "openhouse/crashed-last"); }
-    public static void crash_seen() { try { crash_mark().delete(); } catch (Throwable ignored) { } }
+
+    public static volatile String crashed_why = "";
+
+    public static void crash_seen() {
+        try {
+            File f = crash_mark();
+            if (!f.isFile()) return;
+            crashed_last = true;
+            crashed_why = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            f.delete();
+        } catch (Throwable ignored) { }
+    }
+    static void mark_why(String s) { if (s != null && !s.isEmpty()) OtherAsk.crash_mark(crash_mark().getParentFile(), s); }
     static void mark_crash() { try { File f = crash_mark(); f.getParentFile().mkdirs(); f.createNewFile(); } catch (Throwable ignored) { } }
     static volatile String gpu;
 
@@ -75,6 +87,7 @@ public final class CrashReports {
             List<String> lines = new ArrayList<>();
             if (t != null) for (String l : stack(t).split("\r?\n")) lines.add(l);
             String who = blame(lines);
+            mark_why(OtherAsk.crash_note(lines, who));
             OhCrash.Report r = new OhCrash.Report("Game", "The game crashed (" + desc + ")").error(t).bta(bta()).mods(mods())
                     .blame(who).logFile(new File(game(), "logs/latest.log"), 400);
 
@@ -135,6 +148,7 @@ public final class CrashReports {
             mark_crash();
             List<String> from = lines.subList(Math.max(0, at - 5), lines.size());
             String who = blame(lines);
+            mark_why(OtherAsk.crash_note(from, who));
             OhCrash.Report r = new OhCrash.Report("Game", "The game closed after an error while starting").bta(bta()).mods(mods())
                     .trace(OhCrash.story(from, 200)).blame(who).log(lines, 400);
 

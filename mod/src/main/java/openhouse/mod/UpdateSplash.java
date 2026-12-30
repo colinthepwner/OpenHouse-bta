@@ -181,6 +181,10 @@ final class UpdateSplash {
             cx[k] /= sh.length; cy[k] /= sh.length;
         }
         from = new float[n][];
+        font();
+    }
+
+    static void font() {
         try (InputStream in = UpdateSplash.class.getResourceAsStream("/assets/minecraft/textures/gui/font/default/font_00.png")) {
             if (in != null) {
                 BufferedImage f = javax.imageio.ImageIO.read(in);

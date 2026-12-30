@@ -20,7 +20,8 @@ public final class Passes {
     private Passes() { }
 
     static final String[][] INTO = {
-        { "net/minecraft/client/render/entity/MobRendererPlayer", "PlayerPasses7", "prepareArmor(Lnet/minecraft/core/entity/player/Player;IF)Z=oh7$armour", "renderSpecials(Lnet/minecraft/core/entity/player/Player;F)V=oh7$extras", "setupRotations(Lnet/minecraft/core/entity/player/Player;FFF)V=oh7$turn", "renderPlayer(Lnet/minecraft/core/entity/player/Player;DDDFF)V=oh7$head" },
+        { "net/minecraft/client/render/entity/MobRendererPlayer", "PlayerPasses7", "prepareArmor(Lnet/minecraft/core/entity/player/Player;IF)Z=oh7$armour", "renderSpecials(Lnet/minecraft/core/entity/player/Player;F)V=oh7$extras", "setupRotations(Lnet/minecraft/core/entity/player/Player;FFF)V=oh7$turn", "renderPlayer(Lnet/minecraft/core/entity/player/Player;DDDFF)V=oh7$head",
+          "drawFirstPersonHand(Lnet/minecraft/core/entity/player/Player;Z)V=oh7$hand" },
         { "net/minecraft/client/render/entity/MobRendererZombieArmored", "ZombiePasses7", "prepareArmor(Lnet/minecraft/core/entity/monster/MobZombieArmored;IF)Z=oh7$armour" },
 
         { "net/minecraft/client/render/terrain/ChunkRenderer", "ChunkPasses7", "updateRenderer()V=oh7$mesh" },
@@ -65,6 +66,36 @@ public final class Passes {
         }
     }
 
+    static void first(ClassNode t, MethodNode m) {
+        MethodNode have = find(t, m.name.substring(6), m.desc.substring(0, m.desc.lastIndexOf(')') + 1) + "V");
+        if (have == null || have.instructions == null || have.instructions.size() == 0 || (have.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) return;
+        if (find(t, m.name, m.desc) != null) return;
+        t.methods.add(m);
+        InsnList il = new InsnList();
+        java.util.List<Object> locals = new java.util.ArrayList<>();
+        locals.add(t.name);
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        int v = 1;
+        for (org.objectweb.asm.Type a : org.objectweb.asm.Type.getArgumentTypes(m.desc)) {
+            il.add(new VarInsnNode(a.getOpcode(Opcodes.ILOAD), v));
+            v += a.getSize();
+            switch (a.getSort()) {
+                case org.objectweb.asm.Type.FLOAT: locals.add(Opcodes.FLOAT); break;
+                case org.objectweb.asm.Type.DOUBLE: locals.add(Opcodes.DOUBLE); break;
+                case org.objectweb.asm.Type.LONG: locals.add(Opcodes.LONG); break;
+                case org.objectweb.asm.Type.OBJECT: case org.objectweb.asm.Type.ARRAY: locals.add(a.getInternalName()); break;
+                default: locals.add(Opcodes.INTEGER);
+            }
+        }
+        org.objectweb.asm.tree.LabelNode on = new org.objectweb.asm.tree.LabelNode();
+        il.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, t.name, m.name, m.desc, false));
+        il.add(new org.objectweb.asm.tree.JumpInsnNode(Opcodes.IFEQ, on));
+        il.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
+        il.add(on);
+        il.add(new org.objectweb.asm.tree.FrameNode(Opcodes.F_NEW, locals.size(), locals.toArray(), 0, new Object[0]));
+        have.instructions.insert(il);
+    }
+
     static MethodNode find(ClassNode c, String name, String desc) {
         for (MethodNode m : c.methods) if (m.name.equals(name) && m.desc.equals(desc)) return m;
         return null;
@@ -78,6 +109,7 @@ public final class Passes {
         boolean init = false;
         for (MethodNode m : p.methods) {
             if (m.name.startsWith("<")) continue;
+            if (m.name.startsWith("first$")) { first(t, m); continue; }
             if (!m.name.startsWith("bridge$")) {
                 if ((m.access & Opcodes.ACC_BRIDGE) == 0 && find(t, m.name, m.desc) == null) { t.methods.add(m); init |= m.name.equals("oh7$init"); }
                 continue;

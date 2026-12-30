@@ -50,12 +50,22 @@ public abstract class ScreenMainMenuMixin {
             }
         }
 
+        if (!openhouse$crash_seen) { openhouse$crash_seen = true; openhouse.mod.CrashReports.crash_seen(); }
         if (openhouse.mod.CrashReports.crashed_last) {
-            if (!openhouse$crash_seen) { openhouse$crash_seen = true; openhouse.mod.CrashReports.crash_seen(); }
             net.minecraft.core.lang.I18n t = net.minecraft.core.lang.I18n.getInstance();
             java.util.List<String> ls = new java.util.ArrayList<>();
-            ls.add(t.translateKey("gui.openhouse.crashedlast"));
-            ls.addAll(java.util.Arrays.asList(openhouse.mod.ScreenRoomCode.wrap(t.translateKey("gui.openhouse.tryagain"), Math.min(me.width - 20, 330))));
+
+            String top = t.translateKey("gui.openhouse.crashedlast"), why = t.translateKey("gui.openhouse.tryagain");
+            java.util.List<String> w = java.util.Arrays.asList(openhouse.mod.CrashReports.crashed_why.split("\n"));
+            String its = null, took = null;
+            for (String l : w) { if (l.startsWith("other=")) its = l.substring(6); if (l.startsWith("took=")) took = l.substring(5); }
+            if (its != null) {
+                top += " " + t.translateKey("gui.openhouse.crashedlast.other").replace("%s", its);
+                why = took != null ? t.translateKey("gui.openhouse.crashedlast.took").replace("%s", took) : w.contains("rube") ? t.translateKey("gui.openhouse.crashedlast.rube") : null;
+            }
+            int max = Math.min(me.width - 20, its != null ? 400 : 330);
+            ls.addAll(java.util.Arrays.asList(openhouse.mod.ScreenRoomCode.wrap(top, max)));
+            if (why != null) ls.addAll(java.util.Arrays.asList(openhouse.mod.ScreenRoomCode.wrap(why, max)));
             int y = s == null ? 11 : 21;
             for (String l : ls) { me.drawStringCenteredShadow(me.fontRenderer, l, me.width / 2, y, 0xE08060); y += 9; }
         }

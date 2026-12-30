@@ -184,6 +184,14 @@ public final class OpenHouseMod implements ClientModInitializer {
 
         if (!dropShown && mc.currentScreen instanceof ScreenMainMenu) {
             dropShown = true;
+
+            try {
+                java.util.Map<String, String> in = new java.util.HashMap<>();
+                for (net.fabricmc.loader.api.ModContainer m : net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods())
+                    if (m.getOrigin().getKind() == net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH)
+                        for (java.nio.file.Path p : m.getOrigin().getPaths()) if (p.getFileName() != null) in.put(p.getFileName().toString(), m.getMetadata().getId());
+                OtherAsk.learn(dataDir(), net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile(), new File(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toFile(), "logs/latest.log"), in);
+            } catch (Throwable ignored) { }
             boolean go = false;
             try { go = DropIn.wanted(); } catch (Throwable ignored) { }
             if (go) { drop_scr = new ScreenDropIn(mc.currentScreen); mc.displayScreen(drop_scr); return; }

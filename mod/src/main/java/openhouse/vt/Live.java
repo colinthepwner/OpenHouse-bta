@@ -502,6 +502,7 @@ public final class Live {
             Set<String> stubbed = new HashSet<>(Vt.STUBS.keySet());
             Remapper r = remapper(stubbed, in_pack ? PACK_PREFIX : V + "stub/" + safe + "/");
             Map<String, byte[]> files = remap_jar(Files.readAllBytes(tmp.toPath()), r);
+            for (Map.Entry<String, byte[]> e : files.entrySet()) if (e.getKey().endsWith(".class")) e.setValue(shim_strings(e.getValue()));
             if (has_layer()) for (Map.Entry<String, byte[]> e : files.entrySet()) if (e.getKey().endsWith(".class")) e.setValue(layer_strings(e.getValue()));
             if (!in_pack) try (ZipFile z = new ZipFile(stubs)) {
                 for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
@@ -1144,6 +1145,38 @@ public final class Live {
                 } else rep = V + "bta/";
                 if (dots) rep = rep.replace('/', '.');
                 if (!rep.equals(g)) hit[0] = true;
+                m.appendReplacement(o, java.util.regex.Matcher.quoteReplacement(rep));
+            }
+            m.appendTail(o);
+            return o.toString();
+        };
+        java.util.List<java.util.List<org.objectweb.asm.tree.AnnotationNode>> all = new java.util.ArrayList<>();
+        all.add(c.visibleAnnotations); all.add(c.invisibleAnnotations);
+        for (org.objectweb.asm.tree.MethodNode m : c.methods) { all.add(m.visibleAnnotations); all.add(m.invisibleAnnotations); }
+        for (org.objectweb.asm.tree.FieldNode f : c.fields) { all.add(f.visibleAnnotations); all.add(f.invisibleAnnotations); }
+        for (java.util.List<org.objectweb.asm.tree.AnnotationNode> l : all) if (l != null) for (org.objectweb.asm.tree.AnnotationNode a : l) fix_ann(a, fix);
+        if (!hit[0]) return b;
+        ClassWriter w = new ClassWriter(0);
+        c.accept(w);
+        return w.toByteArray();
+    }
+
+    static final java.util.regex.Pattern GAME_NAME = java.util.regex.Pattern.compile("(?<![/.])net([/.])minecraft\\1[\\w$]+(?:\\1[\\w$]+)*");
+    static byte[] shim_strings(byte[] b) {
+        ClassNode c = new ClassNode();
+        new ClassReader(b).accept(c, 0);
+        boolean[] hit = { false };
+        java.util.function.UnaryOperator<String> fix = str -> {
+            if (str.indexOf("minecraft") < 0) return str;
+            java.util.regex.Matcher m = GAME_NAME.matcher(str);
+            StringBuilder o = new StringBuilder();
+            while (m.find()) {
+                String g = m.group(), slash = g.replace('.', '/'), rep = g;
+                if (shim.containsKey(slash)) {
+                    rep = V + "shim/" + slash;
+                    if (g.indexOf('.') >= 0) rep = rep.replace('/', '.');
+                    hit[0] = true;
+                }
                 m.appendReplacement(o, java.util.regex.Matcher.quoteReplacement(rep));
             }
             m.appendTail(o);

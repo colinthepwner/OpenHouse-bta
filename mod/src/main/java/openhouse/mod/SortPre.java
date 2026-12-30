@@ -111,19 +111,47 @@ final class SortPre {
         return any;
     }
 
+    static String other_pick(File mods, File data, List<File> aside) {
+        File[] f = mods.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        List<File> its = new ArrayList<>();
+        if (f != null) for (File x : f) if (x.isFile() && other(x)) its.add(x);
+        if (its.isEmpty()) return null;
+        boolean can = false;
+        try { can = openhouse.Rtc.self().isFile(); } catch (Exception ignored) { }
+        String pick = OtherAsk.pick(its.get(0), data, "tried".equals(System.getProperty(GUARD)) || !can);
+        if (!OtherAsk.IN.equals(pick)) return pick;
+        Set<File> running = running();
+        for (File x : its) {
+            if (running != null && !running.contains(x.toPath().toAbsolutePath().normalize().toFile())) {
+                try { Files.move(x.toPath(), new File(x.getPath() + ".disabled").toPath(), StandardCopyOption.REPLACE_EXISTING); continue; }
+                catch (Exception busy) { }
+            }
+            LOG.info("{} is set aside, RUBE runs the old mods from here on. the game starts again for it", x.getName());
+            aside.add(x);
+        }
+        return pick;
+    }
+
     static void sort(File mods, File ov, File data, String copy, Properties notes, List<File> aside) {
         finish(mods, ov, notes);
         damaged(mods, ov, notes);
         boolean back = copy.isEmpty() && other_back(mods, ov, notes);
         if (takes_beta(copy)) { libs(mods, ov); zips(ov); }
-        if (copy.isEmpty() && other_here(mods, back)) { LOG.info("another loader for old mods is in: mods/ is left to it, mods/{} is still read", DropIn.FOLDER); return; }
+        Properties both = null;
+        if (copy.isEmpty() && other_here(mods, back)) {
+            String pick = other_pick(mods, data, aside);
+            if (OtherAsk.IN.equals(pick)) return;
+            if (!OtherAsk.BOTH.equals(pick)) { LOG.info("another loader for old mods is in: mods/ is left to it, mods/{} is still read", DropIn.FOLDER); return; }
+            both = OtherAsk.before(mods, data, new File(data.getParentFile(), "logs"));
+            LOG.info("another loader for old mods is in and so is RUBE: it gets first go at mods/, RUBE takes what it couldn't run");
+        } else if (copy.isEmpty()) OtherAsk.gone(data);
         File[] f = mods.listFiles((d, n) -> { String l = n.toLowerCase(java.util.Locale.ROOT); return l.endsWith(".jar") || l.endsWith(".zip") && (LIBS.contains(new File(d, n)) || beta(new File(d, n))); });
         if (f == null) return;
         java.util.Arrays.sort(f);
         File self = null;
         try { self = openhouse.Rtc.self().getAbsoluteFile(); } catch (Exception ignored) { }
         List<File> jars = new ArrayList<>();
-        for (File x : f) if (x.isFile() && !x.getAbsoluteFile().equals(self) && !aside.contains(x)) jars.add(x);
+        for (File x : f) if (x.isFile() && !x.getAbsoluteFile().equals(self) && !aside.contains(x) && !other(x)) jars.add(x);
         String gv = FabricLoader.getInstance().getModContainer("minecraft").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
         Set<String> used = new HashSet<>();
         Map<File, String> go = pick(jars, ov, copy, openhouse.Version.VERSION + "|" + gv + "|", notes, used, () -> {
@@ -131,6 +159,7 @@ final class SortPre {
             catch (Throwable t) { LOG.info("couldn't read this game's jars to sort mods/: {}", t.toString()); return null; }
         });
         notes.keySet().removeIf(k -> ((String) k).startsWith("v|") && !used.contains(k));
+        if (both != null) OtherAsk.share(go, both, data);
         if (go.isEmpty()) return;
         Set<File> running = running();
         List<File> held = new ArrayList<>();
