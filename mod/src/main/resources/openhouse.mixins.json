@@ -37,7 +37,7 @@
     "RecipeTypeMixin",
     "HalpLibeConfigMixin",
     "RichPresenceMixin",
-    "ScreenSelectWorldMixin", "WorldSlotMixin", "ButtonFitMixin", "PackZipGuardMixin",
+    "ScreenSelectWorldMixin", "WorldSlotMixin", "ButtonFitMixin", "PackZipGuardMixin", "PackThumbMixin", "SavePeekMixin", "SaveTouchMixin",
     "VoiceClientMixin",
     "VoiceHudMixin",
     "VoiceDuckMixin",

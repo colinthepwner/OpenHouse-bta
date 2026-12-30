@@ -95,8 +95,11 @@ public final class JarRun {
         if (!up) return t instanceof IllegalStateException && t.getMessage() == EARLY;
         if (!(t instanceof ClassCastException)) return false;
         StackTraceElement[] s = t.getStackTrace();
-        return s.length == 0 || s[0].getClassName().contains(".Jar_") && !s[0].getMethodName().endsWith("$b");
+        return s.length == 0 || s[0].getClassName().contains(".Jar_") && !body(s[0].getMethodName());
     }
+
+    private static final java.util.regex.Pattern B_HOOK = java.util.regex.Pattern.compile("(h\\d+_\\d+|over\\d+)\\$b");
+    private static boolean body(String n) { return n.endsWith("$b") && !B_HOOK.matcher(n).matches(); }
     private static final String EARLY = "the game's blocks aren't all made yet";
 
     private static final java.util.List<Class<?>> HELD = new java.util.ArrayList<>();

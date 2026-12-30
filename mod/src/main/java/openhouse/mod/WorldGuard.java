@@ -423,6 +423,15 @@ public final class WorldGuard {
         }
     }
 
+    public static boolean let_it_save(String dir) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentWorld == null) LocalServer.close_left(dir);
+        if (LocalServer.let_go(dir, 60_000, s -> progress(mc, s, null, 0))) return true;
+        progress(mc, "This world is still in use. Try again in a bit.", null, 0);
+        try { Thread.sleep(2500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        return false;
+    }
+
     private static void check(Minecraft mc, File world) throws IOException {
         long t0 = System.currentTimeMillis();
         progress(mc, "Checking your world", null, 0);

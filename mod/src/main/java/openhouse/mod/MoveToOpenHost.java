@@ -29,6 +29,8 @@ public final class MoveToOpenHost {
 
     static OpenHostList.Server move(String world, Consumer<String> say) throws IOException {
         File g = game(), src = new File(new File(g, "saves"), world);
+
+        if (!LocalServer.let_go(world, 600_000, say)) throw new IOException("a server still has this world open. Close it first.");
         if (!new File(src, "level.dat").isFile()) throw new IOException("can't find the world " + world);
         File base = new File(g, "openhost");
         File srv = new File(base, world.replaceAll("[^A-Za-z0-9 _.-]", "_"));

@@ -95,16 +95,26 @@ public final class WorldThread {
     static void watch() {
         if (dog != null) return;
         dog = new Thread(() -> {
-            boolean froze = false;
+            long froze = 0, said = 0;
+            int cnt = 0;
             while (true) {
                 try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
-                boolean out = on != null && System.nanoTime() - beat > FROZE_NS;
-                if (out && !froze) { froze = true; try { froze(); } catch (Throwable ignored) { } }
-                else if (!out && froze) { froze = false; if (!stuck) OptGuard.unstalled(); }
+                long b = beat;
+                boolean out = on != null && System.nanoTime() - b > FROZE_NS, dead = out && froze == 0 && dead_stop();
+                cnt = dead ? cnt + 1 : 0;
+                if (cnt == 3) { froze = b; try { froze(); } catch (Throwable ignored) { } }
+                else if (froze != 0 && (on == null || beat != froze)) { froze = 0; if (!stuck) OptGuard.unstalled(); }
+                else if (out && !dead && froze == 0 && said != b) { said = b; OpenHouseMod.LOG.info("single player: no frame in 8 s, the game thread is busy outside of java"); }
             }
         }, "OpenHouse world watch");
         dog.setDaemon(true);
         dog.start();
+    }
+    static boolean dead_stop() {
+        Thread g = game;
+        if (busy() || g == null || g.getState() != Thread.State.RUNNABLE) return true;
+        StackTraceElement[] st = g.getStackTrace();
+        return st.length == 0 || !st[0].isNativeMethod();
     }
     static void froze() {
         Thread g = game, t = thread;

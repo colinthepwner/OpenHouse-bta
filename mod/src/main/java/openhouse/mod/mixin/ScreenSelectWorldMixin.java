@@ -1,11 +1,15 @@
 package openhouse.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.io.File;
 import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.ButtonElement;
 import net.minecraft.client.gui.Screen;
 import net.minecraft.client.gui.ScreenSelectWorld;
+import net.minecraft.core.world.save.ISaveFormat;
+import net.minecraft.core.world.save.LevelStorage;
 import net.minecraft.core.world.save.SaveFile;
 import openhouse.OpenHostList;
 import openhouse.mod.Icons;
@@ -49,6 +53,12 @@ public abstract class ScreenSelectWorldMixin implements OpenHostWorlds.Rows {
             OpenHouseMod.LOG.warn("couldn't check the worlds' save files: {}", t.toString());
         }
         openhouse$checked_for = -2;
+    }
+
+    @WrapOperation(method = "loadSaves", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/world/save/ISaveFormat;getLevelStorage(Ljava/lang/String;Z)Lnet/minecraft/core/world/save/LevelStorage;"), require = 0)
+    private LevelStorage openhouse$just_looking(ISaveFormat f, String world, boolean players, Operation<LevelStorage> op) {
+        SaveFileGuard.peek(true);
+        try { return op.call(f, world, players); } finally { SaveFileGuard.peek(false); }
     }
 
     @Inject(method = "loadSaves", at = @At("TAIL"), require = 0)

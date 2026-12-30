@@ -724,6 +724,47 @@ public final class LocalServer {
         }
     }
 
+    private static List<String> running(File f, String world) throws IOException {
+        if (!f.isFile()) return null;
+        List<String> l = java.nio.file.Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
+        return l.size() < 3 || !l.get(0).equals(world) ? null : l;
+    }
+    private static ProcessHandle alive(List<String> l) {
+        ProcessHandle h = ProcessHandle.of(Long.parseLong(l.get(1).trim())).orElse(null);
+        long t = Long.parseLong(l.get(2).trim());
+
+        boolean same = h != null && h.isAlive() && (t == 0
+                ? h.info().command().map(c -> c.toLowerCase().contains("java")).orElse(true)
+                : Math.abs(h.info().startInstant().map(java.time.Instant::toEpochMilli).orElse(t) - t) < 2000);
+        return same ? h : null;
+    }
+
+    static boolean on_it(String world) {
+        LocalServer mine = current;
+        if (mine != null && world.equals(mine.worldDir) && mine.proc != null && mine.state != State.STOPPED && mine.state != State.FAILED) return true;
+        try {
+            List<String> l = running(new File(new File(OpenHouseMod.dataDir(), "server"), RUNNING), world);
+            return l != null && alive(l) != null;
+        } catch (IOException | RuntimeException e) { return false; }
+    }
+
+    static boolean let_go(String world, long ms, java.util.function.Consumer<String> say) {
+        long until = System.currentTimeMillis() + ms;
+        for (boolean said = false; on_it(world); said = true) {
+            if (!said) say.accept("Waiting for the world to finish saving");
+            if (System.currentTimeMillis() > until) { OpenHouseMod.LOG.warn("a server still has {} open, leaving the world as it is", world); return false; }
+            try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        }
+        return true;
+    }
+
+    static void close_left(String world) {
+        LocalServer mine = current;
+        if (mine == null || mine.solo || !world.equals(mine.worldDir) || mine.state != State.READY && mine.state != State.STARTING) return;
+        mine.hostLeft = true;
+        mine.stop();
+    }
+
     public static void wait_for_old(String world, java.util.function.Consumer<String> say) {
 
         LocalServer mine = current;
@@ -740,17 +781,11 @@ public final class LocalServer {
             try { for (int i = 0; i < 6000 && mine.state == State.STOPPING; i++) Thread.sleep(100); } catch (InterruptedException ignored) { }
         }
         File f = new File(new File(OpenHouseMod.dataDir(), "server"), RUNNING);
-        if (!f.isFile()) return;
         try {
-            List<String> l = java.nio.file.Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
-            if (l.size() < 3 || !l.get(0).equals(world)) return;
-            ProcessHandle h = ProcessHandle.of(Long.parseLong(l.get(1).trim())).orElse(null);
-            long t = Long.parseLong(l.get(2).trim());
-
-            boolean same = h != null && h.isAlive() && (t == 0
-                    ? h.info().command().map(c -> c.toLowerCase().contains("java")).orElse(true)
-                    : Math.abs(h.info().startInstant().map(java.time.Instant::toEpochMilli).orElse(t) - t) < 2000);
-            if (same) {
+            List<String> l = running(f, world);
+            if (l == null) return;
+            ProcessHandle h = alive(l);
+            if (h != null) {
                 OpenHouseMod.LOG.info("{}'s server from last time is still saving it - waiting for it to finish", world);
                 say.accept("Waiting for the world to finish saving");
                 if (!still_going(h)) {

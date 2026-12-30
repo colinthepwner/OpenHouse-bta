@@ -840,7 +840,25 @@ public final class Live {
             Vt.AW_NS = (String) mr.getClass().getMethod("getCurrentRuntimeNamespace").invoke(mr);
         } catch (Throwable ignored) { }
         shim = own_shims();
+        if (NO_CLIENT) no_base(g);
         log.accept("translator ready: " + g.size() + " game classes, " + shim.size() + " stand-ins");
+    }
+
+    private static void no_base(Map<String, ClassNode> g) {
+        Map<String, Boolean> memo = new HashMap<>();
+        List<String> out = new java.util.ArrayList<>();
+        for (String n : shim.keySet()) if (Vt.game(n) && baseless(n, g, memo)) out.add(n);
+        shim.keySet().removeAll(out);
+    }
+    private static boolean baseless(String n, Map<String, ClassNode> g, Map<String, Boolean> memo) {
+        Boolean was = memo.get(n);
+        if (was != null) return was;
+        memo.put(n, false);
+        ClassNode c = shim.containsKey(n) ? shim.get(n) : g.get(n);
+        boolean r = c == null ? client_side(n) : c.superName != null && baseless(c.superName, g, memo);
+        if (c != null && c.interfaces != null) for (String i : c.interfaces) r |= baseless(i, g, memo);
+        memo.put(n, r);
+        return r;
     }
 
     private static Map<String, ClassNode> own_shims() throws IOException {

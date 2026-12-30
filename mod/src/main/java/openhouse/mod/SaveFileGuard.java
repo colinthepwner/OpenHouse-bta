@@ -9,6 +9,10 @@ import java.util.function.Consumer;
 public final class SaveFileGuard {
     private SaveFileGuard() { }
 
+    private static volatile Thread peek;
+    public static void peek(boolean on) { peek = on ? Thread.currentThread() : null; }
+    public static boolean peeking() { return peek == Thread.currentThread(); }
+
     static final long MAX = 16L << 20;
     static long settle = 5000;
     static final String LATER = new String("later");
@@ -139,7 +143,7 @@ public final class SaveFileGuard {
     }
 
     static boolean gzip(File f) {
-        try (InputStream in = new FileInputStream(f)) {
+        try (InputStream in = Files.newInputStream(f.toPath())) {
             return in.read() == 0x1f && in.read() == 0x8b && in.read() == 8;
         } catch (IOException e) {
             return false;
@@ -148,7 +152,7 @@ public final class SaveFileGuard {
 
     static boolean whole(File f) {
         byte[] b = new byte[8192];
-        try (InputStream in = new java.util.zip.GZIPInputStream(new FileInputStream(f), 8192)) {
+        try (InputStream in = new java.util.zip.GZIPInputStream(Files.newInputStream(f.toPath()), 8192)) {
             while (in.read(b) >= 0) { }
             return true;
         } catch (Throwable t) {
@@ -157,7 +161,7 @@ public final class SaveFileGuard {
     }
 
     static boolean readable(File f) {
-        try (InputStream in = new BufferedInputStream(new FileInputStream(f))) {
+        try (InputStream in = new BufferedInputStream(Files.newInputStream(f.toPath()))) {
             return NbtIo.readCompressed(in) != null;
         } catch (Throwable t) {
             return false;

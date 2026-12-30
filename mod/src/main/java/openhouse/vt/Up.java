@@ -152,6 +152,12 @@ public final class Up {
             Map.entry(V7 + "Cmd71", "java/lang/Object"), Map.entry(V7 + "CmdHandler71", "java/lang/Object"), Map.entry(V7 + "CmdSender71", "java/lang/Object"),
             Map.entry(V7 + "CmdPlayer71", "java/lang/Object"), Map.entry(V7 + "CmdClient71", "java/lang/Object"), Map.entry(V7 + "CmdServer71", "java/lang/Object"),
             Map.entry(V7 + "CmdError71", "java/lang/RuntimeException"), Map.entry(V7 + "AchPage71", "java/lang/Object"), Map.entry(V7 + "Dyn71", DYN), Map.entry(V7 + "Snow71", "net/minecraft/client/render/entity/EntityRendererSprite"), Map.entry(V7 + "Color71", "java/lang/Object"));
+
+    static boolean draws(String n) {
+        if (!Live.NO_CLIENT) return false;
+        while (n != null && !n.startsWith("net/minecraft/")) n = MADE.get(n);
+        return n != null && n.startsWith("net/minecraft/client/");
+    }
     static final Set<String> MADE_M = Set.of("getNewBlockEntity", "setDefaultDirection");
     static ClassNode node73(String n) {
         String up = MADE.get(n);
@@ -279,7 +285,7 @@ public final class Up {
             cls.put(old, n73);
         }
 
-        for (String[] o : UP_C) if (has73.test(o[1]) || MADE.containsKey(o[1])) cls.put(o[0], o[1]);
+        for (String[] o : UP_C) if (has73.test(o[1]) || MADE.containsKey(o[1]) && !draws(o[1])) cls.put(o[0], o[1]);
 
         String bp = "net/minecraft/core/block/Block";
         for (String o : olds) if (o.startsWith(bp) && o.indexOf('/', bp.length()) < 0 && !cls.containsKey(o) && !has73.test(o) && has73.test(bp + "Logic" + o.substring(bp.length()))) cls.put(o, bp + "Logic" + o.substring(bp.length()));
@@ -722,13 +728,13 @@ public final class Up {
         }
         Up u = new Up(v, modid, mine, ren, log);
 
-        for (ClassNode c : mine.values()) if ((Vt.BACK || !BMS.equals(c.superName)) && dragonfly(c) && !Vt.BACK) DF71 = true;
+        if (!Live.NO_CLIENT) for (ClassNode c : mine.values()) if ((Vt.BACK || !BMS.equals(c.superName)) && dragonfly(c) && !Vt.BACK) DF71 = true;
         u.sounds(files);
         for (ClassNode c : mine.values()) { u.bridges(c); u.own_init(c); u.server_lits(c); }
         u.narrowed();
         for (ClassNode c : mine.values()) for (MethodNode m : c.methods) { int base = m.maxLocals; u.code(c, m); tidy(m, base); }
         for (ClassNode c : mine.values()) { u.redirects(c); u.terrain_api(c); u.mixin_strings(c); }
-        for (ClassNode c : mine.values()) dyn(c);
+        if (!draws(V7 + "Dyn71")) for (ClassNode c : mine.values()) dyn(c);
 
         for (ClassNode c : mine.values()) if (u.was_block(c)) c.superName = BL;
         Remapper rm = u.remapper();

@@ -63,9 +63,10 @@ public final class JoinMain {
     static volatile boolean signalOpen;
 
     static volatile int srv;
-    static volatile boolean other_tried;
-    static volatile boolean reprobe;
     static volatile boolean switching;
+    static volatile int drops;
+    static volatile int cuts;
+    static final int CUTS = 3;
     static boolean probedOnce;
     static final Object state = new Object();
     static volatile boolean probing;
@@ -210,6 +211,7 @@ public final class JoinMain {
             final Object done = new Object();
             final String[] why = { null };
             final boolean[] idTaken = { false };
+            boolean hop = false;
             try {
                 k = srv;
                 WsClient s = WsClient.connect(openhouse.Rtc.SIGNALS[k] + "&id=" + self + "&token=" + token + "&version=1.5.4", new WsClient.Listener() {
@@ -234,9 +236,14 @@ public final class JoinMain {
                     }
                 }
                 s.close();
-                fails = 0;
-                if (signalOpen && !switching) log("matchmaking connection dropped (" + why[0] + "), reconnecting");
+                boolean ours = switching;
                 switching = false;
+
+                if (!signalOpen && !ours && !idTaken[0]) throw new IOException(why[0]);
+                fails = 0;
+                if (signalOpen && !ours) log("matchmaking connection dropped (" + why[0] + "), reconnecting");
+                lost();
+                if (!ours && joining()) hop = hung_up(k, why[0]);
             } catch (Exception e) {
 
                 log("can't reach the " + openhouse.Rtc.SIGNAL_NAMES[k] + " (" + e.getMessage() + ")");
@@ -248,9 +255,28 @@ public final class JoinMain {
             for (Link l : new ArrayList<>(links.values())) l.restart();
 
             if (idTaken[0]) newIdentity();
-            if (fails == 1) continue;
+            if (fails == 1 || hop) continue;
             try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
         }
+    }
+
+    static boolean joining() {
+        if (probing) return true;
+        for (Link l : links.values()) if (!l.closed && (!l.opened || l.down_at != 0)) return true;
+        return false;
+    }
+    static void lost() { synchronized (state) { signalOpen = false; drops++; state.notifyAll(); } }
+
+    static boolean hung_up(int k, String why) {
+        cuts++;
+        if (cuts < 2 && !(probing && why != null && why.startsWith("server closed") && !why.startsWith("server closed 1000"))) return false;
+        srv = k ^ 1;
+
+        boolean on = false;
+        for (Link l : links.values()) on |= l.opened && !l.closed;
+        if (!on) newIdentity();
+        log("trying the " + openhouse.Rtc.SIGNAL_NAMES[srv]);
+        return cuts <= CUTS;
     }
 
     static void sendSignal(Map<String, Object> m) {
@@ -274,9 +300,7 @@ public final class JoinMain {
                 state.notifyAll();
             }
             out("SIGNAL");
-            boolean again = reprobe;
-            reprobe = false;
-            if (first || again) startProbe();
+            if (first) startProbe();
         } else if ("ANSWER".equals(type) && payload != null) {
             Link l = links.get(Json.str(payload.get("connectionId")));
             Map<String, Object> sdp = Json.obj(payload.get("sdp"));
@@ -308,42 +332,48 @@ public final class JoinMain {
         }
         Thread t = new Thread(() -> {
             String result = "NOANSWER";
-            Link p = new Link(null);
-            try {
-                long started = System.currentTimeMillis();
-                if (p.begin()) {
-                    long deadline = System.currentTimeMillis() + PROBE_TIMEOUT_MS;
-                    synchronized (state) {
-                        while (true) {
-                            if (p.answered) { result = "FOUND"; break; }
-                            if (missingAt >= started) { result = "NOTFOUND"; break; }
-                            long left = deadline - System.currentTimeMillis();
-                            if (left <= 0) break;
-                            state.wait(Math.min(left, 200));
-                        }
-                    }
-                }
-            } catch (InterruptedException ignored) {
-            } finally {
-                p.close();
-                synchronized (state) { probing = false; state.notifyAll(); }
-            }
-            if (result.equals("NOTFOUND") && !other_tried) {
-
-                other_tried = true;
-                reprobe = true;
-                switching = true;
-                srv ^= 1;
-                debug("room not on the " + openhouse.Rtc.SIGNAL_NAMES[srv ^ 1] + ", trying the " + openhouse.Rtc.SIGNAL_NAMES[srv]);
-                WsClient s = signal;
-                if (s != null) s.close();
-                return;
-            }
-            other_tried = false;
+            try { result = look(); }
+            catch (InterruptedException ignored) { }
+            finally { cuts = 0; synchronized (state) { probing = false; state.notifyAll(); } }
             out(result);
         }, "openhouse probe");
         t.setDaemon(true);
         t.start();
+    }
+
+    static String look() throws InterruptedException {
+        boolean missing = false;
+        for (int gone = 0; ; ) {
+            Link p = new Link(null);
+            String r = "NOANSWER";
+            try { if (p.begin()) r = ask(p); }
+            finally { p.close(); }
+            if (r.equals("NOTFOUND")) {
+
+                if (missing) return gone == 0 ? r : "NOANSWER";
+                synchronized (state) {
+                    if (drops != p.on) r = "CUT";
+                    else { missing = switching = true; srv = p.via ^ 1; }
+                }
+            } else if (!r.equals("CUT")) return r;
+            if (r.equals("CUT")) { if (++gone > CUTS) return "NOANSWER"; continue; }
+            debug("room not on the " + openhouse.Rtc.SIGNAL_NAMES[p.via] + ", trying the " + openhouse.Rtc.SIGNAL_NAMES[p.via ^ 1]);
+            WsClient s = signal;
+            if (s != null) s.close();
+            synchronized (state) { for (long till = System.currentTimeMillis() + 10000, left; drops == p.on && (left = till - System.currentTimeMillis()) > 0; ) state.wait(left); }
+        }
+    }
+    static String ask(Link p) throws InterruptedException {
+        long till = System.currentTimeMillis() + PROBE_TIMEOUT_MS, left;
+        synchronized (state) {
+            while (true) {
+                if (p.answered) return "FOUND";
+                if (missingAt >= p.since) return "NOTFOUND";
+                if (drops != p.on) return "CUT";
+                if ((left = till - System.currentTimeMillis()) <= 0) return "NOANSWER";
+                state.wait(Math.min(left, 200));
+            }
+        }
     }
 
     static final String MODS_LABEL = "openhouse-mods";
@@ -680,6 +710,8 @@ public final class JoinMain {
             sendSignal(Json.map("type", "OFFER", "dst", room, "payload", pl));
         }
 
+        volatile int on, via;
+        volatile long since;
         volatile long down_at;
         volatile int ice_restarts;
         static final long RESTART_AFTER_MS = 2500, GIVE_UP_MS = 30000;
@@ -741,6 +773,7 @@ public final class JoinMain {
         boolean connects() { return tcp != null || mods; }
 
         boolean begin() {
+            boolean up;
             try {
                 long deadline = System.currentTimeMillis() + 30000;
                 synchronized (state) {
@@ -750,9 +783,11 @@ public final class JoinMain {
                         if (left <= 0) break;
                         state.wait(Math.min(left, 500));
                     }
+                    up = signalOpen && factory != null;
+                    on = drops; via = srv; since = System.currentTimeMillis();
                 }
                 if (closed) return false;
-                if (!signalOpen || factory == null) {
+                if (!up) {
                     log("can't reach the matchmaking server, dropping a connection");
                     close();
                     return false;
@@ -878,7 +913,7 @@ public final class JoinMain {
             debug(cid + " connection " + s);
             if (s == RTCPeerConnectionState.CONNECTED) {
                 if (down_at != 0 && ice_restarts > 0) log("connection to the host is back (" + (System.currentTimeMillis() - down_at) + " ms)");
-                down_at = 0;
+                down_at = 0; cuts = 0;
                 ice_restarts = 0;
             } else if (s == RTCPeerConnectionState.DISCONNECTED || s == RTCPeerConnectionState.FAILED) {
                 if (down_at == 0) lost_path();
@@ -897,6 +932,7 @@ public final class JoinMain {
                 if (piped || closed || tcp == null) return;
                 piped = true;
                 opened = true;
+                cuts = 0;
             }
             reportPath();
             watchFirstByte();
