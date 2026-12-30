@@ -23,6 +23,7 @@ final class ModUpdate {
     static List<ModUpdates.Plan> plan_now() {
         String flag = System.getProperty("openhouse.modupdate", "");
         if (flag.equals("off") || flag.equals("done")) return null;
+        if (!OpenHouseMod.mod_updates()) return null;
         if (!openhouse.OhCrash.auto_update(OpenHouseMod.gameDir())) return null;
         File self;
         try { self = Rtc.self(); } catch (Exception e) { return null; }

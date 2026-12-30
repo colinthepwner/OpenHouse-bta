@@ -37,8 +37,9 @@ public class Vt {
 
         while ((BACK || o != null && o.startsWith("openhouse/v7/")) && o != null && !game(o) && shim.containsKey(o) && seen.add(o)) {
             ClassNode c = shim.get(o);
-            if (method) { for (MethodNode m : c.methods) if (m.name.equals(name) && m.desc.equals(desc)) return null; }
-            else { for (FieldNode f : c.fields) if (f.name.equals(name)) return null; }
+
+            if (method) { for (MethodNode m : c.methods) if (m.name.equals(name) && m.desc.equals(desc) && (m.access & Opcodes.ACC_PRIVATE) == 0) return null; }
+            else { for (FieldNode f : c.fields) if (f.name.equals(name) && (f.access & Opcodes.ACC_PRIVATE) == 0) return null; }
             o = c.superName;
         }
         return o != null && game(o) ? o : null;
@@ -308,8 +309,9 @@ public class Vt {
                 if (n.startsWith("META-INF/jars/") && n.endsWith(".jar")) { scan(z.readAllBytes(), true); continue; }
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
                 ClassNode c = new ClassNode();
-                new ClassReader(z.readAllBytes()).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
-                if (!game(c.name)) { PACK.put(c.name, c); if (!nested) PACK_FLAT.add(c.name); }
+                byte[] b = z.readAllBytes();
+                new ClassReader(b).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+                if (!game(c.name)) { PACK.put(c.name, c); supers(c, b); if (!nested) PACK_FLAT.add(c.name); }
             }
         }
     }
@@ -724,6 +726,7 @@ public class Vt {
             ClassNode c = new ClassNode();
             new ClassReader(e.getValue()).accept(c, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
             own.put(c.name, c);
+            supers(c, e.getValue());
             if (game(c.name) && !G8.containsKey(c.name)) THEIRS.add(c.name);
         }
         if (BACK && !ours) { owed_owners(files); churn_scan(files); }
@@ -920,8 +923,14 @@ public class Vt {
         if (c.superName != null && game(c.superName) && !known_class(c.superName)) { stub(c.superName).methods.put("<init>()V", Opcodes.INVOKESPECIAL); unresolved.merge("class " + c.superName, 1, Integer::sum); }
         for (String it : c.interfaces) if (game(it) && !known_class(it)) { stub(it).itf = true; unresolved.merge("class " + it, 1, Integer::sum); }
 
+        Set<String> listed = null;
         for (String r : refs) {
-            if (!known_class(r)) { if (!mixin) note_class(r, c.name); continue; }
+            if (!known_class(r)) {
+                if (mixin) continue;
+                if (listed == null) listed = only_listed(c);
+                if (!listed.contains(r)) note_class(r, c.name);
+                continue;
+            }
             ClassNode k = g7.get(r);
             if (k != null && (k.access & Opcodes.ACC_PUBLIC) == 0 && !same_pkg(cur_class, r)) widen.add("accessible class " + r);
         }
@@ -984,6 +993,7 @@ public class Vt {
         if (!mixin) { bridges2(c); if (!BACK) shaped_bridges(c); print_bridges(c); }
         if (!mixin && BACK) itf_bridges(c);
         if (!mixin) abstract_net(c);
+        if (BACK) plain_new(c);
         boolean frames = frames_needed;
         frames_needed = false;
         frames |= text_args(c);
@@ -1421,12 +1431,69 @@ public class Vt {
         boolean has = false;
         for (MethodNode m : bc.methods) has |= m.name.equals("<init>") && m.desc.equals(x.desc) && (m.access & Opcodes.ACC_PUBLIC) != 0;
         if (!has) return false;
-        AbstractInsnNode[] nd = new_dup(in_m, x);
+        AbstractInsnNode[] nd = new_pair(in_m, x);
         if (nd == null || !(nd[0] instanceof TypeInsnNode)) return false;
         ((TypeInsnNode) nd[0]).desc = b;
         x.owner = b;
         rewired++;
         return true;
+    }
+
+    void plain_new(ClassNode c) {
+        for (MethodNode m : c.methods) for (AbstractInsnNode in : m.instructions.toArray()) {
+            if (!(in instanceof MethodInsnNode x) || x.getOpcode() != Opcodes.INVOKESPECIAL || !x.name.equals("<init>") || !left_empty(x.owner)) continue;
+            AbstractInsnNode[] nd = new_pair(m, x);
+            if (nd == null) continue;
+            String k = plain_of(x.owner);
+            ((TypeInsnNode) nd[0]).desc = k;
+            x.owner = k;
+            rewired++;
+        }
+    }
+
+    boolean left_empty(String n) {
+        ClassNode k = g7.get(n);
+        if (k == null || !game(n) || (k.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE | Opcodes.ACC_PUBLIC)) != (Opcodes.ACC_ABSTRACT | Opcodes.ACC_PUBLIC)) return false;
+
+        Map<String, Boolean> open = new HashMap<>();
+
+        for (String a : ancestors(n)) if (g7.containsKey(a)) for (String i : g7.get(a).interfaces) if (!g7.containsKey(i) && !i.equals("java/io/Serializable") && !i.equals("java/lang/Cloneable")) return false;
+        for (int pass = 0; pass < 3; pass++) for (String a : ancestors(n)) {
+            ClassNode u = g7.get(a);
+            if (u == null || ((u.access & Opcodes.ACC_INTERFACE) != 0) != (pass > 0)) continue;
+            for (MethodNode m : u.methods) {
+                boolean abs = (m.access & Opcodes.ACC_ABSTRACT) != 0;
+                if ((m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0 && (pass == 0 || abs == (pass == 2))) open.putIfAbsent(m.name + m.desc, abs);
+            }
+        }
+        return !open.containsValue(true);
+    }
+    final Map<String, String> plain = new HashMap<>();
+    String plain_of(String n) {
+        String was = plain.get(n);
+        if (was != null) return was;
+        ClassNode k = new ClassNode();
+        k.version = Opcodes.V17;
+        k.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER;
+        k.name = gen_class.replace(GEN + "A_", GEN + "P" + plain.size() + "_");
+        k.superName = n;
+        for (MethodNode t : g7.get(n).methods) {
+            if (!t.name.equals("<init>") || (t.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED)) == 0) continue;
+            MethodNode i = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", t.desc, null, null);
+            i.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            int at = 1;
+            for (Type a : Type.getArgumentTypes(t.desc)) { i.instructions.add(new VarInsnNode(a.getOpcode(Opcodes.ILOAD), at)); at += a.getSize(); }
+            i.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, n, "<init>", t.desc, false));
+            i.instructions.add(new InsnNode(Opcodes.RETURN));
+            i.maxLocals = i.maxStack = at;
+            k.methods.add(i);
+        }
+        ClassWriter w = new ClassWriter(0);
+        k.accept(w);
+        op_classes.put(k.name, w.toByteArray());
+        own.put(k.name, k);
+        plain.put(n, k.name);
+        return k.name;
     }
 
     boolean under_shim(String b, String want) {
@@ -1443,7 +1510,7 @@ public class Vt {
     boolean names_it(MethodNode m, MethodInsnNode x) {
         String o = x.owner, d = "L" + o + ";";
         if (m.desc.contains(d)) return true;
-        AbstractInsnNode[] nd = new_dup(m, x);
+        AbstractInsnNode[] nd = new_pair(m, x);
         for (AbstractInsnNode y : m.instructions) {
             if (y == x || nd != null && (y == nd[0])) continue;
             if (y instanceof MethodInsnNode mi && (mi.owner.equals(o) || mi.desc.contains(d))) return true;
@@ -1523,15 +1590,34 @@ public class Vt {
         return did;
     }
 
+    static final Map<String, Set<String>> SUPERS = new java.util.concurrent.ConcurrentHashMap<>();
+    static void supers(ClassNode c, byte[] b) {
+        String sup = c.superName;
+        if (sup == null || !game(sup)) { SUPERS.remove(c.name); return; }
+        Set<String> ds = new LinkedHashSet<>();
+        new ClassReader(b).accept(new org.objectweb.asm.ClassVisitor(Opcodes.ASM9) {
+            @Override public org.objectweb.asm.MethodVisitor visitMethod(int acc, String n, String d, String s, String[] ex) {
+                return !n.equals("<init>") ? null : new org.objectweb.asm.MethodVisitor(Opcodes.ASM9) {
+                    @Override public void visitMethodInsn(int op, String o, String mn, String md, boolean itf) { if (op == Opcodes.INVOKESPECIAL && mn.equals(n) && o.equals(sup)) ds.add(md); }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        SUPERS.put(c.name, ds);
+    }
+
     String swap_parent(ClassNode c) {
         String sup = c.superName;
-        if (!BACK || sup == null || !game(sup) || !g7.containsKey(sup)) return null;
+        if (!BACK || sup == null || !game(sup)) return null;
+        if (!g7.containsKey(sup)) sup = moved(sup);
+        if (!g7.containsKey(sup)) return null;
         String b = "openhouse/v7/" + sup.substring(sup.lastIndexOf('/') + 1) + "7";
         if (!shim.containsKey(b)) return null;
 
         for (FieldNode f : shim.get(b).fields) if (f.name.equals("ALWAYS")) return b;
         for (MethodNode m : c.methods) if (m.name.equals("<init>") && m.instructions != null) for (AbstractInsnNode x : m.instructions)
             if (x instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESPECIAL && mi.name.equals("<init>") && mi.owner.equals(sup) && find(sup, "<init>", mi.desc) == null && find(b, "<init>", mi.desc) != null) return b;
+
+        if (own.get(c.name) == c && !is_mixin(c)) for (String d : SUPERS.getOrDefault(c.name, Collections.emptySet())) if (find(sup, "<init>", to_target(d)) == null && find(b, "<init>", to_target(d)) != null) return b;
         return null;
     }
 
@@ -2671,7 +2757,8 @@ public class Vt {
         if (sh7 != null) {
             boolean f = false, g = false;
             for (MethodNode e : shim.get(sh7).methods) { f |= e.name.equals(x.name) && e.desc.equals(x.desc); g |= e.name.equals(w.g_name) && e.desc.equals(w.g_desc); }
-            if (w.hook || !f || !g) return false;
+
+            if (f && (w.hook || !g)) return false;
         }
         Type[] fa = Type.getArgumentTypes(x.desc), ga = Type.getArgumentTypes(w.g_desc);
         if (w.hook) {
@@ -3098,7 +3185,10 @@ public class Vt {
 
     Handle ctor_ref(Handle h) {
         if (game(h.getOwner()) && !known_class(h.getOwner())) { stand_in_ref(h); return h; }
-        if (!game(h.getOwner()) || !known_class(h.getOwner()) || find(h.getOwner(), "<init>", h.getDesc()) != null) return h;
+        if (!game(h.getOwner()) || !known_class(h.getOwner())) return h;
+
+        ClassNode k = g7.get(h.getOwner());
+        if (find(h.getOwner(), "<init>", h.getDesc()) != null && !(BACK && k != null && (k.access & Opcodes.ACC_ABSTRACT) != 0)) return h;
         String d = h.getDesc().substring(0, h.getDesc().indexOf(')') + 1) + "L" + h.getOwner() + ";";
         String key = "n " + h.getOwner() + d;
         MethodNode g = stubs.get(key);
@@ -3132,6 +3222,27 @@ public class Vt {
         };
         if (op == Opcodes.INVOKEINTERFACE) st.itf = true;
         st.methods.merge(h.getName() + h.getDesc(), op, (a, b) -> a);
+    }
+
+    Set<String> only_listed(ClassNode c) {
+        Set<String> in = new HashSet<>();
+        if (c.innerClasses != null) for (org.objectweb.asm.tree.InnerClassNode ic : c.innerClasses) {
+            if (ic.name != null && !known_class(ic.name)) in.add(ic.name);
+            if (ic.outerName != null && !known_class(ic.outerName)) in.add(ic.outerName);
+        }
+        if (in.isEmpty()) return in;
+
+        List<org.objectweb.asm.tree.InnerClassNode> keep = c.innerClasses;
+        try {
+            c.innerClasses = new ArrayList<>();
+            ClassWriter w = new ClassWriter(0);
+            c.accept(w);
+            new ClassReader(w.toByteArray()).accept(new org.objectweb.asm.commons.ClassRemapper(new ClassNode(), new org.objectweb.asm.commons.Remapper() {
+                @Override public String map(String n) { in.remove(n); return n; }
+            }), ClassReader.SKIP_FRAMES);
+        } catch (RuntimeException e) { in.clear(); }
+        finally { c.innerClasses = keep; }
+        return in;
     }
 
     void note_class(String o, String where) {
@@ -5294,11 +5405,20 @@ public class Vt {
             if (Type.getReturnType(s.desc).getSort() != Type.VOID) f.instructions.add(new InsnNode(Opcodes.POP));
         }
         f.instructions.add(new InsnNode(Opcodes.ARETURN));
+        f.maxLocals = slot;
+        f.maxStack = slot + 8;
         stubs.put(key, f);
         return f;
     }
 
     AbstractInsnNode[] new_dup(MethodNode m, MethodInsnNode x) {
+        AbstractInsnNode[] nd = new_pair(m, x);
+
+        if (nd != null) for (AbstractInsnNode i = nd[0]; i != null && i != x; i = i.getNext()) if (i instanceof FrameNode) return null;
+        return nd;
+    }
+
+    AbstractInsnNode[] new_pair(MethodNode m, MethodInsnNode x) {
         try {
             org.objectweb.asm.tree.analysis.Analyzer<org.objectweb.asm.tree.analysis.SourceValue> an =
                     new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.SourceInterpreter());
@@ -5316,7 +5436,6 @@ public class Vt {
             if (made.insns.size() != 1) return null;
             AbstractInsnNode nw = made.insns.iterator().next();
             if (nw.getOpcode() != Opcodes.NEW) return null;
-            for (AbstractInsnNode i = nw; i != null && i != x; i = i.getNext()) if (i instanceof FrameNode) return null;
             return new AbstractInsnNode[] { nw, dup };
         } catch (Exception e) {
             why = e.toString();
@@ -5883,6 +6002,7 @@ public class Vt {
         c.superName = "java/lang/Object";
         c.methods.addAll(adapters.values());
         c.methods.addAll(stubs.values());
+        if (BACK) plain_new(c);
         open_gen(c);
         if (!hold_fields.isEmpty()) {
             MethodNode ci = new MethodNode(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
@@ -6052,14 +6172,16 @@ public class Vt {
                     boolean types = a.values.get(i).equals("value");
                     if (!types && !a.values.get(i).equals("targets") || !(a.values.get(i + 1) instanceof List)) continue;
                     List<Object> was = (List<Object>) a.values.get(i + 1), keep = new ArrayList<>();
+                    int at = 0;
                     for (Object o : was) {
 
                         String n = types ? ((Type) o).getInternalName() : moved(String.valueOf(o).replace('.', '/'));
                         if (g7.containsKey(n)) real++;
                         if (keep.contains(o) || !g7.containsKey(n) && game(n) && !PACK.containsKey(n) && !mixin_fits(c, n)) continue;
-                        keep.add(o);
+
+                        keep.add(g7.containsKey(n) ? at++ : keep.size(), o);
                     }
-                    if (pass == 1 && keep.size() < was.size()) { a.values.set(i + 1, keep); rewired++; }
+                    if (pass == 1 && !keep.equals(was)) { a.values.set(i + 1, keep); rewired++; }
                 }
             }
     }

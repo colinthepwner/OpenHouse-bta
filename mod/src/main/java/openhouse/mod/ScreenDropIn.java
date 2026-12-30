@@ -29,6 +29,18 @@ public final class ScreenDropIn extends Screen {
 
     public ScreenDropIn(Screen back) { super(back); this.back = back; }
 
+    private boolean early;
+    private static final File AGAIN = new File("");
+    public ScreenDropIn(Screen back, DropIn.Lacking had) { this(back); early = true; lack = had.need.isEmpty() ? null : had; err = had.getMessage(); started = true; shown_at = System.currentTimeMillis();
+
+        if (lack == null && had.getMessage().contains(DropIn.died_log().getName()) && !had.getMessage().contains("(it got stuck)")) try {
+            List<String> all = Files.readAllLines(DropIn.died_log().toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
+            String how = had.getMessage().contains("(it crashed)") ? "crashed" : "exited";
+            CrashReports.problem("The game restarted into the " + Rube.NAME + " mods " + how + " while starting", how, new ArrayList<>(all.subList(Math.max(0, all.size() - 200), all.size())));
+        } catch (Exception ignored) { }
+    }
+    private File ready() throws Exception { return early ? AGAIN : DropIn.build(); }
+
     @Override public void init() {
         buttons.clear();
         skip = add(new ButtonElement(0, width / 2 - 100, height / 4 + 120, "Play Without Them"));
@@ -70,11 +82,12 @@ public final class ScreenDropIn extends Screen {
                                 no.removeAll(found);
                                 if (!no.isEmpty()) DropIn.cant_find(e.getKey(), DropIn.mod_name(e.getKey()), no);
                             }
-                            try { pack = DropIn.build(); return; } catch (DropIn.Lacking none) { }
+
+                            if (!early) try { pack = ready(); return; } catch (DropIn.Lacking none) { }
                         }
                         if (got == 0) throw new java.io.IOException("Couldn't find " + String.join(", ", left) + " on Modrinth. Add " + (left.size() == 1 ? "it" : "them") + " to mods/" + DropIn.FOLDER + " yourself.");
                     }
-                    try { pack = DropIn.build(); return; }
+                    try { pack = ready(); return; }
                     catch (DropIn.Lacking again) {
                         if (!fetch || round >= 5) throw again;
                         l = again;
@@ -103,12 +116,14 @@ public final class ScreenDropIn extends Screen {
         File p = pack;
         if (p != null && quit_at == Long.MAX_VALUE && err == null) {
             try {
-                kid = Relaunch.start(p, null, DropIn.NAME);
+                kid = p == AGAIN ? Relaunch.start(null, null) : Relaunch.start(p, null, DropIn.NAME);
                 quit_at = System.currentTimeMillis() + 4000;
                 skip.enabled = false;
             } catch (Exception e) { err = e.getMessage() == null ? e.toString() : e.getMessage(); pack = null; }
         }
         if (quit_at == Long.MAX_VALUE) return;
+
+        if (pack == AGAIN) { if (System.currentTimeMillis() > quit_at) { quit_at = Long.MAX_VALUE; mc.shutdown(); } return; }
         Process k = kid;
         File log = new File(OpenHouseMod.dataDir(), "restart.log");
         if (k != null && !k.isAlive()) {

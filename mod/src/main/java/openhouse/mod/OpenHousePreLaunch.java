@@ -137,6 +137,10 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
         Took.lap("mod updates");
 
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { ModMenuKeeper.ensure(); } catch (Throwable t) { LOG.warn("couldn't check for Mod Menu: {}", t.toString()); }
+        Took.lap("mod menu");
+
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { HalpLibeKeeper.ensure(); } catch (Throwable t) { LOG.warn("couldn't check for HalpLibe: {}", t.toString()); }
         Took.lap("halplibe");
 
@@ -149,6 +153,8 @@ public final class OpenHousePreLaunch implements PreLaunchEntrypoint {
         if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
             try { DropEarly.run(); } catch (Throwable t) { LOG.info("couldn't get mods/other-versions ready before loading: {}", t.toString()); }
         Took.lap("other-versions");
+        if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT && OpenHouseMod.PACK.isEmpty())
+            try { ModMenuKeeper.after(); } catch (Throwable t) { LOG.info("couldn't start again with Mod Menu: {}", t.toString()); }
         Took.say("start steps");
         try {
             run();

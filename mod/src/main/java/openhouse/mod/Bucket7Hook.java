@@ -39,6 +39,16 @@ public final class Bucket7Hook {
         }
     }
 
+    private static Class<?> theirs;
+    private static boolean looked_theirs;
+    public static boolean theirs(Object item) {
+        if (!looked_theirs) {
+            looked_theirs = true;
+            try { theirs = Class.forName("openhouse.v8.ItemBucket7"); } catch (ClassNotFoundException | LinkageError ignored) { }
+        }
+        return theirs != null && theirs.isInstance(item);
+    }
+
     public static Object early(int id) {
         try { return Class.forName("openhouse.v8.Old71").getMethod("early_id", int.class).invoke(null, id); } catch (ReflectiveOperationException | LinkageError e) { return null; }
     }

@@ -61,6 +61,7 @@ public abstract class MinecraftMixin {
         openhouse$leaving = w == null && mc.currentWorld != null && !mc.currentWorld.isClientSide && !openhouse.mod.LocalServer.hosting()
                 ? OpenHouseMod.singlePlayerWorld : null;
 
+        if (w != null && !w.isClientSide) openhouse.mod.OwnRecipes.back();
         if (w != null && !w.isClientSide) {
             String f = OpenHouseMod.folder_of(w);
             if (f != null) OpenHouseMod.singlePlayerWorld = f;

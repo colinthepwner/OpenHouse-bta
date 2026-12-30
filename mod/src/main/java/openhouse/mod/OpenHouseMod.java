@@ -187,6 +187,10 @@ public final class OpenHouseMod implements ClientModInitializer {
             boolean go = false;
             try { go = DropIn.wanted(); } catch (Throwable ignored) { }
             if (go) { drop_scr = new ScreenDropIn(mc.currentScreen); mc.displayScreen(drop_scr); return; }
+
+            DropIn.Lacking el = null;
+            try { el = DropIn.early_lack(); } catch (Throwable ignored) { }
+            if (el != null) { drop_scr = new ScreenDropIn(mc.currentScreen, el); mc.displayScreen(drop_scr); return; }
         }
 
         if (drop_scr != null && mc.currentScreen instanceof ScreenMainMenu) {
@@ -528,10 +532,13 @@ public final class OpenHouseMod implements ClientModInitializer {
     private static volatile Boolean opt_on;
     public static boolean opt_on() {
         Boolean b = opt_on;
-        if (b == null) opt_on = b = "true".equals(setting("optimizations", "false"));
+        if (b == null) opt_on = b = "true".equals(setting("optimizations", "true"));
         return b;
     }
     public static void set_opt(boolean on) { opt_on = on; put_setting("optimizations", on ? "true" : "false"); }
+
+    public static boolean mod_updates() { return "true".equals(setting("mod-updates", "false")); }
+    public static void set_mod_updates(boolean on) { put_setting("mod-updates", on ? "true" : "false"); }
 
     private static volatile Boolean far_on;
 

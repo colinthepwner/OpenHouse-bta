@@ -694,6 +694,9 @@ public final class Up {
             ClassNode o = new ClassNode();
             c.accept(new ClassRemapper(o, rm));
             c.superName = sup;
+
+            Set<String> ds = Vt.SUPERS.get(c.name);
+            if (ds != null) { Set<String> up = new java.util.LinkedHashSet<>(); for (String d : ds) up.add(u.up_desc(d)); Vt.SUPERS.put(c.name, up); }
             out.add(o);
         }
         return out;

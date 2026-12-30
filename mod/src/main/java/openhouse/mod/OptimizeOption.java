@@ -14,5 +14,6 @@ public final class OptimizeOption extends OptionBoolean {
     public void onUpdate() {
         super.onUpdate();
         OpenHouseMod.set_opt(value);
+        OptGuard.user_set();
     }
 }

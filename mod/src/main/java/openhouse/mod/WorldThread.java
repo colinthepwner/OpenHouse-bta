@@ -54,7 +54,10 @@ public final class WorldThread {
 
     public static boolean on(World w) { return w != null && w == on; }
 
+    static boolean running() { return on != null; }
+
     public static boolean use(Minecraft mc, World w) {
+        if (!OptGuard.started) OptGuard.start();
         if (w == null || w == gave_up || mc.isMultiplayerWorld() || !OpenHouseMod.opt_on()) return false;
         if (!openhouse.gate.Gate.copy().isEmpty()) return false;
         return w.getChunkProvider() instanceof ChunkProviderThreadedClient;
@@ -63,10 +66,53 @@ public final class WorldThread {
     public static void later(Runnable r) { queued++; later.add(r); }
 
     public static boolean owe(World w) {
+        beat = System.nanoTime();
         if (w == null || w != on) { owed = 0; return false; }
         if (!ticking && owed == 0) return false;
+
+        if (ticking && !stuck && System.nanoTime() - job_at > STUCK_NS) stuck();
         if (owed < OWE_MAX) { owed++; deferred++; }
         return true;
+    }
+
+    static final long STUCK_NS = 10_000_000_000L;
+    static volatile long job_at;
+    static boolean stuck;
+    static void stuck() {
+        stuck = true;
+        Thread t = thread;
+        Throwable where = new Throwable("the world thread is here");
+        if (t != null) where.setStackTrace(t.getStackTrace());
+        OpenHouseMod.LOG.warn("single player: the world tick has been going 10 s", where);
+        OptGuard.stalled(where);
+    }
+    static void unstuck() { if (stuck) { stuck = false; OptGuard.unstalled(); } }
+
+    static final long FROZE_NS = 8_000_000_000L;
+    static volatile long beat;
+    static volatile Thread game;
+    static Thread dog;
+    static void watch() {
+        if (dog != null) return;
+        dog = new Thread(() -> {
+            boolean froze = false;
+            while (true) {
+                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                boolean out = on != null && System.nanoTime() - beat > FROZE_NS;
+                if (out && !froze) { froze = true; try { froze(); } catch (Throwable ignored) { } }
+                else if (!out && froze) { froze = false; if (!stuck) OptGuard.unstalled(); }
+            }
+        }, "OpenHouse world watch");
+        dog.setDaemon(true);
+        dog.start();
+    }
+    static void froze() {
+        Thread g = game, t = thread;
+        Throwable where = new Throwable("the game thread is here");
+        if (g != null) where.setStackTrace(g.getStackTrace());
+        if (t != null) { Throwable w = new Throwable("the world thread is here"); w.setStackTrace(t.getStackTrace()); where.initCause(w); }
+        OpenHouseMod.LOG.warn("single player: the game thread hasn't moved in 8 s with the world on its own thread", where);
+        OptGuard.stalled(where);
     }
 
     public static boolean pay(World w) {
@@ -188,6 +234,11 @@ public final class WorldThread {
     public static void submit(World w, Runnable tick) {
         if (exec == null) exec = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "OpenHouse world"); t.setDaemon(true); thread = t; return t; });
         if (on != w && w != said) { said = w; j0 = jobs; w0 = waited_ns; d0 = deferred; OpenHouseMod.LOG.info("single player: the world ticks on its own thread"); }
+        OptGuard.running(on != w);
+        unstuck();
+        beat = System.nanoTime();
+        game = Thread.currentThread();
+        watch();
         on = w;
         jobs++;
         boolean p = armed;
@@ -195,6 +246,7 @@ public final class WorldThread {
         publish(w);
         passing = p;
         ticking = true;
+        job_at = System.nanoTime();
         job = exec.submit(() -> {
             long t0 = System.nanoTime();
             try { if (p) pass(w); tick.run(); } finally { ticking = false; }
@@ -213,11 +265,9 @@ public final class WorldThread {
 
                 try { f.get(10, java.util.concurrent.TimeUnit.SECONDS); }
                 catch (java.util.concurrent.TimeoutException te) {
-                    Thread t = thread;
-                    Throwable where = new Throwable("the world thread is here");
-                    if (t != null) where.setStackTrace(t.getStackTrace());
-                    OpenHouseMod.LOG.warn("single player: the world tick has been going 10 s", where);
+                    if (!stuck) stuck();
                     f.get();
+                    unstuck();
                 }
             }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -234,11 +284,13 @@ public final class WorldThread {
         on = null;
         passing = false;
         OpenHouseMod.LOG.warn("single player: the world tick hit something on its own thread, so this world ticks on the game thread from here on", t);
+        OptGuard.threw(t);
     }
 
     public static void left() {
         await();
         if (on != null && jobs > j0) OpenHouseMod.LOG.info(String.format("single player: %d world ticks on its own thread, the game waited %.2f ms a tick on average, %d ticks drawn past", jobs - j0, (waited_ns - w0) / 1e6 / (jobs - j0), deferred - d0));
+        if (on != null) OptGuard.left();
         on = null;
         owed = 0;
         armed = false;

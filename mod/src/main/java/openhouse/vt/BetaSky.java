@@ -32,14 +32,77 @@ final class BetaSky {
         return -1;
     }
 
-    static final int TOP = 1, SEA = 2, OLD = 3;
+    static final int TOP = 1, SEA = 2, OLD = 3, SET = 4;
+
+    final Set<String> set = new HashSet<>();
+    Map<String, ClassNode> mine = Map.of();
+    void settings(Map<String, ClassNode> all) {
+        mine = all;
+        Set<String> bad = new HashSet<>();
+        for (ClassNode c : all.values()) for (MethodNode m : c.methods) {
+            boolean any = false;
+            for (AbstractInsnNode i : m.instructions) any |= own_num(i, true) != null;
+            if (!any) continue;
+            Frame<SourceValue>[] fr;
+            try { fr = new Analyzer<>(new SourceInterpreter()).analyze(c.name, m); } catch (AnalyzerException | RuntimeException e) { fr = null; }
+            InsnList l = m.instructions;
+            for (int k = 0; k < l.size(); k++) {
+                String key = own_num(l.get(k), true);
+                if (key == null) continue;
+                if (fr != null && fr[k] != null && plain(fr[k].getStack(fr[k].getStackSize() - 1), l, fr)) set.add(key); else bad.add(key);
+            }
+        }
+        set.removeAll(bad);
+    }
+
+    String own_num(AbstractInsnNode i, boolean put) {
+        int op = i.getOpcode();
+        if (put ? op != Opcodes.PUTSTATIC && op != Opcodes.PUTFIELD : op != Opcodes.GETSTATIC && op != Opcodes.GETFIELD) return null;
+        FieldInsnNode f = (FieldInsnNode) i;
+        if (!f.desc.equals("I") && !f.desc.equals("F") && !f.desc.equals("D")) return null;
+        for (ClassNode c = mine.get(f.owner); c != null; c = mine.get(c.superName))
+            for (FieldNode d : c.fields) if (d.name.equals(f.name) && d.desc.equals(f.desc)) return c.name + "." + f.name;
+        return null;
+    }
+    static final Set<String> BOXES = Set.of("java/lang/Integer", "java/lang/Float", "java/lang/Double", "java/lang/Short", "java/lang/Byte", "java/lang/Long", "java/lang/Number");
+    static boolean plain(SourceValue v, InsnList l, Frame<SourceValue>[] fr) {
+        Deque<AbstractInsnNode> todo = new ArrayDeque<>(v.insns);
+        Set<AbstractInsnNode> seen = new HashSet<>();
+        while (!todo.isEmpty()) {
+            AbstractInsnNode i = todo.poll();
+            if (!seen.add(i)) continue;
+            int op = i.getOpcode();
+            if (op >= Opcodes.ICONST_M1 && op <= Opcodes.SIPUSH || i instanceof LdcInsnNode && ((LdcInsnNode) i).cst instanceof Number) continue;
+            if (i instanceof MethodInsnNode && BOXES.contains(((MethodInsnNode) i).owner)) continue;
+            Frame<SourceValue> f = fr[l.indexOf(i)];
+            if (f == null || op < Opcodes.I2L || op > Opcodes.I2S) return false;
+            todo.addAll(f.getStack(f.getStackSize() - 1).insns);
+        }
+        return !seen.isEmpty();
+    }
+
+    Set<AbstractInsnNode> sets(SourceValue v, InsnList l, Frame<SourceValue>[] fr) {
+        Set<AbstractInsnNode> out = new HashSet<>(), seen = new HashSet<>();
+        if (set.isEmpty()) return out;
+        Deque<AbstractInsnNode> todo = new ArrayDeque<>(v.insns);
+        while (!todo.isEmpty()) {
+            AbstractInsnNode i = todo.poll();
+            if (!seen.add(i)) continue;
+            int op = i.getOpcode();
+            String k = own_num(i, false);
+            if (k != null) { if (set.contains(k) && !y_field.test((FieldInsnNode) i)) out.add(i); continue; }
+            Frame<SourceValue> f = fr[l.indexOf(i)];
+            if (f != null && op >= Opcodes.I2L && op <= Opcodes.I2S) todo.addAll(f.getStack(f.getStackSize() - 1).insns);
+        }
+        return out;
+    }
 
     Map<AbstractInsnNode, Integer> find(String cls, MethodNode m, boolean here) {
         Map<AbstractInsnNode, Integer> out = new LinkedHashMap<>();
         if (m.instructions == null || m.instructions.size() == 0) return out;
         here &= (m.access & Opcodes.ACC_STATIC) == 0 && !m.name.equals("<init>");
         boolean any = false;
-        for (AbstractInsnNode i : m.instructions) any |= kind(i, here) != 0 || here && mul(i.getOpcode());
+        for (AbstractInsnNode i : m.instructions) any |= kind(i, here) != 0 || here && mul(i.getOpcode()) || !set.isEmpty() && set.contains(own_num(i, false));
         if (!any) return out;
         for (Type t : Type.getArgumentTypes(m.desc)) if (t.getDescriptor().equals("[B")) return out;
         Frame<SourceValue>[] fr;
@@ -62,6 +125,8 @@ final class BetaSky {
             if (op >= Opcodes.IF_ICMPEQ && op <= Opcodes.IF_ICMPLE || op >= Opcodes.FCMPL && op <= Opcodes.DCMPG) {
                 for (int s = 1; s <= 2; s++) for (AbstractInsnNode p : f.getStack(sp - s).insns)
                     if (kind(p, here) != 0 && height(f.getStack(sp - 3 + s), l, fr, ys)) out.put(p, kind(p, here));
+                for (int s = 1; s <= 2; s++) for (AbstractInsnNode p : sets(f.getStack(sp - s), l, fr))
+                    if (height(f.getStack(sp - 3 + s), l, fr, ys)) out.put(p, SET);
             } else if (op == Opcodes.ISTORE && ys.get(((VarInsnNode) i).var)) {
                 for (AbstractInsnNode p : f.getStack(sp - 1).insns) if (kind(p, false) == TOP && num(p) >= 126 && num(p) <= 128) out.put(p, TOP);
             } else if (here && mul(op)) {
@@ -96,11 +161,13 @@ final class BetaSky {
 
     static final String SKY = "openhouse/mod/beta/Sky";
     void fix(String cls, MethodNode m, boolean here) {
+        boolean me = here && (m.access & Opcodes.ACC_STATIC) == 0 && !m.name.equals("<init>");
         find(cls, m, here).forEach((i, k) -> {
-            String t = i instanceof LdcInsnNode ? ((LdcInsnNode) i).cst instanceof Double ? "D" : ((LdcInsnNode) i).cst instanceof Float ? "F" : "I" : "I";
+            String t = i instanceof FieldInsnNode ? ((FieldInsnNode) i).desc : i instanceof LdcInsnNode ? ((LdcInsnNode) i).cst instanceof Double ? "D" : ((LdcInsnNode) i).cst instanceof Float ? "F" : "I" : "I";
             InsnList a = new InsnList();
-            if (k != TOP) a.add(new VarInsnNode(Opcodes.ALOAD, 0));
-            a.add(new MethodInsnNode(Opcodes.INVOKESTATIC, SKY, k == TOP ? "top" : k == SEA ? "sea" : "old", "(" + t + (k == TOP ? ")" : "Ljava/lang/Object;)") + t, false));
+            if (k == SET && !me) a.add(new InsnNode(Opcodes.ACONST_NULL));
+            else if (k != TOP) a.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            a.add(new MethodInsnNode(Opcodes.INVOKESTATIC, SKY, k == TOP ? "top" : k == SEA ? "sea" : k == SET ? "held" : "old", "(" + t + (k == TOP ? ")" : "Ljava/lang/Object;)") + t, false));
             m.instructions.insert(i, a);
         });
     }
@@ -174,7 +241,8 @@ final class BetaSky {
             int sp = f.getStackSize();
             if (load(op)) stored(i, f, todo, l, fr);
             else if (op == Opcodes.IADD) { todo.addAll(f.getStack(sp - 1).insns); todo.addAll(f.getStack(sp - 2).insns); }
-            else if (op == Opcodes.DADD || op == Opcodes.DSUB) todo.addAll(f.getStack(sp - 2).insns);
+            else if (op == Opcodes.DADD) { todo.addAll(f.getStack(sp - 1).insns); todo.addAll(f.getStack(sp - 2).insns); }
+            else if (op == Opcodes.DSUB) todo.addAll(f.getStack(sp - 2).insns);
             else if (op == Opcodes.ISUB) { if (!height(f.getStack(sp - 1), l, fr, ys, seen)) todo.addAll(f.getStack(sp - 2).insns); }
             else if (op == Opcodes.D2I || op == Opcodes.F2I || op == Opcodes.I2D || op == Opcodes.DUP) todo.addAll(f.getStack(sp - 1).insns);
         }

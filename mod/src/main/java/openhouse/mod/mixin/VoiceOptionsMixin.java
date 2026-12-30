@@ -62,6 +62,8 @@ public abstract class VoiceOptionsMixin {
                 ((OptionsCategoryAccessor) c).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.MarksOption.INSTANCE));
 
                 ((OptionsCategoryAccessor) c).openhouse$components().add(new ToggleableOptionComponent<>(openhouse.mod.StreamerOption.INSTANCE));
+
+                ((OptionsCategoryAccessor) c).openhouse$components().add(new net.minecraft.client.gui.options.components.BooleanOptionComponent(openhouse.mod.ModUpdateOption.INSTANCE));
                 return;
             }
         } catch (Throwable t) {

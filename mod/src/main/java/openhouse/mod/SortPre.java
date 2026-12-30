@@ -230,20 +230,54 @@ final class SortPre {
     static final String NEEDS = "needs";
     static String what(String bta) { return NEEDS.equals(bta) ? "needs a mod that isn't here" : "is a mod for BTA " + bta; }
 
+    static Set<String> late;
+    static Set<String> late_names() {
+        if (late != null) return late;
+        Set<String> out = new HashSet<>(), seen = new HashSet<>();
+        try {
+            for (net.fabricmc.loader.api.ModContainer c : net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods())
+                for (java.nio.file.Path p : c.getOrigin().getKind() == net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH ? c.getOrigin().getPaths() : java.util.Collections.<java.nio.file.Path>emptyList())
+                    seen.add(p.toAbsolutePath().normalize().toString().toLowerCase(java.util.Locale.ROOT));
+            File[] fs = HalpLibeKeeper.mods().listFiles();
+            if (fs != null) for (File f : fs) {
+                if (!f.isFile() || !f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) continue;
+                if (seen.contains(f.toPath().toAbsolutePath().normalize().toString().toLowerCase(java.util.Locale.ROOT))) continue;
+                DropIn.names(Files.readAllBytes(f.toPath()), out, 0);
+            }
+        } catch (Throwable t) { LOG.info("couldn't list the jars that came in this start: {}", t.toString()); }
+        return late = out;
+    }
     static boolean lacks(File x) {
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(x)) {
             java.util.zip.ZipEntry e = z.getEntry("fabric.mod.json");
             Map<String, Object> m = e == null ? null : DropIn.meta(z, e);
             if (m == null) return false;
-            List<String> l = DropIn.class_needs(x, m, new HashSet<>());
+            List<String> l = DropIn.class_needs(x, m, new HashSet<>(late_names()), new HashSet<>());
             if (!l.isEmpty()) LOG.info("{} can't start without {}: nothing here has it", x.getName(), l);
             return !l.isEmpty();
         } catch (Throwable t) { return false; }
     }
 
     static boolean takes_beta(String copy) { return copy.isEmpty() || copy.equals("7"); }
-    static boolean beta(File x) {
-        try { return x.isFile() && x.length() < 64L << 20 && openhouse.vt.BetaIn.is_beta(Files.readAllBytes(x.toPath())); }
+
+    static Properties beta_memo;
+    static File beta_file() { return new File(new File(FabricLoader.getInstance().getGameDir().toFile(), OWN), "beta-memo.properties"); }
+    static synchronized boolean beta(File x) {
+        try {
+            if (!x.isFile() || x.length() >= 64L << 20) return false;
+            String pre = openhouse.Version.VERSION + "|";
+            if (beta_memo == null) {
+                beta_memo = load(beta_file());
+                beta_memo.keySet().removeIf(k -> !((String) k).startsWith(pre));
+                if (beta_memo.size() > 400) beta_memo.clear();
+            }
+            String k = pre + x.getAbsolutePath() + "|" + x.length() + "|" + x.lastModified(), v = beta_memo.getProperty(k);
+            if (v != null) return v.equals("1");
+            boolean b = openhouse.vt.BetaIn.is_beta(Files.readAllBytes(x.toPath()));
+            beta_memo.setProperty(k, b ? "1" : "0");
+            try { save(beta_file(), beta_memo); } catch (Throwable ignored) { }
+            return b;
+        }
         catch (Throwable t) { return false; }
     }
     static boolean has(File jar, String entry) {
@@ -285,7 +319,27 @@ final class SortPre {
         }
         if (odd.isEmpty() || all.isEmpty()) return;
         all.addAll(odd);
-        LIBS.addAll(openhouse.vt.BetaSet.lib_files(all));
+
+        List<String> ids = new ArrayList<>();
+        for (File x : all) ids.add(x.getAbsolutePath() + "|" + x.length() + "|" + x.lastModified());
+        java.util.Collections.sort(ids);
+        String k = openhouse.Version.VERSION + "|libs|" + java.util.UUID.nameUUIDFromBytes(String.join("\n", ids).getBytes(java.nio.charset.StandardCharsets.UTF_8)), v;
+        synchronized (SortPre.class) { v = beta_memo == null ? null : beta_memo.getProperty(k); }
+        if (v != null) {
+            Set<String> is = new HashSet<>(java.util.Arrays.asList(v.split("\\|")));
+            for (File x : all) if (is.contains(x.getAbsolutePath())) LIBS.add(x);
+            return;
+        }
+        Set<File> r = openhouse.vt.BetaSet.lib_files(all);
+        LIBS.addAll(r);
+        StringBuilder o = new StringBuilder();
+        for (File x : r) o.append(x.getAbsolutePath()).append('|');
+        synchronized (SortPre.class) {
+            if (beta_memo == null) return;
+            beta_memo.keySet().removeIf(q -> ((String) q).contains("|libs|"));
+            beta_memo.setProperty(k, o.toString());
+            try { save(beta_file(), beta_memo); } catch (Throwable ignored) { }
+        }
     }
     static String ov_name(String n) { return n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? n.substring(0, n.length() - 4) + ".jar" : n; }
 

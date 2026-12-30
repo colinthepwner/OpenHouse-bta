@@ -55,6 +55,7 @@ public abstract class WorldThreadChunkMixin {
                 if (lastQueriedChunk == c) { lastQueriedChunkPos = MIN_POS; lastQueriedChunk = empty; }
             }
         }
+        openhouse$wt_cold();
     }
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/world/chunk/provider/ChunkProviderThreaded;addChunk(Lnet/minecraft/core/world/chunk/Chunk;)V"))
@@ -88,18 +89,31 @@ public abstract class WorldThreadChunkMixin {
         ci.setReturnValue(true);
     }
 
+    @Unique private final Chunk[] openhouse$wt_hot = new Chunk[4];
+    @Unique private long openhouse$wt_hot_job = -1;
+    @Unique private Chunk openhouse$wt_hit(int x, int z) {
+        if (openhouse$wt_hot_job != WorldThread.jobs) { openhouse$wt_cold(); openhouse$wt_hot_job = WorldThread.jobs; return null; }
+        Chunk c = openhouse$wt_hot[(x & 1) | (z & 1) << 1];
+        return c != null && c.isAtLocation(x, z) ? c : null;
+    }
+    @Unique private void openhouse$wt_cold() { for (int i = 0; i < 4; i++) openhouse$wt_hot[i] = null; }
+
     @Inject(method = "isChunkLoaded", at = @At("HEAD"), cancellable = true)
     private void openhouse$wt_loaded(ChunkPosc p, CallbackInfoReturnable<Boolean> ci) {
         if (!WorldThread.here()) return;
+        if (openhouse$wt_hit(p.x(), p.z()) != null) { ci.setReturnValue(true); return; }
         synchronized (loadedChunks) { ci.setReturnValue(loadedChunks.containsKey(p)); }
     }
 
     @Inject(method = "provideChunk", at = @At("HEAD"), cancellable = true)
     private void openhouse$wt_provide(ChunkPosc p, boolean priority, CallbackInfoReturnable<Chunk> ci) {
         if (!WorldThread.here()) return;
-        Chunk c;
+        int x = p.x(), z = p.z();
+        Chunk c = openhouse$wt_hit(x, z);
+        if (c != null) { ci.setReturnValue(c); return; }
         synchronized (loadedChunks) { c = loadedChunks.get(p); }
         if (c == null) return;
+        openhouse$wt_hot[(x & 1) | (z & 1) << 1] = c;
         if (!c.isTerrainPopulated) ((WorldThreadChunkAccess) this).openhouse$wt_deco(c);
         ci.setReturnValue(c);
     }

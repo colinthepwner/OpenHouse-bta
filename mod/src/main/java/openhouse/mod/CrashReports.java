@@ -71,6 +71,7 @@ public final class CrashReports {
             caught_at = System.currentTimeMillis();
             mark_crash();
             OhCrash.note("CRASH: " + desc + ": " + t);
+            try { OptGuard.crashed(t); } catch (Throwable ignored) { }
             List<String> lines = new ArrayList<>();
             if (t != null) for (String l : stack(t).split("\r?\n")) lines.add(l);
             String who = blame(lines);

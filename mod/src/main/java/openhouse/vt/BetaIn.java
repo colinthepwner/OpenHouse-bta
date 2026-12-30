@@ -855,7 +855,9 @@ public final class BetaIn {
     boolean own_y(FieldInsnNode f) { return f.name.equals("y") && mod_member(f.owner, "y", f.desc, true) != null && mod_member(f.owner, "x", f.desc, true) != null && mod_member(f.owner, "z", f.desc, true) != null; }
     BetaSky sky;
     BetaSky sky() {
-        if (sky == null) sky = new BetaSky(n -> "World".equals(mcp(n)) || "IBlockAccess".equals(mcp(n)), f -> { String[] r = beta_member(f.owner, f.name, f.desc, true); return r == null ? own_y(f) : r[1].equals("yCoord") && mcp(r[0]).equals("TileEntity") || r[1].equals("posY") && mcp(r[0]).equals("Entity"); });
+        if (sky == null) sky = new BetaSky(n -> "World".equals(mcp(n)) || "IBlockAccess".equals(mcp(n)), f -> { String[] r = beta_member(f.owner, f.name, f.desc, true); return r == null ? own_y(f) : r[1].equals("yCoord") && mcp(r[0]).equals("TileEntity") || r[1].equals("posY") && mcp(r[0]).equals("Entity")
+            || (r[1].equals("minY") || r[1].equals("maxY")) && mcp(r[0]).equals("AxisAlignedBB"); });
+        if (sky.mine.isEmpty()) sky.settings(mine);
         return sky;
     }
 

@@ -95,6 +95,8 @@ public final class BetaOpts {
     public static void locator_toggle() { OpenHouseMod.set_locator(!OpenHouseMod.locator_on()); }
     public static boolean waypoints() { return openhouse.mod.Marks.on(); }
     public static void waypoints_toggle() { openhouse.mod.Marks.set_on(!openhouse.mod.Marks.on()); }
+    public static boolean mod_updates() { return OpenHouseMod.mod_updates(); }
+    public static void mod_updates_toggle() { OpenHouseMod.set_mod_updates(!OpenHouseMod.mod_updates()); }
 
     static final String[] MODES = { "auto", "on", "off" };
     public static void streamer_next() {
