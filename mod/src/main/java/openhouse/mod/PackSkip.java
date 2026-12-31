@@ -141,6 +141,9 @@ final class PackSkip {
             if (before.containsKey(name(j)) && last.isFile() && last.length() == now.length()) { go.put(j, before.get(name(j))); continue; }
             if ("\u0000broken".equals(j.id)) { go.put(j, "not a readable jar"); sure.add(j); continue; }
             String why = wrong_game(j);
+
+            int up = why == null && j.src != null ? JavaFit.needs(j.src) : 0;
+            if (up != 0) why = "java " + up + ", this game has " + JavaFit.HERE;
             if (why != null) { go.put(j, "made for " + why); sure.add(j); continue; }
             if (j.id == null) continue;
 
@@ -245,7 +248,12 @@ final class PackSkip {
 
     static void mv(File f, File to) throws Exception {
         for (int i = 0; ; i++) {
-            try { Files.move(f.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING); return; }
+            try {
+
+                if (to.exists() && Files.isSameFile(f.toPath(), to.toPath())) Files.delete(f.toPath());
+                else Files.move(f.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                return;
+            }
             catch (java.nio.file.FileSystemException x) {
                 if (i >= 15 || x instanceof java.nio.file.NoSuchFileException) throw x;
                 Thread.sleep(200);

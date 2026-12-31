@@ -36,7 +36,7 @@ final class DropIn {
     static List<File> jars() {
         File[] f = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
         List<File> l = new ArrayList<>();
-        if (f != null) for (File x : f) if (x.isFile() && !BetaFab.is(x) && !SortPre.other(x)) l.add(x);
+        if (f != null) for (File x : f) if (x.isFile() && !BetaFab.is(x) && JavaFit.sits(x) == 0 && !SortPre.other(x)) l.add(x);
         return l;
     }
 
@@ -287,6 +287,9 @@ final class DropIn {
         Set<String> out = new HashSet<>(), gone = new HashSet<>();
         java.util.Properties p = SortPre.load(sit_file());
         for (File f : jars()) if (sit.contains(f.getName())) gone.add(mod_id(f));
+
+        File[] all = folder().listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+        if (all != null) for (File f : all) if (JavaFit.sits(f) != 0) gone.add(mod_id(f));
         for (java.util.Map.Entry<File, List<String>> e : l.need.entrySet()) {
             String n = e.getKey().getName(), was = p.getProperty(n + "|" + e.getKey().length());
             if (sit.contains(n) || !dropped(n)) continue;
@@ -309,6 +312,7 @@ final class DropIn {
 
     static String sits_out() {
         String fab = BetaFab.said();
+        if (fab == null) fab = JavaFit.said();
         if (fab != null) return fab;
         if (!sit_file().isFile()) return null;
         java.util.Properties p = SortPre.load(sit_file());
@@ -410,7 +414,7 @@ final class DropIn {
         List<ModShare.Mod> drop = ModShare.scan(folder());
 
         java.util.Map<File, File> out = twice();
-        drop.removeIf(m -> out.containsKey(new File(folder(), m.file)) || sit.contains(m.file) || BetaFab.is(new File(folder(), m.file)));
+        drop.removeIf(m -> out.containsKey(new File(folder(), m.file)) || sit.contains(m.file) || BetaFab.is(new File(folder(), m.file)) || JavaFit.sits(new File(folder(), m.file)) != 0);
         Set<String> ids = new HashSet<>(), keep = new HashSet<>();
 
         Set<String> stray = new HashSet<>();
@@ -476,7 +480,7 @@ final class DropIn {
     }
 
     static String build_key() throws Exception {
-        StringBuilder b = new StringBuilder(openhouse.Version.VERSION).append('|').append(openhouse.gate.Gate.copy());
+        StringBuilder b = new StringBuilder(openhouse.Version.VERSION).append("|j").append(JavaFit.HERE).append('|').append(openhouse.gate.Gate.copy());
         File self = Rtc.self();
         b.append('|').append(self.length()).append(':').append(self.lastModified());
         for (File d : new File[] { folder(), LocalServer.modsFolder() }) {
@@ -560,6 +564,8 @@ final class DropIn {
                 OpenHouseMod.LOG.info("the room's {} is a mod for BTA {}: translating it", m.file, v);
                 old.add(m);
             }
+            mods.removeAll(old);
+            new_java(pack, mods);
             if (!old.isEmpty()) ModTranslate.pack(pack, old);
             return;
         }
@@ -575,7 +581,16 @@ final class DropIn {
             (why != null ? old : fits).add(m);
         }
         built_on(pack, fits, old);
+        new_java(pack, fits);
         if (!old.isEmpty()) ModTranslate.back(pack, old);
+    }
+
+    private static void new_java(File pack, List<ModShare.Mod> l) throws Exception {
+        List<ModShare.Mod> up = new ArrayList<>(l);
+        up.removeIf(m -> !JavaFit.asks(new File(pack, m.file)) || JavaFit.needs(new File(pack, m.file)) != 0);
+        if (!up.isEmpty()) ModTranslate.relax(pack, up);
+
+        for (ModShare.Mod m : l) if (!up.contains(m)) for (File old : new File[] { PackRun.sealed(pack, m.file), ModTranslate.mark(pack, m.file), ModTranslate.orig(pack, m.file) }) if (old.isFile()) PackRun.del(old);
     }
 
     static final Set<String> BUILT_IN = new HashSet<>(java.util.Arrays.asList("minecraft", "fabricloader", "fabric-loader", "fabric", "java"));

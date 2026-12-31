@@ -12,9 +12,10 @@ public class SoundManager {
     public void loadSoundSettings(GameSettings gs) { }
     public void onSoundOptionsChanged() { }
     public void playRandomMusicIfReady() { }
-    public void playSoundFX(String s, float vol, float pitch) { if (s != null) Pen.P.sound(Beta.sound(s), vol, pitch); }
-    public void playSound(String s, float x, float y, float z, float vol, float pitch) { if (s != null) Pen.P.sound_at(Beta.sound(s), x, y, z, vol, pitch); }
-    public void playStreaming(String s, float x, float y, float z, float vol, float pitch) { Pen.P.record(s, x, y, z); }
+    private static boolean held() { return !Beta.server() && openhouse.mod.beta.client.ClientGuis.held("make a sound"); }
+    public void playSoundFX(String s, float vol, float pitch) { if (s != null && !held()) Pen.P.sound(Beta.sound(s), vol, pitch); }
+    public void playSound(String s, float x, float y, float z, float vol, float pitch) { if (s != null && !held()) Pen.P.sound_at(Beta.sound(s), x, y, z, vol, pitch); }
+    public void playStreaming(String s, float x, float y, float z, float vol, float pitch) { if (!held()) Pen.P.record(s, x, y, z); }
 
     public void addSound(String s, java.io.File f) { }
     public void addStreaming(String s, java.io.File f) { }

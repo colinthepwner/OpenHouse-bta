@@ -282,8 +282,9 @@ public final class Live {
         String id = (grp + "_" + art).replace('.', '_');
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar)); java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(o)) {
+            Set<String> had = new HashSet<>();
             for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
-                if (e.getName().equals("fabric.mod.json")) continue;
+                if (e.getName().equals("fabric.mod.json") || !had.add(e.getName())) continue;
                 z.putNextEntry(new ZipEntry(e.getName()));
                 z.write(in.readAllBytes());
                 z.closeEntry();

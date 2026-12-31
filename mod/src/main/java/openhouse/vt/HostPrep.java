@@ -60,7 +60,7 @@ public final class HostPrep {
         File[] plain = seal == NONE ? null : out.listFiles((d, n) -> n.endsWith(".jar") || n.endsWith(".part"));
         if (plain != null) for (File f : plain) f.delete();
 
-        StringBuilder k = new StringBuilder(a[2]).append('|').append(seal.install(data));
+        StringBuilder k = new StringBuilder(a[2]).append('|').append(seal.install(data)).append("|j").append(Runtime.version().feature());
         for (File f : game) k.append('|').append(f.getName()).append(':').append(f.length());
         for (File f : mods) k.append('|').append(f.getName()).append(':').append(f.length()).append(':').append(f.lastModified());
         String key = k.toString();

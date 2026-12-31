@@ -186,7 +186,8 @@ public class Block extends BlockLogic {
         blockID = id;
         view = true;
         blockIndexInTexture = tex;
-        blockMaterial = Material.of(b.getMaterial());
+        Material real = Material.real(b, id);
+        blockMaterial = real != null ? real : Material.of(b.getMaterial());
         blockHardness = b.blockHardness;
         blockResistance = b.blastResistance * 3.0F;
         stepSound = StepSound.of(b.getSound());
@@ -269,6 +270,7 @@ public class Block extends BlockLogic {
                 f.setAccessible(true);
                 f.set(b, n.equals("logic") ? mine : (net.minecraft.core.block.BlockLogicSupplier<Block>) x -> mine);
             }
+            Material.replaced(b.id());
             Beta.log(b.namespaceId() + " is " + Beta.mod + "'s now");
         } catch (ReflectiveOperationException e) { Beta.log("couldn't swap " + b.namespaceId() + ": " + e); }
     }

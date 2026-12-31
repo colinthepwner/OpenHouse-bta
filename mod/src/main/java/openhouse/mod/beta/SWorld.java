@@ -31,7 +31,14 @@ public final class SWorld {
         return Beta.to_beta_meta(id, w.getBlockMetadata(x, y, z));
     }
     public static openhouse.mod.beta.game.Material getBlockMaterial(WorldSource w, int x, int y, int z) {
-        return openhouse.mod.beta.game.Material.of(w.getBlockMaterial(x, y, z));
+        net.minecraft.core.block.material.Material m = w.getBlockMaterial(x, y, z);
+
+        for (Object q : openhouse.mod.beta.game.Material.mixed) if (q == m) {
+            openhouse.mod.beta.game.Material own = openhouse.mod.beta.game.Material.own(w.getBlockId(x, y, z));
+            if (own != null) return own;
+            break;
+        }
+        return openhouse.mod.beta.game.Material.of(m);
     }
     public static boolean isAirBlock(WorldSource w, int x, int y, int z) { return w.getBlockId(x, y, z) == 0; }
     public static boolean isAirBlock(World w, int x, int y, int z) { return w.isAirBlock(x, y, z); }

@@ -124,7 +124,7 @@ final class DropGet {
         byte[] jar;
         try { jar = get(url, JAR_MAX); } catch (IOException e) { return false; }
         if (jar == null || !want.equalsIgnoreCase(hex(digest(jar, "SHA-512")))) return false;
-        if (BetaFab.of(jar)) return false;
+        if (BetaFab.of(jar) || JavaFit.needs(jar) != 0) return false;
         Set<String> ids = new LinkedHashSet<>(), cls = new java.util.HashSet<>();
         ids(jar, ids, 0);
 

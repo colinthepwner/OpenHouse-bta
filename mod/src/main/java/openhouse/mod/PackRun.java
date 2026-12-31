@@ -118,6 +118,7 @@ final class PackRun {
     static void seal_out(File pack, File plain, String name, File orig, File data) throws IOException {
         File st = new File(pack, name + ".stamp.part");
         try {
+            JavaFit.fit(plain);
             stamp(plain, st, orig, name, data);
             PackSeal.seal(data, st, sealed(pack, name));
         } finally {

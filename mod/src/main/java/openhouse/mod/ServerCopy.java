@@ -736,8 +736,10 @@ public final class ServerCopy {
         File tmp = new File(to.getPath() + ".tmp");
         to.getParentFile().mkdirs();
         try (ZipFile in = new ZipFile(jar); java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(tmp))) {
+            Set<String> had = new java.util.HashSet<>();
             for (java.util.Enumeration<? extends ZipEntry> en = in.entries(); en.hasMoreElements(); ) {
                 ZipEntry z = en.nextElement();
+                if (!had.add(z.getName())) continue;
                 byte[] b;
                 try (InputStream s = in.getInputStream(z)) { b = s.readAllBytes(); }
                 List<String> off = plan.mixins.get(z.getName());

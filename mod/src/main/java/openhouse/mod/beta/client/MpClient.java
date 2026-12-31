@@ -79,10 +79,11 @@ public final class MpClient {
         if ((f & 16) != 0) p.airSupply = in.readShort();
     }
     private static int trip = -1;
-    public static void travel(net.minecraft.core.entity.player.Player p, int dim) { if (p == Minecraft.getMinecraft().thePlayer) trip = dim; }
+    public static void travel(net.minecraft.core.entity.player.Player p, int dim) { if (p == Minecraft.getMinecraft().thePlayer && !ClientGuis.held("change dimension")) trip = dim; }
     static void raw(PacketHandlerClient h, byte[] m) { for (byte[] b : Wire.pieces(m)) h.addToSendQueue(new PacketCustomPayload(Wire.CHANNEL, b)); }
 
     public static void send(openhouse.mod.beta.game.Packet p) {
+        if (ClientGuis.held("send a packet")) return;
         PacketHandlerClient h = now();
         byte[] m = h == null ? null : Wire.packet(p);
         if (m == null) return;

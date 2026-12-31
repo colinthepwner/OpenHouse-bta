@@ -44,7 +44,28 @@ public final class ClientGuis {
     static GuiScreen parked;
     static int parked_for;
 
+    static volatile Thread peek;
+    public static boolean held(String what) {
+        if (peek != Thread.currentThread()) return false;
+        Beta.log_once("a mod's screen that isn't up wanted to " + what + ", held back");
+        return true;
+    }
+
+    static Thread peek_on() {
+        Thread was = peek;
+        if (was == null) options(openhouse.mod.beta.game.Minecraft.theMinecraft.field_2824, false);
+        peek = Thread.currentThread();
+        return was;
+    }
+    static void peek_off(Thread was) {
+        peek = was;
+        if (was != null) return;
+        opt_was = null;
+        options(openhouse.mod.beta.game.Minecraft.theMinecraft.field_2824, false);
+    }
+
     public static void open(Player p, GuiScreen g) {
+        if (held("open a screen")) return;
         Minecraft mc = mc();
         if (g == null) {
             if (mc.thePlayer != null && mc.currentScreen instanceof ScreenContainerAbstract) mc.thePlayer.closeScreen();
@@ -271,14 +292,20 @@ public final class ClientGuis {
         send(o -> { o.writeByte('h'); o.writeBoolean(scr); o.writeByte(now.cardinality()); for (int k = now.nextSetBit(0); k >= 0; k = now.nextSetBit(k + 1)) o.writeByte(k); });
     }
 
-    public static void focus(boolean on) { if (on) mc().setIngameFocus(); else mc().setIngameNotInFocus(); }
-    public static void fullscreen() { mc().gameWindow.toggleFullscreen(); }
-    public static void quit() { mc().shutdown(); }
-    public static void leave() { mc().changeWorld(null); }
+    public static void focus(boolean on) { if (held("take the mouse")) return; if (on) mc().setIngameFocus(); else mc().setIngameNotInFocus(); }
+    public static void fullscreen() { if (!held("go fullscreen")) mc().gameWindow.toggleFullscreen(); }
+    public static void quit() { if (!held("quit")) mc().shutdown(); }
+    public static void leave() { if (!held("leave the world")) mc().changeWorld(null); }
     public static net.minecraft.core.world.save.ISaveFormat saves() { return mc().getSaveFormat(); }
 
     public static void play(String dir, String name, long seed) {
-        if (mc().getSaveFormat().getLevelData(dir) != null) { mc().startWorld(dir); return; }
+        if (held("start a world")) return;
+        if (mc().getSaveFormat().getLevelData(dir) != null) {
+
+            mc().playerController = new net.minecraft.client.player.controller.PlayerControllerSP(mc());
+            mc().startWorld(dir);
+            return;
+        }
         net.minecraft.core.world.settings.WorldConfiguration c = new net.minecraft.core.world.settings.WorldConfiguration() {
             @Override public String getFolderName(net.minecraft.core.world.save.ISaveFormat f) { return dir; }
         };
@@ -293,7 +320,7 @@ public final class ClientGuis {
     public static void loading_line(String s) { mc().loadingScreen.progressStage(s); }
     public static void loading_done(int n) { mc().loadingScreen.progressStagePercentage(n); }
     public static int scale(int w, int h) { return w == mc().resolution.getWidthScreenCoords() && h == mc().resolution.getHeightScreenCoords() ? mc().resolution.getScale() : 0; }
-    public static void say_chat(String s) { if (mc().thePlayer != null) mc().thePlayer.sendChatMessage(s); }
+    public static void say_chat(String s) { if (mc().thePlayer != null && !held("chat")) mc().thePlayer.sendChatMessage(s); }
 
     static final java.util.Queue<String> SAID = new java.util.concurrent.ConcurrentLinkedQueue<>();
     public static void chat(String s) { if (s == null) return; s = Beta.hues(s); if (mc().hudIngame != null) mc().hudIngame.addChatMessage(s); else SAID.add(s); }
@@ -318,6 +345,7 @@ public final class ClientGuis {
 
     static int[] opt_was;
     public static void options(openhouse.mod.beta.game.GameSettings g, boolean back) {
+        if (held("save the settings")) return;
         if (opt_was != null) {
             int[] now = opt(g);
             if (now[0] != opt_was[0]) GameSettings.THIRD_PERSON_VIEW.value = now[0];

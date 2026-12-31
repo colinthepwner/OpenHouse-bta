@@ -40,12 +40,16 @@ final class ModTranslate {
             if (!m.file.endsWith(".jar") || done(pack, m) || !f.isFile() && !kept_orig(pack, m)) continue;
             now = m.file;
             if (f.isFile()) Files.copy(f.toPath(), orig(pack, m.file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            String bad = ModShare.malware(orig(pack, m.file));
+            if (!bad.isEmpty()) throw new java.io.IOException(m.file + " looks like malware (" + bad + "). Nothing was started.");
             File tmp = new File(pack, m.file + ".part");
             try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(orig(pack, m.file));
                  java.util.zip.ZipOutputStream o = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(tmp))) {
                 java.util.Enumeration<? extends java.util.zip.ZipEntry> es = z.entries();
+                java.util.Set<String> in = new java.util.HashSet<>();
                 while (es.hasMoreElements()) {
                     java.util.zip.ZipEntry e = es.nextElement();
+                    if (!in.add(e.getName())) continue;
                     byte[] b = z.getInputStream(e).readAllBytes();
                     if (e.getName().equals("fabric.mod.json")) b = any_bta(new String(b, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
                     else if (e.getName().startsWith("META-INF/jars/") && e.getName().endsWith(".jar")) b = relax_inner(b, 0);
@@ -72,7 +76,9 @@ final class ModTranslate {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(jar.length);
         try (java.util.zip.ZipInputStream zi = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(jar));
              java.util.zip.ZipOutputStream o = new java.util.zip.ZipOutputStream(out)) {
+            java.util.Set<String> in = new java.util.HashSet<>();
             for (java.util.zip.ZipEntry e; (e = zi.getNextEntry()) != null; ) {
+                if (!in.add(e.getName())) continue;
                 byte[] b = zi.readAllBytes();
                 if (e.getName().equals("fabric.mod.json")) b = any_bta(new String(b, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
                 else if (e.getName().startsWith("META-INF/jars/") && e.getName().endsWith(".jar") && depth < 3) b = relax_inner(b, depth + 1);
@@ -115,7 +121,7 @@ final class ModTranslate {
                 v = Integer.toHexString(java.util.Arrays.hashCode(in.readAllBytes()));
             } catch (Exception e) { v = "?"; }
 
-            v += " " + LocalServer.gameVersion();
+            v += " " + LocalServer.gameVersion() + " j" + JavaFit.HERE;
             vt_print = v;
         }
         return v;

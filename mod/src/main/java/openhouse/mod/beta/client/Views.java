@@ -25,6 +25,7 @@ import net.minecraft.core.player.inventory.container.ContainerInventory;
 import openhouse.mod.beta.STileEntity;
 import openhouse.mod.beta.game.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -130,8 +131,12 @@ public final class Views {
         if (FROM.size() > 40) { FROM.clear(); PATCH.clear(); }
         String k = g.getClass().getSimpleName();
         int y = h - 24;
-        for (String n : theirs.getOrDefault(k, java.util.Collections.emptyList())) try {
-            openhouse.mod.beta.game.Minecraft mc = openhouse.mod.beta.game.Minecraft.theMinecraft;
+        openhouse.mod.beta.game.Minecraft mc = openhouse.mod.beta.game.Minecraft.theMinecraft;
+        GuiScreen up = mc.field_2816;
+        List<String> l = theirs.getOrDefault(k, java.util.Collections.emptyList());
+        if (l.isEmpty()) return;
+        Thread was = ClientGuis.peek_on();
+        for (String n : l) try {
             java.lang.reflect.Constructor<?> c = Class.forName(n).getConstructors()[0];
             Object[] a = new Object[c.getParameterCount()];
             for (int i = 0; i < a.length; i++) { Class<?> t = c.getParameterTypes()[i]; a[i] = t == GameSettings.class ? mc.field_2824 : t == int.class ? (Object) 0 : t == boolean.class ? (Object) false : null; }
@@ -145,6 +150,8 @@ public final class Views {
                 g.controlList.add(b);
             }
         } catch (Throwable t) { openhouse.mod.beta.Beta.log_once(n + " didn't make: " + t); }
+        finally { mc.field_2816 = up; }
+        ClientGuis.peek_off(was);
     }
 
     public static void drawn(Screen s, int x, int y) {

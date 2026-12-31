@@ -27,10 +27,11 @@ final class Bulk {
     static byte[] read(File f) throws IOException {
         if (f.length() < BIG) return Files.readAllBytes(f.toPath());
         ByteArrayOutputStream b = new ByteArrayOutputStream();
+        java.util.Set<String> had = new java.util.HashSet<>();
         try (ZipFile z = new ZipFile(f); ZipOutputStream o = new ZipOutputStream(b)) {
             for (Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
-                if (e.isDirectory()) continue;
+                if (e.isDirectory() || !had.add(e.getName())) continue;
                 o.putNextEntry(new ZipEntry(e.getName()));
                 if (sound(e.getName()) && e.getSize() >= MIN) o.write((NOTE + e.getName()).getBytes(StandardCharsets.UTF_8));
                 else try (InputStream in = z.getInputStream(e)) { in.transferTo(o); }

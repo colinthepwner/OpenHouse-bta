@@ -86,6 +86,8 @@ public class Material {
         synchronized (BY_BTA) {
             b = BY_BTA.get(m);
             if (b != null) return b;
+            Material f = family(m);
+            if (f != null) { BY_BTA.put(m, f); return f; }
             Material n = m.isLiquid() ? new Liquid(MapColor.airColor) : !m.isSolid() ? new Logic(MapColor.airColor) : new Material(MapColor.stoneColor);
             if (m.isFlammable()) n.setBurning();
             if (m.isReplaceable()) n.setIsGroundCover();
@@ -95,6 +97,36 @@ public class Material {
             return n.on(m);
         }
     }
+
+    private static Material family(net.minecraft.core.block.material.Material m) {
+        try { return m.isStone() ? rock : m.isMetal() ? iron : null; } catch (LinkageError e) { return null; }
+    }
+
+    private static final Material[] ORDER = { air, grassMaterial, ground, wood, rock, iron, water, lava, leaves, plants, sponge, cloth, fire, sand, circuits, glass, tnt, field_996, ice, snow, builtSnow, cactus, clay, pumpkin, portal, cakeMaterial, field_971, field_972 };
+    private static final String REAL = ".ebcedjegghhnneeedikpeeeedlooBAjjBBlBjjjjffeeeqdeeomeddoefdjceeddooedoefdeeoootsuvwjddxeneyxzoodd";
+    private static volatile Material[] own = new Material[0];
+
+    public static volatile net.minecraft.core.block.material.Material[] mixed = {};
+
+    public static Material real(net.minecraft.core.block.Block<?> b, int id) {
+        if (id <= 0 || id >= REAL.length() || REAL.charAt(id) == '.' || openhouse.mod.beta.Beta.to_beta(b.id()) != id) return null;
+        char c = REAL.charAt(id);
+        Material r = ORDER[c >= 'a' ? c - 'a' : 26 + c - 'A'];
+        net.minecraft.core.block.material.Material m = b.getMaterial();
+        if (of(m) == r) return r;
+        synchronized (BY_BTA) {
+            if (b.id() >= own.length) own = java.util.Arrays.copyOf(own, b.id() + 1);
+            own[b.id()] = r;
+            for (Object q : mixed) if (q == m) return r;
+            net.minecraft.core.block.material.Material[] n = java.util.Arrays.copyOf(mixed, mixed.length + 1);
+            n[n.length - 1] = m;
+            mixed = n;
+        }
+        return r;
+    }
+
+    static void replaced(int bta) { synchronized (BY_BTA) { if (bta > 0 && bta < own.length) own[bta] = null; } }
+    public static Material own(int bta) { Material[] o = own; return bta > 0 && bta < o.length ? o[bta] : null; }
 
     public static class Liquid extends Material {
         public Liquid(MapColor c) { super(c); setIsGroundCover(); setNoPushMobility(); }
