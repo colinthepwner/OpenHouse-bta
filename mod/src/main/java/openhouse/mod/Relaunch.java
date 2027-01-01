@@ -17,6 +17,18 @@ public final class Relaunch {
 
     static volatile boolean started;
 
+    static volatile Process next;
+    static boolean running() {
+        Process p = next;
+        if (p == null) return false;
+        if (p.isAlive()) return true;
+        try {
+            long n = Long.parseLong(java.nio.file.Files.readString(waiter().toPath()).trim());
+            return n != p.pid() && n != ProcessHandle.current().pid() && ProcessHandle.of(n).map(ProcessHandle::isAlive).orElse(false);
+        }
+        catch (IOException | NumberFormatException e) { return false; }
+    }
+
     public static Process plain_again(Process dead, File packDir, String code, String name) {
         if (dead == null || dead.isAlive() || !extras || plain) return null;
         String said;
@@ -49,6 +61,7 @@ public final class Relaunch {
         long t3 = System.nanoTime();
         if (run != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.run=" + run.token);
 
+        CrashReports.quiet_last();
         started = true;
         handoff = openhouse.gate.Speed.on("handoff") ? Handoff.make() : null;
         if (handoff != null) cmd.add(cmd.indexOf("-cp"), "-Dopenhouse.handoff=" + handoff.getAbsolutePath());
@@ -67,6 +80,7 @@ public final class Relaunch {
             throw e;
         }
         if (run != null) run.started(p.pid());
+        next = p;
         OpenHouseMod.LOG.info("restart took {} ms here: old packs {}, run dir {}, command {}, start {}", (System.nanoTime() - t0) / 1_000_000, (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000, (t3 - t2) / 1_000_000, (System.nanoTime() - t3) / 1_000_000);
         stay_for(p);
         openhouse.OhCrash.note("restarting the game " + (name != null ? "into its " + name + " mods" : packDir == null ? "with its own mods for room " + code : "into room " + code + "'s mods"));

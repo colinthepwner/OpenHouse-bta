@@ -123,7 +123,8 @@ public final class ScreenUpdate extends Screen {
                 break;
             default:
         }
-        ScreenRoomCode.head(t.translateKey("gui.openhouse.update.title"), cx, y, 0xFFFFFF, 26 + lines.size() * 11, lines.toArray(new CharSequence[0]));
+        lines.replaceAll(openhouse.gate.Face::say);
+        ScreenRoomCode.head(openhouse.gate.Face.say(t.translateKey("gui.openhouse.update.title")), cx, y, 0xFFFFFF, 26 + lines.size() * 11, lines.toArray(new CharSequence[0]));
         int ly = y + 22;
         for (String l : lines) {
             drawStringCenteredShadow(fontRenderer, l, cx, ly, color);

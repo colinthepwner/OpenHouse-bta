@@ -26,11 +26,14 @@ final class UpdateSplash {
 
     static volatile JFrame win;
     static volatile Process kid;
-    static volatile String what = "Updating OpenHouse to ", ver;
+    static volatile String what = "Updating " + name() + " to ", ver;
+    static String name() { return wide() ? openhouse.gate.Face.NAME : "OpenHouse"; }
+
+    static boolean wide() { try { return openhouse.gate.Face.rube(); } catch (Throwable t) { return false; } }
     static volatile float frac;
 
     static volatile boolean rube;
-    static String title = "Better than Adventure! - OH update";
+    static String title = "Better than Adventure! - " + (wide() ? "RUBE" : "OH") + " update";
     static volatile long rube_off = -1;
     static volatile float icon_from;
     static BufferedImage rube_img;
@@ -162,7 +165,7 @@ final class UpdateSplash {
 
     static void load() throws Exception {
         BufferedImage im;
-        try (InputStream in = UpdateSplash.class.getResourceAsStream("/assets/openhouse/gui/splash_icon.png")) { im = javax.imageio.ImageIO.read(in); }
+        try (InputStream in = UpdateSplash.class.getResourceAsStream(wide() ? Rube.LOGO : "/assets/openhouse/gui/splash_icon.png")) { im = javax.imageio.ImageIO.read(in); }
         iw = im.getWidth(); ih = im.getHeight();
         col = new int[iw * ih];
         for (int y = 0; y < ih; y++) for (int x = 0; x < iw; x++) {
@@ -204,11 +207,12 @@ final class UpdateSplash {
         long now = System.currentTimeMillis();
         g.setColor(new Color(Splash.BG));
         g.fillRect(0, 0, w, h);
-        int px = Math.max(2, (int) (Math.min(w, h) * 0.42f / Math.max(iw, ih)));
+        boolean wide = wide();
+        int px = Math.max(2, wide ? (int) Math.min(w * 0.46f / iw, h * 0.42f / ih) : (int) (Math.min(w, h) * 0.42f / Math.max(iw, ih)));
         float ox = Math.round((w - iw * px) / 2f), oy = Math.round(h * 0.42f - ih * px / 2f);
         int n = shards.size();
         boolean fading = rube_off > 0 && now - rube_off < RUBE_FADE;
-        if ((rube || fading) && rube_img != null) {
+        if (!wide && (rube || fading) && rube_img != null) {
 
             int sc = Math.max(1, Math.round(ih * px * 0.55f / rube_img.getHeight()));
             int lw = rube_img.getWidth() * sc, lh = rube_img.getHeight() * sc;
@@ -217,14 +221,14 @@ final class UpdateSplash {
             g2.drawImage(rube_img, Math.round(w / 2f - lw / 2f), Math.round(oy + ih * px / 2f - lh / 2f), lw, lh, null);
             g2.dispose();
         }
-        float ifrac = rube || fading ? 0 : (frac - icon_from) / Math.max(0.05f, 1f - icon_from);
+        float ifrac = wide ? frac : rube || fading ? 0 : (frac - icon_from) / Math.max(0.05f, 1f - icon_from);
         int want = Math.round(Math.max(0f, Math.min(1f, ifrac * 1.05f)) * n);
         for (int i = 0; i < want; i++) if (at[i] < 0) {
             at[i] = now + rnd.nextInt(90);
             double a = Math.atan2(cy[i] - ih / 2f, cx[i] - iw / 2f) + Math.toRadians(rnd.nextInt(41) - 20);
             float d = Math.max(w, h) * 0.7f;
             from[i] = new float[] { (float) Math.cos(a) * d, (float) Math.sin(a) * d, (rnd.nextBoolean() ? 1 : -1) * (float) Math.toRadians(25 + rnd.nextInt(50)) };
-            Plink.plink(shards.get(i).length, at[i] + FLY);
+            Plink.plink(shards.get(i).length / ShardCut.big, at[i] + FLY);
         }
 
         for (int pass = 0; pass < 3; pass++) {
@@ -271,9 +275,9 @@ final class UpdateSplash {
         int ui = Math.max(1, Math.min(w / 320, h / 240));
         float bw = Math.min(w * 0.5f, 240f * ui), bh = 3f * ui, bx = (w - bw) / 2f, by = oy + ih * px + 12f * ui;
 
-        boolean logo = rube || rube_off > 0 && System.currentTimeMillis() - rube_off < RUBE_FADE;
+        boolean wide = wide(), logo = !wide && (rube || rube_off > 0 && System.currentTimeMillis() - rube_off < RUBE_FADE);
         if (!logo) {
-            float f = Math.max(0f, Math.min(1f, (frac - icon_from) / Math.max(0.05f, 1f - icon_from)));
+            float f = Math.max(0f, Math.min(1f, wide ? frac : (frac - icon_from) / Math.max(0.05f, 1f - icon_from)));
             rect(g, bx - ui, by - ui, bw + 2 * ui, bh + 2 * ui, Splash.EDGE);
             rect(g, bx, by, bw, bh, Splash.TRACK);
             rect(g, bx, by, bw * f, bh, Splash.BAR);
@@ -323,8 +327,8 @@ final class UpdateSplash {
     }
 
     public static void swap_show(String v) {
-        title = "Better than Adventure! - OH update";
-        what = "Starting again on OpenHouse "; ver = v == null || v.isEmpty() ? null : v; frac = 0;
+        title = "Better than Adventure! - " + (wide() ? "RUBE" : "OH") + " update";
+        what = "Starting again on " + name() + " "; ver = v == null || v.isEmpty() ? null : v; frac = 0;
         show_soon();
 
         long until = System.currentTimeMillis() + 4000;

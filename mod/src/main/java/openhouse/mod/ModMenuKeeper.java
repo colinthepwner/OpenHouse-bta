@@ -103,16 +103,86 @@ public final class ModMenuKeeper {
         return null;
     }
 
+    static void took_back(Properties st, String game) {
+        String put = st.getProperty("put");
+        if (put == null || HalpLibeKeeper.beta() || (put + "|" + game).equals(st.getProperty("fits"))) return;
+        File[] fs = HalpLibeKeeper.mods().listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+        List<File> ours = fs == null ? null : ModCrash.idsOf(java.util.Arrays.asList(fs)).get(ID);
+        File bad = null;
+        if (ours != null) for (File f : ours) try {
+            byte[] jar = Files.readAllBytes(f.toPath());
+            if (!put.equals(ver_in(jar))) continue;
+            if (HalpLibeKeeper.misfits(jar) == 0) { st.setProperty("fits", put + "|" + game); st.remove("next"); SortPre.save(state_file(), st); return; }
+            bad = f;
+            break;
+        } catch (Exception e) { LOG.info("couldn't look at {} again: {}", f.getName(), e.toString()); }
+        if (bad == null) {
+
+            String nx = st.getProperty("next");
+            if (nx == null) return;
+            st.remove("next");
+            if (nx.equals("") || nx.equals("?")) st.remove("put"); else st.setProperty("put", nx);
+            if (nx.equals("")) st.setProperty("none", game);
+            SortPre.save(state_file(), st);
+            return;
+        }
+        LOG.info("the Mod Menu {} OpenHouse put in doesn't fit this game after all: it goes out again (openhouse/backups/modmenu)", put);
+        try { swap_out(bad, st); } catch (Throwable t) { LOG.info("couldn't take it out: {}", t.toString()); }
+    }
+
+    static void swap_out(File bad, Properties st) throws Exception {
+        File self = openhouse.Rtc.self();
+        if (!self.isFile()) return;
+        Object[] got = null; String nx = "";
+        try { got = pick(); } catch (Exception e) { nx = "?"; LOG.info("couldn't look for a Mod Menu that fits: {}", e.toString()); }
+        String neu = "out";
+        if (got != null) {
+            File n = new File(OpenHouseMod.dataDir(), "modmenu-next/" + got[1]);
+            n.getParentFile().mkdirs();
+            Files.write(n.toPath(), (byte[]) got[2]);
+            neu = n.getAbsolutePath(); nx = (String) got[0];
+        }
+        st.setProperty("next", nx);
+        SortPre.save(state_file(), st);
+        File work = new File(OpenHouseMod.dataDir(), "openhouse-modswap.jar");
+        Files.copy(self.toPath(), work.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        List<String> game = Relaunch.command(null, null);
+        int at = game.indexOf("-cp");
+        game.add(at < 0 ? 1 : at, "-Dopenhouse.modmenu=tried");
+        List<String> cmd = new ArrayList<>(java.util.Arrays.asList(
+                new File(new File(System.getProperty("java.home"), "bin"), "java").getAbsolutePath(), "-Xmx64m", "-Djava.awt.headless=true",
+                "-cp", work.getAbsolutePath(), "openhouse.ModSwap",
+                new File(OpenHouseMod.dataDir(), "update.log").getAbsolutePath(), new File(OpenHouseMod.dataDir(), "restart.log").getAbsolutePath(),
+                new File(System.getProperty("user.dir")).getAbsolutePath(), new File(OpenHouseMod.dataDir(), "backups/modmenu").getAbsolutePath(),
+                bad.getAbsolutePath(), neu, "--"));
+        cmd.addAll(game);
+        new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(OpenHouseMod.dataDir(), "modswap.out")).start();
+        SortPre.swapping = true;
+        System.exit(0);
+    }
+
+    static String ver_in(byte[] jar) {
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                if (!e.getName().equals("fabric.mod.json")) continue;
+                JsonObject m = JsonParser.parseString(new String(z.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+                return ID.equals(HalpLibeKeeper.str(m, "id")) ? HalpLibeKeeper.str(m, "version") : null;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
     static void ensure() {
         String sw = System.getProperty("openhouse.modmenu", "");
         if (sw.equals("off") || sw.equals("tried") || !OpenHouseMod.PACK.isEmpty()) return;
 
         if (FabricLoader.getInstance().isDevelopmentEnvironment() && !sw.equals("on")) return;
-        if (FabricLoader.getInstance().isModLoaded(ID) || here()) return;
         Properties st = state();
+        String game = HalpLibeKeeper.bta() + "|" + openhouse.Version.VERSION;
+        took_back(st, game);
+        if (FabricLoader.getInstance().isModLoaded(ID) || here()) return;
         if (st.getProperty("put") != null) return;
 
-        String game = HalpLibeKeeper.bta() + "|" + openhouse.Version.VERSION;
         long now = System.currentTimeMillis(), was = 0;
         try { was = Long.parseLong(st.getProperty("tried", "0")); } catch (NumberFormatException ignored) { }
         if (game.equals(st.getProperty("none")) || now - was < 24 * 3600_000L && now >= was) return;

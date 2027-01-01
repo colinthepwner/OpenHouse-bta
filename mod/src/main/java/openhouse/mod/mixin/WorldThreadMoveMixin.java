@@ -12,5 +12,5 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class WorldThreadMoveMixin {
     @SuppressWarnings("rawtypes")
     @ModifyExpressionValue(method = "move", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/core/world/World;collidingBoundingBoxes:Ljava/util/List;"))
-    private List openhouse$wt_boxes(List l) { return WorldThread.here() ? WorldThread.boxes : l; }
+    private List openhouse$wt_boxes(List l) { return WorldThread.here() ? WorldThread.boxes() : l; }
 }

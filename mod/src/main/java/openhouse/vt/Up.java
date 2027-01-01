@@ -2099,6 +2099,7 @@ public final class Up {
 
     static final String EH = "turniplabs/halplibe/helper/EntityHelper", O71 = "openhouse/v8/Old71", SH = "turniplabs/halplibe/helper/SoundHelper";
 
+    static final String LOOK = "openhouse/v8/Look71", CAM = "net/minecraft/client/render/camera/ICamera", VEC = "net/minecraft/core/util/phys/Vec3d";
     static final String[][] OLD_CALLS = {
         { "net/minecraft/client/render/RenderEngine", "getTexture", "(Ljava/lang/String;)I", O71, "texture" },
 
@@ -2131,6 +2132,21 @@ public final class Up {
         { "com/mojang/nbt/CompoundTag", "put", "(Ljava/lang/String;Lcom/mojang/nbt/Tag;)V", O71, "put" },
         { "java/nio/file/FileSystems", "newFileSystem", "(Ljava/net/URI;Ljava/util/Map;)Ljava/nio/file/FileSystem;", O71, "open_zip" },
         { EH + "$Client", "assignEntityRenderer", "(Ljava/lang/Class;Lnet/minecraft/client/render/entity/EntityRenderer;)V", HL3, "entity_renderer" },
+        { WT, "getDayNightCycleLengthTicks", "()I", O71, "day_ticks" },
+
+        { WORLD, "getSkyColor", "(L" + CAM + ";F)L" + VEC + ";", LOOK, "sky" },
+        { WORLD, "getFogColor", "(F)L" + VEC + ";", LOOK, "fog" },
+        { WORLD, "getFogColor", "(L" + CAM + ";F)L" + VEC + ";", LOOK, "fog" },
+        { WORLD, "getDimensionColor", "(F)L" + VEC + ";", LOOK, "clouds" },
+        { WORLD, "getDimensionColor", "(L" + CAM + ";F)L" + VEC + ";", LOOK, "clouds" },
+        { WT, "getCloudHeight", "()F", LOOK, "cloud_height" },
+        { WT, "getSunriseColor", "(FF)[F", LOOK, "sunrise" },
+        { WT, "getFogColor", "(FF)L" + VEC + ";", LOOK, "type_fog" },
+        { WT, "getFogColor", "(L" + WORLD + ";DDDFF)L" + VEC + ";", LOOK, "type_fog" },
+        { WT, "hasAurora", "()Z", LOOK, "aurora" },
+        { WT, "hasGround", "()Z", LOOK, "ground" },
+        { WT, "hasClouds", "()Z", LOOK, "has_clouds" },
+        { WT, "hasSky", "()Z", LOOK, "has_sky" },
     };
     boolean halp(MethodNode m, MethodInsnNode mi) {
         if (mi.owner.equals(HB) && mi.getOpcode() == Opcodes.INVOKEVIRTUAL) {
@@ -2162,11 +2178,16 @@ public final class Up {
             return true;
         }
         for (String[] r : OLD_CALLS) {
-            if (!r[1].equals(mi.name) || !r[2].equals(mi.desc) || !(mi.owner.equals(r[0]) || mi.getOpcode() != Opcodes.INVOKESTATIC && (under(mi.owner, r[0]) || mix.getOrDefault(mi.owner, List.of()).contains(r[0])))) continue;
+            if (!r[1].equals(mi.name) || !r[2].equals(mi.desc) || !(mi.owner.equals(r[0]) || mi.getOpcode() != Opcodes.INVOKESTATIC && (under(mi.owner, r[0]) || mix.getOrDefault(mi.owner, List.of()).stream().anyMatch(t -> t.equals(r[0]) || under(t, r[0]))))) continue;
             if (mi.getOpcode() == Opcodes.INVOKESPECIAL && mi.owner.equals(STAT)) return false;
+
+            if (mi.getOpcode() == Opcodes.INVOKESPECIAL && r[0].equals(WORLD) && mi.desc.contains(CAM)) return false;
+
+            if (r[0].equals(WT) && !mix.containsKey(mi.owner) && mod_declares(mi.owner, mi.name, mi.desc, true)) return false;
+            boolean sup = mi.getOpcode() == Opcodes.INVOKESPECIAL && r[0].equals(WT);
             mi.desc = (mi.getOpcode() == Opcodes.INVOKESTATIC ? "(" : "(Ljava/lang/Object;") + mi.desc.substring(1);
             mi.desc = mi.desc.replace("Lnet/minecraft/client/render/entity/EntityRenderer;", "Ljava/lang/Object;").replace("Lcom/mojang/nbt/Tag;", "Ljava/lang/Object;");
-            mi.setOpcode(Opcodes.INVOKESTATIC); mi.owner = r[3]; mi.name = r[4]; mi.itf = false;
+            mi.setOpcode(Opcodes.INVOKESTATIC); mi.owner = r[3]; mi.name = sup ? "game_" + r[4] : r[4]; mi.itf = false;
             fixed++;
             return true;
         }

@@ -57,7 +57,8 @@ public final class UpdateSwap {
             List<File> old = new ArrayList<>();
             for (File j : jars) if (isOpenHouseMod(j)) old.add(j);
             if (old.isEmpty()) continue;
-            File dest = new File(target, newJar.getName()), part = new File(target, newJar.getName() + ".part");
+            String as = keep_name(old, newJar.getName());
+            File dest = new File(target, as), part = new File(target, as + ".part");
             try {
                 Files.copy(newJar.toPath(), part.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } catch (Exception e) {
@@ -98,6 +99,17 @@ public final class UpdateSwap {
             m.invoke(null);
         } catch (Throwable ignored) { }
         System.exit(0);
+    }
+
+    static String keep_name(List<File> old, String fresh) {
+        java.util.regex.Matcher nv = java.util.regex.Pattern.compile("openhouse-(\\d+(?:\\.\\d+)+)").matcher(fresh);
+        for (File j : old) {
+            String n = j.getName();
+            if (!n.toLowerCase().contains("rube")) continue;
+            java.util.regex.Matcher ov = java.util.regex.Pattern.compile("\\d+(?:\\.\\d+)+").matcher(n);
+            return nv.find() && ov.find() ? n.substring(0, ov.start()) + nv.group(1) + n.substring(ov.end()) : n;
+        }
+        return fresh;
     }
 
     static void replaceFile(File target, File newJar) throws InterruptedException {

@@ -121,10 +121,25 @@ public final class CrashReports {
             "Better than Adventure has crashed" };
 
     static synchronized void quiet(boolean wait) {
-        OhCrash.softFile(new File(game(), "logs/latest.log"), 0);
+
+        if (Relaunch.running()) return;
+        quiet_now(wait, Relaunch.next == null);
+    }
+
+    private static synchronized void quiet_now(boolean wait, boolean own) {
+        if (own) OhCrash.softFile(new File(game(), "logs/latest.log"), 0);
         OhCrash.softFile(new File(OpenHouseMod.dataDir(), "server/console.log"), OhCrashStart.T);
         OhCrash.flushSoft(game(), new OhCrash.Report("Game", "Things went wrong quietly").bta(bta()).mods(mods()), wait);
-        GapReport.flush(game(), wait);
+        if (own) GapReport.flush(game(), wait);
+    }
+
+    static void quiet_last() {
+        if (gpu == null) return;
+        boolean own = Relaunch.next == null;
+        Thread t = new Thread(() -> { try { quiet_now(false, own); } catch (Throwable ignored) { } }, "OpenHouse last quiet problems");
+        t.setDaemon(true);
+        t.start();
+        try { t.join(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
     static final class OhCrashStart { static final long T = System.currentTimeMillis(); }
 

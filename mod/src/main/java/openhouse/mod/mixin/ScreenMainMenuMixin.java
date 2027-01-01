@@ -17,7 +17,10 @@ public abstract class ScreenMainMenuMixin {
     }
 
     @Unique
-    private String openhouse$quiet_text() {
+    private String openhouse$quiet_text() { return openhouse.gate.Face.say(openhouse$quiet_plain()); }
+
+    @Unique
+    private String openhouse$quiet_plain() {
         openhouse.Update.Release r = openhouse.mod.Updater.quiet;
         if (r == null) return null;
         net.minecraft.core.lang.I18n t = net.minecraft.core.lang.I18n.getInstance();

@@ -29,6 +29,7 @@ public final class ModSwap {
         until = System.currentTimeMillis() + 60000;
         for (int i = 4; i < sep; i += 2) {
             if (args[i + 1].equals("-")) aside(new File(args[i]));
+            else if (args[i + 1].equals("out")) out(new File(args[i]), backups);
             else swap(new File(args[i]), new File(args[i + 1]), backups);
         }
         if (!cmd.isEmpty()) {
@@ -65,6 +66,12 @@ public final class ModSwap {
         File off = new File(old.getPath() + ".disabled");
         if (moveSoon(old, off)) log("set " + old.getName() + " aside as " + off.getName());
         else log("couldn't set " + old.getName() + " aside, it stays");
+    }
+
+    static void out(File old, File backups) throws InterruptedException {
+        backups.mkdirs();
+        if (moveSoon(old, new File(backups, old.getName()))) log("took " + old.getName() + " out (it's in " + backups + ")");
+        else log("couldn't take " + old.getName() + " out, it stays");
     }
 
     static long until;

@@ -100,11 +100,11 @@ public final class UpdateBeforeLoad {
         try {
             for (Update.Release r : rs) {
                 if (!shown) { UpdateSplash.show(); shown = true; }
-                UpdateSplash.what = "Updating OpenHouse to "; UpdateSplash.ver = r.version; UpdateSplash.frac = 0;
+                UpdateSplash.what = "Updating " + UpdateSplash.name() + " to "; UpdateSplash.ver = r.version; UpdateSplash.frac = 0;
                 File jar = Updater.download(r, (d, n) -> { if (n > 0) UpdateSplash.frac = Math.min(0.95f, d * 0.95f / n); });
                 String why = fits(jar);
                 if (why != null) { OpenHouseMod.LOG.info("OpenHouse {} isn't for this BTA ({}): looking at the one before it", r.version, why); jar.delete(); continue; }
-                UpdateSplash.what = "Starting again on OpenHouse "; UpdateSplash.frac = 1;
+                UpdateSplash.what = "Starting again on " + UpdateSplash.name() + " "; UpdateSplash.frac = 1;
                 Updater.install(jar, null, true);
                 OpenHouseMod.LOG.info("updated to OpenHouse {} before loading: starting again on it", r.version);
 

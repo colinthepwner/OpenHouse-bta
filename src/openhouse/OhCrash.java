@@ -84,7 +84,7 @@ public final class OhCrash {
             try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException e) { return true; }
             return !"false".equalsIgnoreCase(p.getProperty("enabled", "true").trim());
         }
-        try { Files.write(f.toPath(), (HEAD + "enabled=true\nautoUpdate=true\n").getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { }
+        try { Files.write(f.toPath(), (HEAD + "enabled=true\nautoUpdate=true\n" + MODS_HEAD + "sendMods=true\n").getBytes(StandardCharsets.UTF_8)); } catch (IOException ignored) { }
         return true;
     }
 
@@ -422,9 +422,15 @@ public final class OhCrash {
             }
             Files.write(rep.toPath(), text.getBytes(StandardCharsets.UTF_8));
             Files.write(m.toPath(), msg.getBytes(StandardCharsets.UTF_8));
-            Runnable go = () -> sendFile(cd, rep, m);
-            if (wait) go.run();
-            else { Thread t = new Thread(go, "OpenHouse crash report"); t.setDaemon(true); t.start(); }
+            try {
+                StringBuilder l = new StringBuilder();
+                if (send_mods(dir)) for (File f : pointed(r)) l.append(f.getAbsolutePath()).append('\n');
+                if (l.length() > 0) Files.write(new File(cd, "pending-" + r.id + ".mods").toPath(), l.toString().getBytes(StandardCharsets.UTF_8));
+            } catch (Throwable ignored) { }
+
+            if (wait) sendFile(cd, rep, m);
+            Thread t = new Thread(() -> { if (!wait) sendFile(cd, rep, m); mods_after(cd); }, "OpenHouse crash report");
+            t.setDaemon(true); t.start();
         } catch (Throwable ignored) { }
     }
 
@@ -464,14 +470,17 @@ public final class OhCrash {
 
     public static void sendPending(File dir) {
         if (dir == null || !enabled(dir)) return;
+        send_mods(dir);
         File cd = new File(new File(dir, "openhouse"), "crash");
-        File[] fs = cd.listFiles((d, n) -> n.startsWith("pending-") && n.endsWith(".txt"));
+        File[] fs = cd.listFiles((d, n) -> n.startsWith("pending-") && (n.endsWith(".txt") || n.endsWith(".mods")));
         if (fs == null || fs.length == 0) return;
         Thread t = new Thread(() -> {
             for (File f : fs) {
+                if (!f.getName().endsWith(".txt")) continue;
                 File m = new File(cd, f.getName().replace(".txt", ".msg"));
                 if (!sendFile(cd, f, m)) break;
             }
+            mods_after(cd);
         }, "OpenHouse crash report");
         t.setDaemon(true);
         t.start();
@@ -517,6 +526,7 @@ public final class OhCrash {
                 keep.delete();
                 if (!rep.renameTo(keep)) rep.delete();
                 m.delete();
+                new File(cd, rep.getName().replace(".txt", ".mods")).delete();
                 trim(cd);
                 return true;
             }
@@ -535,7 +545,9 @@ public final class OhCrash {
         }
     }
 
-    static boolean post(String msg, String fileName, byte[] file) throws IOException {
+    static boolean post(String msg, String fileName, byte[] file) throws IOException { return post(msg, fileName, file, "text/plain; charset=utf-8"); }
+
+    static boolean post(String msg, String fileName, byte[] file, String type) throws IOException {
         String bound = "----oh" + Long.toHexString(System.nanoTime());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("content", msg);
@@ -548,9 +560,11 @@ public final class OhCrash {
         out.write(("--" + bound + nl + "Content-Disposition: form-data; name=\"payload_json\"" + nl
                 + "Content-Type: application/json" + nl + nl).getBytes(StandardCharsets.UTF_8));
         out.write(Json.write(payload).getBytes(StandardCharsets.UTF_8));
-        out.write((nl + "--" + bound + nl + "Content-Disposition: form-data; name=\"files[0]\"; filename=\"" + fileName + "\"" + nl
-                + "Content-Type: text/plain; charset=utf-8" + nl + nl).getBytes(StandardCharsets.UTF_8));
-        out.write(file.length > 7_000_000 ? Arrays.copyOfRange(file, file.length - 7_000_000, file.length) : file);
+        if (file != null) {
+            out.write((nl + "--" + bound + nl + "Content-Disposition: form-data; name=\"files[0]\"; filename=\"" + fileName + "\"" + nl
+                    + "Content-Type: " + type + nl + nl).getBytes(StandardCharsets.UTF_8));
+            out.write(type.startsWith("text/") && file.length > 7_000_000 ? Arrays.copyOfRange(file, file.length - 7_000_000, file.length) : file);
+        }
         out.write((nl + "--" + bound + "--" + nl).getBytes(StandardCharsets.UTF_8));
         byte[] all = out.toByteArray();
 
@@ -568,6 +582,108 @@ public final class OhCrash {
         c.disconnect();
 
         return code / 100 == 2 || (code / 100 == 4 && code != 429);
+    }
+
+    static final int MOD_MAX = 9 << 20, MODS_PER = 3;
+    static final String MODS_HEAD =
+            "#\n# Compatibility samples: when a crash points at one of your mods and that mod isn't on Modrinth, a copy of the\n"
+            + "# mod's file is sent along with the report, once, as a sample to make OpenHouse work with it. It's used for nothing\n"
+            + "# else. Set sendMods=false to leave the samples out (reports still go while enabled=true).\n";
+
+    public static boolean send_mods(File dir) {
+        if (dir == null) return false;
+        File f = new File(dir, FILE);
+        if (!f.isFile()) enabled(dir);
+        Properties p = new Properties();
+        try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (IOException e) { return false; }
+        String v = p.getProperty("sendMods");
+        if (v == null) {
+            try { Files.write(f.toPath(), (MODS_HEAD + "sendMods=true\n").getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND); } catch (IOException ignored) { }
+            return true;
+        }
+        return !"false".equalsIgnoreCase(v.trim());
+    }
+
+    static List<File> pointed(Report r) {
+        List<File> out = new ArrayList<>();
+        if (r.mods == null) return out;
+        String text = (r.blame == null ? "" : r.blame) + "\n" + (r.trace == null ? "" : r.trace);
+        java.util.Set<String> named = new java.util.HashSet<>(), frames = new java.util.LinkedHashSet<>();
+        if (r.blame != null) for (String s : r.blame.split("[,;]")) if (!s.trim().isEmpty()) named.add(s.trim().toLowerCase(Locale.ROOT));
+        java.util.regex.Matcher m = Pattern.compile("from mod ([A-Za-z0-9_.-]+)").matcher(text);
+        while (m.find()) named.add(m.group(1).toLowerCase(Locale.ROOT));
+        m = Pattern.compile("\\bat ([\\w$.]+)\\.[\\w$<>]+\\(").matcher(text);
+        while (m.find() && frames.size() < 400) {
+            String c = m.group(1);
+            if (c.startsWith("java.") || c.startsWith("jdk.") || c.startsWith("sun.") || c.startsWith("net.minecraft.") || c.startsWith("openhouse.")
+                    || c.startsWith("org.spongepowered.") || c.startsWith("net.fabricmc.") || c.startsWith("org.lwjgl.")) continue;
+            frames.add(c.replace('.', '/') + ".class");
+        }
+        if (named.isEmpty() && frames.isEmpty()) return out;
+        List<File> by_frame = new ArrayList<>();
+        for (File d : new File[] { r.mods, new File(r.mods, "other-versions") }) {
+            File[] fs = d.listFiles();
+            if (fs == null) continue;
+            Arrays.sort(fs);
+            for (File f : fs) {
+                String n = f.getName().toLowerCase(Locale.ROOT);
+                if (!f.isFile() || !(n.endsWith(".jar") || n.endsWith(".zip")) || f.length() > MOD_MAX) continue;
+                try (ZipFile z = new ZipFile(f)) {
+                    String id = "";
+                    ZipEntry e = z.getEntry("fabric.mod.json");
+                    if (e != null) try (InputStream in = z.getInputStream(e)) {
+                        Map<String, Object> j = Json.obj(Json.parse(new String(readAll(in), StandardCharsets.UTF_8)));
+                        if (j != null) id = String.valueOf(Json.str(j.get("id"))).toLowerCase(Locale.ROOT);
+                    }
+                    if (id.startsWith("openhouse")) continue;
+                    if (named.contains(id) || named.contains(n)) { out.add(f); continue; }
+                    for (String c : frames) if (z.getEntry(c) != null) { by_frame.add(f); break; }
+                } catch (IOException | RuntimeException ignored) { }
+            }
+        }
+        out.addAll(by_frame);
+        return out.size() > MODS_PER ? new ArrayList<>(out.subList(0, MODS_PER)) : out;
+    }
+
+    static synchronized void mods_after(File cd) {
+        File[] ls = cd.listFiles((d, n) -> n.startsWith("pending-") && n.endsWith(".mods"));
+        if (ls == null || ls.length == 0) return;
+        try {
+            boolean hush = !allowed();
+            File sent_f = new File(cd, "sent-mods.txt");
+            java.util.Set<String> sent = new java.util.HashSet<>();
+            if (sent_f.isFile()) sent.addAll(Files.readAllLines(sent_f.toPath(), StandardCharsets.UTF_8));
+            for (File l : ls) {
+                if (new File(cd, l.getName().replace(".mods", ".txt")).isFile()) continue;
+                String id = l.getName().substring(8, l.getName().length() - 5);
+                if (!hush) for (String p : Files.readAllLines(l.toPath(), StandardCharsets.UTF_8)) {
+                    File f = new File(p.trim());
+                    if (p.trim().isEmpty() || !f.isFile() || f.length() > MOD_MAX) continue;
+                    byte[] b = Files.readAllBytes(f.toPath());
+                    String h = sha(b), name = f.getName().replaceAll("[^A-Za-z0-9._+ -]", "_"), there = on_modrinth(h);
+                    if (sent.contains(h)) continue;
+                    boolean ok = there != null ? post("mod for report **" + id + "**: `" + name + "` is on Modrinth (" + there + ")", null, null, null)
+                            : post("compatibility sample for report **" + id + "**: `" + name + "`, " + (b.length >> 10) + " KB, sha1 " + h, name, b, "application/java-archive");
+                    if (!ok) return;
+                    sent.add(h);
+                    Files.write(sent_f.toPath(), (h + "\n").getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+                }
+                l.delete();
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    static String on_modrinth(String sha1) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("https://api.modrinth.com/v2/version_file/" + sha1 + "?algorithm=sha1").openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("User-Agent", "OpenHouse/" + Version.VERSION);
+            if (c.getResponseCode() != 200) { c.disconnect(); return null; }
+            Map<String, Object> j;
+            try (InputStream in = c.getInputStream()) { j = Json.obj(Json.parse(new String(readAll(in), StandardCharsets.UTF_8))); }
+            return j == null ? null : "project " + Json.str(j.get("project_id")) + " version " + Json.str(j.get("id"));
+        } catch (Throwable t) { return null; }
     }
 
     static final long OTHER_GAP = 7 * 86400_000L;

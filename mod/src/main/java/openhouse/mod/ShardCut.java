@@ -7,11 +7,16 @@ import java.util.Random;
 final class ShardCut {
     private ShardCut() { }
 
+    static int big = 1;
     static List<int[]> cut(int[] col, int iw, int ih, Random rnd) {
         List<int[]> out = new ArrayList<>();
         int[] owner = new int[iw * ih];
         java.util.Arrays.fill(owner, -1);
         int lx = iw / 2, ly = ih - 1;
+
+        int all = 0;
+        for (int c : col) if (c != 0) all++;
+        big = Math.max(1, all / 800);
         while (true) {
             int seed = -1, best = Integer.MAX_VALUE;
             for (int y = ih - 1; y >= 0 && seed < 0; y--) {
@@ -23,7 +28,7 @@ final class ShardCut {
                 }
             }
             if (seed < 0) break;
-            int id = out.size(), want = 3 + rnd.nextInt(7);
+            int id = out.size(), want = (3 + rnd.nextInt(7)) * big;
             List<Integer> mine = new ArrayList<>(), edge = new ArrayList<>();
             owner[seed] = id; mine.add(seed); edge.add(seed);
             while (mine.size() < want && !edge.isEmpty()) {

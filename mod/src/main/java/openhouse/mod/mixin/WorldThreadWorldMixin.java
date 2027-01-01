@@ -62,7 +62,11 @@ public abstract class WorldThreadWorldMixin {
     private void openhouse$wt_save(boolean now, ProgressListener pl, boolean level, CallbackInfo ci) {
         World w = (World) (Object) this;
         if (WorldThread.here()) { WorldThread.later(() -> w.saveWorld(now, pl, level)); ci.cancel(); }
-        else if (WorldThread.on(w)) WorldThread.await();
+
+        else if (WorldThread.on(w)) {
+            WorldThread.await();
+            if (now) try { openhouse.mod.Deco.finish(w); } catch (Throwable t) { openhouse.mod.OpenHouseMod.LOG.warn("single player: the decoration finished for a save threw", t); }
+        }
     }
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/world/World;updateSleepingPlayers()V"))
@@ -70,18 +74,21 @@ public abstract class WorldThreadWorldMixin {
 
     @WrapOperation(method = "updatingLighting", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/world/lighting/LightingEngine;updatingLighting()Z"))
     private boolean openhouse$wt_light(LightingEngine le, Operation<Boolean> op) {
-        if (!WorldThread.here() && !WorldThread.light.tryLock()) return false;
-        if (WorldThread.here()) WorldThread.light.lock();
+
+        boolean wt = WorldThread.here() && !openhouse.mod.Deco.beside();
+        if (!wt && !WorldThread.light.tryLock()) return false;
+        if (wt) WorldThread.light.lock();
         try { return op.call(le); } finally { WorldThread.light.unlock(); }
     }
 
     @WrapOperation(method = "scheduleLightingUpdate(Lnet/minecraft/core/enums/LightLayer;Lnet/minecraft/core/world/pos/TilePos;Lnet/minecraft/core/world/pos/TilePos;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/world/lighting/LightingEngine;scheduleLightingUpdate(Lnet/minecraft/core/enums/LightLayer;IIIIII)V"))
     private void openhouse$wt_sched(LightingEngine le, LightLayer l, int a, int b, int c, int d, int e, int f, Operation<Void> op) {
-        if (!WorldThread.here() && !WorldThread.light.tryLock()) {
+        boolean wt = WorldThread.here() && !openhouse.mod.Deco.beside();
+        if (!wt && !WorldThread.light.tryLock()) {
             WorldThread.later(() -> { WorldThread.light.lock(); try { op.call(le, l, a, b, c, d, e, f); } finally { WorldThread.light.unlock(); } });
             return;
         }
-        if (WorldThread.here()) WorldThread.light.lock();
+        if (wt) WorldThread.light.lock();
         try { op.call(le, l, a, b, c, d, e, f); } finally { WorldThread.light.unlock(); }
     }
 

@@ -40,7 +40,8 @@ public final class ModIcons {
         try {
             ModContainer oh = FabricLoader.getInstance().getModContainer("openhouse").orElse(null);
             if (oh == null) return null;
-            Path p = oh.findPath(id.equals("openhouse_v7_stubs") ? "assets/openhouse/standin.png" : "icon.png").orElse(null);
+            boolean r = openhouse.gate.Face.rube();
+            Path p = oh.findPath(id.equals("openhouse_v7_stubs") ? (r ? openhouse.gate.Face.STANDIN.substring(1) : "assets/openhouse/standin.png") : r ? openhouse.gate.Face.ICON.substring(1) : "icon.png").orElse(null);
             if (p == null) return null;
             try (InputStream in = Files.newInputStream(p)) { return javax.imageio.ImageIO.read(in); }
         } catch (Throwable t) { return null; }

@@ -278,6 +278,7 @@ public final class OpenHouseMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Handoff.say("gui.openhouse.handoff.game");
+        if (openhouse.gate.Face.rube()) LOG.info("showing as {} (gate/Face)", openhouse.gate.Face.NAME);
         ModWrap.register();
         try { openhouse.mod.cmds.Sovryn.register(); } catch (Throwable e) { LOG.warn("commands: {}", e.toString()); }
 

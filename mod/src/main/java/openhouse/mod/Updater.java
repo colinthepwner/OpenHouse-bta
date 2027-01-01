@@ -151,6 +151,7 @@ public final class Updater {
             cp = new ArrayList<>(java.util.Collections.singletonList(DropIn.game_jar().getAbsolutePath()));
 
             try { String pl = Plink.handover(); if (!pl.isEmpty()) jvm.add("-Dopenhouse.plink=" + pl); } catch (Throwable ignored) { }
+            if (openhouse.gate.Face.rube()) jvm.add("-Dopenhouse.face=rube");
             splash_up = new File(h.getPath() + ".up");
         } catch (Throwable t) { jvm = null; cp = null; }
         swap = Update.startSwap(self, newJar, OpenHouseMod.dataDir(), folders, restart ? Relaunch.command(null, autojoin) : new ArrayList<>(),

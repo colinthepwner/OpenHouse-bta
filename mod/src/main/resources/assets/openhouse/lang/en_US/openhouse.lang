@@ -164,6 +164,7 @@ options.openhouse.voice=Voice Chat
 options.openhouse.locator=Player Locator
 options.openhouse.far=Far Terrain
 options.openhouse.optimize=OpenHouse Optimizations
+options.openhouse.threaded=Threaded Optimization
 options.openhouse.waypoints=Waypoints
 options.openhouse.modupdates=Update Mods (needs restart)
 options.openhouse.modupdates.short=Auto-Update Mods

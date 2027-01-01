@@ -15,7 +15,7 @@ final class DropEarly {
         try { go = DropIn.wanted(); } catch (Throwable t) { OpenHouseMod.LOG.info("couldn't look at mods/{} before loading: {}", DropIn.FOLDER, t.toString()); return; }
         if (!go) return;
         UpdateSplash.what = Rube.NAME + " is getting your mods ready"; UpdateSplash.ver = null; UpdateSplash.frac = 0;
-        UpdateSplash.title = "Better than Adventure! - OH mod initialization";
+        UpdateSplash.title = "Better than Adventure! - " + (UpdateSplash.wide() ? "RUBE" : "OH") + " mod initialization";
         UpdateSplash.rube = true;
         UpdateSplash.show_soon();
         no = null; lack = null;
@@ -79,6 +79,8 @@ final class DropEarly {
             while (building[0]) {
                 String now = ModTranslate.now;
                 int st = ModTranslate.steps;
+
+                if (now != null && UpdateSplash.wide() && now.startsWith("openhouse-")) now = "rube-" + now.substring(10);
                 if (now != null && !now.isEmpty()) { UpdateSplash.what = Rube.NAME + ": "; UpdateSplash.ver = now; }
                 if (st > 0) UpdateSplash.frac = Math.max(UpdateSplash.frac, Math.min(0.4f, 0.4f * ModTranslate.step / st));
                 try { Thread.sleep(100); } catch (InterruptedException e) { return; }
@@ -113,7 +115,9 @@ final class DropEarly {
         UpdateSplash.kid = kid;
         File h = Relaunch.handoff, log = new File(OpenHouseMod.dataDir(), "restart.log");
         UpdateSplash.put_here(h);
-        UpdateSplash.what = "Starting with your mods"; UpdateSplash.ver = null; UpdateSplash.frac = Math.max(UpdateSplash.frac, 0.4f);
+
+        float b0 = UpdateSplash.wide() ? Math.min(0.4f, UpdateSplash.frac) : 0.4f;
+        UpdateSplash.what = "Starting with your mods"; UpdateSplash.ver = null; UpdateSplash.frac = Math.max(UpdateSplash.frac, b0);
         long t0 = System.currentTimeMillis();
         String why = null;
         while (true) {
@@ -128,7 +132,7 @@ final class DropEarly {
             if (Handoff.stuck(h) || System.currentTimeMillis() - t0 > 600_000L) { kid.destroyForcibly(); why = "it got stuck"; break; }
 
             String[] m = UpdateSplash.mirror(h);
-            float f = 0.4f + 0.25f * (1f - (float) Math.exp(-(System.currentTimeMillis() - t0) / 6000.0));
+            float f = b0 + (0.65f - b0) * (1f - (float) Math.exp(-(System.currentTimeMillis() - t0) / 6000.0));
             if (m != null) {
                 try { f = Math.max(f, 0.65f + 0.35f * Float.parseFloat(m[0])); } catch (NumberFormatException ignored) { }
                 UpdateSplash.what = m[1]; UpdateSplash.ver = m.length > 2 && !m[2].isEmpty() ? m[2] : null;

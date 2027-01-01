@@ -43,14 +43,16 @@ public final class Holiday {
     }
 
     public static String roomcode() {
+        if (openhouse.gate.Face.rube()) return openhouse.gate.Face.HEAD33;
         String k = today();
         return k == null ? "/assets/openhouse/gui/roomcode.png" : "/assets/openhouse/gui/roomcode_" + k + ".png";
     }
 
     public static final int SMALL = 16;
-    public static String small() { return today() == null ? "/assets/openhouse/gui/roomcode16.png" : null; }
+    public static String small() { return openhouse.gate.Face.rube() ? openhouse.gate.Face.HEAD16 : today() == null ? "/assets/openhouse/gui/roomcode16.png" : null; }
 
     public static String icon512() {
+        if (openhouse.gate.Face.rube()) return openhouse.gate.Face.ICON;
         String k = today();
         return k == null ? null : "/assets/openhouse/icon_" + k + ".png";
     }

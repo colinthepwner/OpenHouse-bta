@@ -47,6 +47,7 @@ public final class Mixins implements IMixinConfigPlugin {
 
         if (mixin.contains(".Sov") && net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sovryncmds")) return false;
 
+        if (mixin.endsWith(".ModMenuFaceMixin")) return Face.rube();
         if ((mixin.endsWith(".SovCommandsMixin") || mixin.endsWith(".SovAdminMixin")) && Gate.copy().matches("72|71|173")) return false;
 
         if (mixin.endsWith(".MeshCell71Mixin") && Gate.copy().matches("72|71|173")) return false;
@@ -63,13 +64,14 @@ public final class Mixins implements IMixinConfigPlugin {
         if (v7 && (mixin.endsWith(".Bucket7Mixin") || mixin.endsWith(".Bucket7KeepMixin") || mixin.endsWith(".Bucket7GroupMixin"))) return false;
         if (v7 && mixin.endsWith(".ArmorSlotsMixin")) return false;
         if (v7 && mixin.endsWith(".OlderCreativeMixin")) return false;
-        if (v7 && (mixin.endsWith(".Terrain71Mixin") || mixin.endsWith(".FarDrawMixin") || mixin.endsWith(".FarFogMixin") || mixin.endsWith(".FarCullMixin") || mixin.contains(".FarGen") || mixin.endsWith(".LoadedFastMixin") || mixin.contains(".WorldThread"))) return false;
+        if (v7 && (mixin.endsWith(".Terrain71Mixin") || mixin.endsWith(".FarDrawMixin") || mixin.endsWith(".FarFogMixin") || mixin.endsWith(".FarCullMixin") || mixin.contains(".FarGen") || mixin.endsWith(".LoadedFastMixin") || mixin.endsWith(".ChunkWakeMixin") || mixin.contains(".WorldThread"))) return false;
         if (v7 && (mixin.endsWith(".BlockLogicKeepMixin") || mixin.endsWith(".OldMeshMixin"))) return false;
         if (v7 && (mixin.contains(".Solo") || mixin.endsWith(".NetFastMixin"))) return false;
         if (v7 && (mixin.endsWith(".BlockFlags7Mixin") || mixin.endsWith(".PistonFlag7Mixin") || mixin.endsWith(".BlockDrop7Mixin") || mixin.endsWith(".Swim7Mixin") || mixin.endsWith(".Piston7Mixin") || mixin.endsWith(".DimOrderMixin"))) return false;
         if (v7 && (mixin.endsWith(".Settings7EarlyMixin") || mixin.endsWith(".TexNewMixin"))) return false;
         if (v7 && mixin.contains(".Splash") && !Gate.glfw()) return false;
         if (v7 && mixin.endsWith(".DimGapMixin")) return false;
+        if (v7 && mixin.endsWith(".BlastKeysMixin")) return false;
         if (v7 && mixin.contains(".BetaDrawPack")) return false;
         if (v7 && !"7".equals(Gate.copy()) && mixin.contains(".Beta") && !mixin.endsWith(".BetaGamemodeMixin")) return false;
 

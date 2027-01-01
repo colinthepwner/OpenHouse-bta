@@ -85,6 +85,8 @@ public final class HalpLibeKeeper {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) if (!e.isDirectory()) files.put(e.getName(), z.readAllBytes());
         } catch (Exception e) { return 999; }
         List<String> mix = new ArrayList<>();
+        java.util.Map<String, Integer> req_of = new java.util.HashMap<>();
+        java.util.Map<String, JsonObject> ref_of = new java.util.HashMap<>();
         try {
             JsonObject m = JsonParser.parseString(new String(files.get("fabric.mod.json"), StandardCharsets.UTF_8)).getAsJsonObject();
             if (m.has("mixins")) for (JsonElement ce : m.getAsJsonArray("mixins")) {
@@ -93,8 +95,15 @@ public final class HalpLibeKeeper {
                 if (cb == null) continue;
                 JsonObject c = JsonParser.parseString(new String(cb, StandardCharsets.UTF_8)).getAsJsonObject();
                 String pkg = str(c, "package");
+                int req = 0; JsonObject ref = null;
+                try { req = c.getAsJsonObject("injectors").get("defaultRequire").getAsInt(); } catch (Exception ignored) { }
+                try { ref = JsonParser.parseString(new String(files.get(str(c, "refmap")), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("mappings"); } catch (Exception ignored) { }
                 for (String k : new String[] { "mixins", "client", "server" }) if (c.has(k) && pkg != null)
-                    for (JsonElement n : c.getAsJsonArray(k)) mix.add((pkg + "." + n.getAsString()).replace('.', '/'));
+                    for (JsonElement n : c.getAsJsonArray(k)) {
+                        String mn = (pkg + "." + n.getAsString()).replace('.', '/');
+                        mix.add(mn); req_of.put(mn, req);
+                        if (ref != null && ref.has(mn) && ref.get(mn).isJsonObject()) ref_of.put(mn, ref.getAsJsonObject(mn));
+                    }
             }
         } catch (Exception e) { return 999; }
         int bad = 0;
@@ -124,9 +133,104 @@ public final class HalpLibeKeeper {
                 for (String s : shadows) if (!has_member(t, s, 0)) { ok = false; break; }
                 if (!ok) break;
             }
+            if (ok) {
+                String lost = lost_hook(cn, tgts, req_of.getOrDefault(mc, 0), ref_of.get(mc));
+                if (lost != null) { ok = false; LOG.info("its hook {} has nowhere to land in this game", lost); }
+            }
             if (!ok) bad++;
         }
         return bad;
+    }
+
+    static final String INJ = "Lorg/spongepowered/asm/mixin/injection/", MEX = "Lcom/llamalad7/mixinextras/injector/";
+    static final java.util.Map<String, org.objectweb.asm.tree.ClassNode> CODE = new java.util.HashMap<>();
+    static org.objectweb.asm.tree.ClassNode game_code(String internal) {
+        if (CODE.containsKey(internal)) return CODE.get(internal);
+        org.objectweb.asm.tree.ClassNode cn = null;
+        try (InputStream in = HalpLibeKeeper.class.getClassLoader().getResourceAsStream(internal + ".class")) {
+            if (in != null) { cn = new org.objectweb.asm.tree.ClassNode(); new org.objectweb.asm.ClassReader(in.readAllBytes()).accept(cn, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES); }
+        } catch (Exception e) { cn = null; }
+        CODE.put(internal, cn);
+        return cn;
+    }
+
+    static String lost_hook(org.objectweb.asm.tree.ClassNode mixin, List<String> tgts, int def_req, JsonObject ref) {
+        for (org.objectweb.asm.tree.MethodNode mn : mixin.methods) for (org.objectweb.asm.tree.AnnotationNode a : anns(mn.invisibleAnnotations, mn.visibleAnnotations)) {
+            if (a.values == null || !(a.desc.startsWith(INJ) || a.desc.startsWith(MEX))) continue;
+            List<String> sels = new ArrayList<>();
+            List<org.objectweb.asm.tree.AnnotationNode> ats = new ArrayList<>();
+            int req = def_req; boolean odd = false;
+            for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                String k = String.valueOf(a.values.get(i)); Object v = a.values.get(i + 1);
+                if (k.equals("method") && v instanceof List) for (Object o : (List<?>) v) sels.add(String.valueOf(o));
+                else if (k.equals("at") && v instanceof org.objectweb.asm.tree.AnnotationNode) ats.add((org.objectweb.asm.tree.AnnotationNode) v);
+                else if (k.equals("at") && v instanceof List) { for (Object o : (List<?>) v) if (o instanceof org.objectweb.asm.tree.AnnotationNode) ats.add((org.objectweb.asm.tree.AnnotationNode) o); }
+                else if (k.equals("require") && v instanceof Integer) req = (Integer) v;
+                else if (k.equals("slice") || k.equals("target")) odd = true;
+            }
+            if (req < 1 || odd || sels.isEmpty()) continue;
+            for (String t : tgts) {
+                org.objectweb.asm.tree.ClassNode g = game_code(t);
+                if (g == null) continue;
+                int n = 0;
+                for (String s : sels) { int c = spots(g, refd(ref, s), ats, ref); if (c < 0) { n = -1; break; } n += c; }
+                if (n == 0) return mixin.name.substring(mixin.name.lastIndexOf('/') + 1) + "." + mn.name + " in " + t.substring(t.lastIndexOf('/') + 1);
+            }
+        }
+        return null;
+    }
+    static String refd(JsonObject ref, String s) { try { return ref != null && ref.has(s) ? ref.get(s).getAsString() : s; } catch (Exception e) { return s; } }
+
+    static String[] member(String s) {
+        s = s.trim();
+        if (s.isEmpty() || s.startsWith("/") || s.startsWith("@") || s.contains("*") || s.contains("+") || s.contains("{") || s.contains(" ")) return null;
+        String owner = null, desc = null;
+        int semi = s.indexOf(';'), par = s.indexOf('('), col = s.indexOf(':');
+        if (s.startsWith("L") && semi > 0 && (par < 0 || semi < par) && (col < 0 || semi < col)) { owner = s.substring(1, semi); s = s.substring(semi + 1); }
+        par = s.indexOf('('); col = s.indexOf(':');
+        if (par >= 0) { desc = s.substring(par); s = s.substring(0, par); }
+        else if (col >= 0) { desc = s.substring(col + 1); s = s.substring(0, col); }
+        int dot = s.lastIndexOf('.');
+        if (dot >= 0) { owner = s.substring(0, dot).replace('.', '/'); s = s.substring(dot + 1); }
+        return s.isEmpty() ? null : new String[] { owner, s, desc };
+    }
+
+    static int spots(org.objectweb.asm.tree.ClassNode g, String sel, List<org.objectweb.asm.tree.AnnotationNode> ats, JsonObject ref) {
+        String[] m = member(sel);
+        if (m == null) return -1;
+        int n = 0;
+        for (org.objectweb.asm.tree.MethodNode gm : g.methods) {
+            if (!gm.name.equals(m[1]) || m[2] != null && !gm.desc.startsWith(m[2])) continue;
+            if (ats.isEmpty()) { n++; continue; }
+            for (org.objectweb.asm.tree.AnnotationNode at : ats) { int c = at_spots(gm, at, ref); if (c < 0) return -1; n += c; }
+        }
+        return n;
+    }
+    static int at_spots(org.objectweb.asm.tree.MethodNode gm, org.objectweb.asm.tree.AnnotationNode at, JsonObject ref) {
+        String val = "", tgt = null; int ord = -1, op = -1;
+        if (at.values != null) for (int i = 0; i + 1 < at.values.size(); i += 2) {
+            String k = String.valueOf(at.values.get(i)); Object v = at.values.get(i + 1);
+            if (k.equals("value")) val = String.valueOf(v);
+            else if (k.equals("target")) tgt = String.valueOf(v);
+            else if (k.equals("ordinal") && v instanceof Integer) ord = (Integer) v;
+            else if (k.equals("opcode") && v instanceof Integer) op = (Integer) v;
+            else if (k.equals("slice") && !String.valueOf(v).isEmpty() || k.equals("desc") || k.equals("args")) return -1;
+        }
+        if (val.equals("HEAD") || val.equals("TAIL") || val.equals("RETURN")) return 1;
+        boolean inv = val.equals("INVOKE") || val.equals("INVOKE_ASSIGN"), fld = val.equals("FIELD");
+        if (!inv && !fld || tgt == null) return -1;
+        String[] m = member(refd(ref, tgt));
+        if (m == null) return -1;
+        int n = 0;
+        for (org.objectweb.asm.tree.AbstractInsnNode in : gm.instructions) {
+            if (op >= 0 && in.getOpcode() != op) continue;
+            String o, nm, d;
+            if (inv && in instanceof org.objectweb.asm.tree.MethodInsnNode) { org.objectweb.asm.tree.MethodInsnNode x = (org.objectweb.asm.tree.MethodInsnNode) in; o = x.owner; nm = x.name; d = x.desc; }
+            else if (fld && in instanceof org.objectweb.asm.tree.FieldInsnNode) { org.objectweb.asm.tree.FieldInsnNode x = (org.objectweb.asm.tree.FieldInsnNode) in; o = x.owner; nm = x.name; d = x.desc; }
+            else continue;
+            if (nm.equals(m[1]) && (m[0] == null || m[0].equals(o)) && (m[2] == null || m[2].equals(d))) n++;
+        }
+        return ord >= 0 ? (n > ord ? 1 : 0) : n;
     }
 
     static int missing_statics(byte[] jar) {

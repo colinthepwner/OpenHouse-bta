@@ -118,16 +118,22 @@ public final class GapReport {
     }
 
     static final Map<String, String> MOD_OF = new java.util.HashMap<>();
+    static boolean noted(File j) { return new File(j.getPath() + ".oh7").isFile() || new File(j.getPath() + ".oh8").isFile(); }
     static String mod_of_class(String cls) {
         if (cls == null || cls.isEmpty()) return null;
         if (MOD_OF.containsKey(cls)) return MOD_OF.get(cls);
         String path = cls.replace('.', '/') + ".class", tail = "/" + cls + ".class";
         String found = null;
         File[] js = CrashReports.mods().listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".jar"));
+
+        boolean notes = js != null && java.util.Arrays.stream(js).anyMatch(GapReport::noted);
         if (js != null) for (File j : js) {
+            if (notes && !noted(j)) continue;
             try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) {
-                boolean has = z.getEntry(path) != null || (!cls.contains(".") && z.stream().anyMatch(e -> e.getName().endsWith(tail)));
-                if (has) { found = mod_version_of(z, j); break; }
+                boolean exact = z.getEntry(path) != null;
+                if (!exact && (cls.contains(".") || z.stream().noneMatch(e -> e.getName().endsWith(tail)))) continue;
+                found = found == null || exact ? mod_version_of(z, j) : found + " or " + mod_version_of(z, j);
+                if (exact || !notes) break;
             } catch (Exception ignored) { }
         }
         MOD_OF.put(cls, found);

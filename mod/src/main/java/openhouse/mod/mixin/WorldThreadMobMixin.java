@@ -29,8 +29,8 @@ public abstract class WorldThreadMobMixin {
     private void openhouse$wt_te(TileEntity te, Operation<Void> op) { WorldThread.enter(te); op.call(te); WorldThread.leave(te); }
 
     @ModifyExpressionValue(method = "*", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/core/world/World;entityBuffer:Ljava/util/List;"))
-    private List<Entity> openhouse$wt_buf(List<Entity> l) { return WorldThread.here() ? WorldThread.buf : l; }
+    private List<Entity> openhouse$wt_buf(List<Entity> l) { return WorldThread.here() ? WorldThread.buf() : l; }
     @SuppressWarnings({"unchecked", "rawtypes"})
     @ModifyExpressionValue(method = "*", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/core/world/World;collidingBoundingBoxes:Ljava/util/List;"))
-    private List openhouse$wt_boxes(List l) { return WorldThread.here() ? WorldThread.boxes : l; }
+    private List openhouse$wt_boxes(List l) { return WorldThread.here() ? WorldThread.boxes() : l; }
 }

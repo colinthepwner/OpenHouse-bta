@@ -22,6 +22,9 @@ public final class WorldThread {
     static final ConcurrentLinkedQueue<Runnable> later = new ConcurrentLinkedQueue<>();
     public static final ReentrantLock light = new ReentrantLock();
     static volatile Thread thread;
+    public static volatile Thread side;
+    static volatile boolean want;
+    public static long hot;
     static volatile Future<?> job;
     static volatile World on;
     static volatile boolean hurry;
@@ -45,11 +48,15 @@ public final class WorldThread {
     public static volatile Object cur;
     static final ArrayDeque<Object> cur_up = new ArrayDeque<>();
     static Entity root, player, cam;
-    public static final List<Entity> buf = new ArrayList<>();
-    public static final List<Object> boxes = new ArrayList<>();
+    static final List<Entity> buf = new ArrayList<>();
+    static final List<Object> boxes = new ArrayList<>();
+
+    public static List<Entity> buf() { return Deco.mine() ? Deco.buf : buf; }
+    public static List<Object> boxes() { return Deco.mine() ? Deco.boxes : boxes; }
     public static long pass_ns;
 
-    public static boolean here() { return Thread.currentThread() == thread; }
+    public static boolean here() { Thread c = Thread.currentThread(); return c == thread || c == side; }
+    static Thread mover() { Thread s = side; return s != null ? s : thread; }
     public static boolean busy() { Future<?> f = job; return f != null && !f.isDone(); }
 
     public static boolean on(World w) { return w != null && w == on; }
@@ -65,12 +72,15 @@ public final class WorldThread {
 
     public static void later(Runnable r) { queued++; later.add(r); }
 
+    static long tick_at;
     public static boolean owe(World w) {
-        beat = System.nanoTime();
+        beat = tick_at = System.nanoTime();
         if (w == null || w != on) { owed = 0; return false; }
         if (!ticking && owed == 0) return false;
 
         if (ticking && !stuck && System.nanoTime() - job_at > STUCK_NS) stuck();
+        want = true;
+        if (owed == 0) held_at = System.nanoTime();
         if (owed < OWE_MAX) { owed++; deferred++; }
         return true;
     }
@@ -80,7 +90,7 @@ public final class WorldThread {
     static boolean stuck;
     static void stuck() {
         stuck = true;
-        Thread t = thread;
+        Thread t = mover();
         Throwable where = new Throwable("the world thread is here");
         if (t != null) where.setStackTrace(t.getStackTrace());
         OpenHouseMod.LOG.warn("single player: the world tick has been going 10 s", where);
@@ -117,7 +127,7 @@ public final class WorldThread {
         return st.length == 0 || !st[0].isNativeMethod();
     }
     static void froze() {
-        Thread g = game, t = thread;
+        Thread g = game, t = mover();
         Throwable where = new Throwable("the game thread is here");
         if (g != null) where.setStackTrace(g.getStackTrace());
         if (t != null) { Throwable w = new Throwable("the world thread is here"); w.setStackTrace(t.getStackTrace()); where.initCause(w); }
@@ -128,10 +138,21 @@ public final class WorldThread {
     public static boolean pay(World w) {
         if (w == null || w != on) { owed = 0; return false; }
         if (owed == 0 || ticking) return false;
+        if (held_at != 0) {
+            long h = System.nanoTime() - held_at;
+            held_at = 0;
+            if (h > held_max) held_max = h;
+            held_hist[h < 5_000_000L ? 0 : h < 10_000_000L ? 1 : h < 25_000_000L ? 2 : h < 50_000_000L ? 3 : 4]++;
+        }
         owed--;
+        tick_at = System.nanoTime();
         return true;
     }
     public static long deferred;
+
+    static long held_at;
+    public static long held_max;
+    public static final int[] held_hist = new int[5];
     static long d0;
     public static void soon(Runnable r) { soon.add(r); }
     public static void drain_soon() {
@@ -256,10 +277,20 @@ public final class WorldThread {
         publish(w);
         passing = p;
         ticking = true;
+        want = false;
+        hot++;
         job_at = System.nanoTime();
+
+        net.minecraft.core.Timer tm = Minecraft.getMinecraft().timer;
+
+        long due = owed > 0 ? job_at : tick_at + (long) ((1F - tm.ticks) * 1e9 / Math.max(1F, tm.ticksPerSecond));
         job = exec.submit(() -> {
             long t0 = System.nanoTime();
-            try { if (p) pass(w); tick.run(); } finally { ticking = false; }
+            try {
+                if (p) pass(w); tick.run();
+                if (System.nanoTime() > due) Deco.late[0]++;
+                Deco.run(w, due);
+            } finally { ticking = false; }
 
             while (!hurry && System.nanoTime() - t0 < LIGHT_NS && w.updatingLighting()) if (light.hasQueuedThreads()) Thread.yield();
         });
@@ -290,15 +321,25 @@ public final class WorldThread {
     }
 
     static void gave_up(Throwable t) {
+        World was = on;
         gave_up = on;
         on = null;
         passing = false;
+        try { Deco.drop(was); } catch (Throwable e) { OpenHouseMod.LOG.warn("single player: a decoration left half done threw", e); }
         OpenHouseMod.LOG.warn("single player: the world tick hit something on its own thread, so this world ticks on the game thread from here on", t);
         OptGuard.threw(t);
     }
 
+    static String state(World w, List<String> st) {
+        if (w != on) return "the world ticks on the game thread";
+        Thread t = mover();
+        if (ticking && st != null && t != null) for (StackTraceElement e : t.getStackTrace()) st.add("\tat " + e);
+        return (ticking ? "the world tick has been going " + (System.nanoTime() - job_at) / 1_000_000L + " ms on its own thread" : "the world thread is idle") + ", " + owed + " ticks owed";
+    }
+
     public static void left() {
         await();
+        try { Deco.drop(on); } catch (Throwable e) { OpenHouseMod.LOG.warn("single player: a decoration left half done threw", e); }
         if (on != null && jobs > j0) OpenHouseMod.LOG.info(String.format("single player: %d world ticks on its own thread, the game waited %.2f ms a tick on average, %d ticks drawn past", jobs - j0, (waited_ns - w0) / 1e6 / (jobs - j0), deferred - d0));
         if (on != null) OptGuard.left();
         on = null;

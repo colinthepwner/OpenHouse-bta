@@ -60,7 +60,7 @@ public abstract class WorldThreadMcMixin {
     }
 
     @Inject(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;updateCameraAndRender(F)V"))
-    private void openhouse$wt_soon(CallbackInfo ci) { WorldThread.drain_soon(); }
+    private void openhouse$wt_soon(CallbackInfo ci) { WorldThread.drain_soon(); openhouse.mod.Held.frame((Minecraft) (Object) this); }
 
     @Inject(method = "changeWorld(Lnet/minecraft/client/world/WorldClient;Ljava/lang/String;Lnet/minecraft/core/entity/player/Player;)V", at = @At("HEAD"))
     private void openhouse$wt_change(CallbackInfo ci) { WorldThread.left(); }

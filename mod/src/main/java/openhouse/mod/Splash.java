@@ -35,6 +35,7 @@ public final class Splash {
     static final int BG = 0xFFFFFF, TXT = 0x5E504A, BAR = 0xF37536, EDGE = 0xD9C7B5, TRACK = 0xF5EEE7;
 
     static int iw, ih;
+    static final boolean wide = openhouse.gate.Face.rube();
     static int[] col;
     static final List<Shard> shards = new ArrayList<>();
     static int launched;
@@ -166,7 +167,7 @@ public final class Splash {
 
     static void init(Minecraft mc) throws Exception {
         BufferedImage im;
-        try (InputStream in = Splash.class.getResourceAsStream("/assets/openhouse/gui/splash_icon.png")) { im = javax.imageio.ImageIO.read(in); }
+        try (InputStream in = Splash.class.getResourceAsStream(wide ? Rube.LOGO : "/assets/openhouse/gui/splash_icon.png")) { im = javax.imageio.ImageIO.read(in); }
         iw = im.getWidth(); ih = im.getHeight();
         col = new int[iw * ih];
         for (int y = 0; y < ih; y++) for (int x = 0; x < iw; x++) {
@@ -302,7 +303,7 @@ public final class Splash {
         int W = mc.gameWindow.getWidthPixels(), H = mc.gameWindow.getHeightPixels();
         if (W <= 0 || H <= 0) return;
         int ui = Math.max(1, Math.min(W / 320, H / 240));
-        int px = Math.max(2, (int) (Math.min(W, H) * 0.42f / Math.max(iw, ih)));
+        int px = Math.max(2, wide ? (int) Math.min(W * 0.46f / iw, H * 0.42f / ih) : (int) (Math.min(W, H) * 0.42f / Math.max(iw, ih)));
         float ox = Math.round((W - iw * px) / 2f), oy = Math.round(H * 0.42f - ih * px / 2f);
 
         long el = now - t_start;
@@ -328,7 +329,7 @@ public final class Splash {
             if (sounds) {
 
                 long land = s.at + FLY;
-                if (land > now - 150) Plink.plink(s.xs.length, land);
+                if (land > now - 150) Plink.plink(s.xs.length / ShardCut.big, land);
                 if (launched == n_all && !dinged) { dinged = true; Plink.chime(Plink.DONE, Math.max(land, now) + 150); }
             }
         }

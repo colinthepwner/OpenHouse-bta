@@ -7,7 +7,8 @@ public final class OptimizeOption extends OptionBoolean {
     public static final boolean SHOWN = true;
 
     private OptimizeOption() {
-        super("openhouse.optimize", OpenHouseMod.opt_on());
+
+        super(openhouse.gate.Face.rube() ? "openhouse.threaded" : "openhouse.optimize", OpenHouseMod.opt_on());
     }
 
     @Override
