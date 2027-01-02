@@ -16,6 +16,7 @@ import java.util.Map;
 public class ForgeHooksClient {
     static final List<IHighlightHandler> highlighters = new ArrayList<>();
     static final Map<Integer, ICustomItemRenderer> item_renderers = new HashMap<>();
+    static { ForgeHooks.on_renum.add((old, now) -> { ICustomItemRenderer r = item_renderers.remove(old); if (r != null) item_renderers.put(now, r); }); }
     static int pass = -1;
 
     public static String bound;

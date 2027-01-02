@@ -92,6 +92,7 @@ public final class Speed {
     static Properties file() {
         Properties p = new Properties();
         try {
+            Adopt.run();
             File f = new File(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toFile(), "openhouse/openhouse.properties");
             if (f.isFile()) try (Reader r = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) { p.load(r); }
         } catch (Throwable t) { }

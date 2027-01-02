@@ -24,7 +24,8 @@ public final class Numbers {
     public static Map<String, int[]> table() {
         Map<String, int[]> t = new java.util.TreeMap<>();
         for (Block<?> b : Blocks.blocksList) if (b != null && ours(b.namespaceId())) t.put(b.namespaceId().toString(), new int[] { b.id(), Beta.to_beta(b.id()) });
-        for (Item i : Item.itemsList) if (i != null && ours(i.namespaceID)) t.putIfAbsent(i.namespaceID.toString(), new int[] { i.id, Beta.item_to_beta(i.id) });
+
+        for (Item i : Item.itemsList) if (i != null && ours(i.namespaceID)) t.putIfAbsent(i.namespaceID.toString(), new int[] { i.id, i instanceof openhouse.mod.beta.game.Item && ((openhouse.mod.beta.game.Item) i).lost > 0 ? ((openhouse.mod.beta.game.Item) i).lost : Beta.item_to_beta(i.id) });
         return t;
     }
     static boolean ours(Object key) { return key != null && key.toString().startsWith("beta_"); }

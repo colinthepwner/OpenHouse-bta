@@ -91,7 +91,8 @@ public final class BetaItemModels {
         }
 
         boolean cube() { return cube != null && cube.shouldItemRender3d() || forge() != null; }
-        ICustomItemRenderer forge() { return ForgeHooksClient.item_renderer(num); }
+        int num() { return it != null ? it.shiftedIndex : num; }
+        ICustomItemRenderer forge() { return ForgeHooksClient.item_renderer(num()); }
         @Override public DisplayPos getDisplayPos(String id) { return !cube() ? super.getDisplayPos(id) : cube == null && id.equals("gui") ? Pose.SLOT : (cube != null ? cube : BlockModelDispatcher.getInstance().getDispatch(Blocks.STONE)).getItemDisplayPos(id); }
 
         void solid(TessellatorGeneral t, ItemStack s, byte light) {
@@ -99,7 +100,7 @@ public final class BetaItemModels {
             if (r == null) { cube.renderStandalone(t, s.getMetadata(), light); return; }
             int col = GLRenderer.getColor(), n = GL11.deep();
             Object[] was = Brush.open(Brush.ITEM, t, light);
-            try { Brush.home(it); r.renderInventory(BetaModels.rb, num, openhouse.mod.beta.SItemStack.get_itemDamage(s)); }
+            try { Brush.home(it); r.renderInventory(BetaModels.rb, num(), openhouse.mod.beta.SItemStack.get_itemDamage(s)); }
             catch (Throwable e) { Beta.log_once("drawing " + item + " as an item: " + e + BetaModels.at(e)); }
             finally { Brush.close(was); GL11.back_to(n); BetaModels.reset(BetaModels.rb); GLRenderer.setColor1i(col); }
         }

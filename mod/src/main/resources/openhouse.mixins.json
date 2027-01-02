@@ -64,6 +64,7 @@
     "server.MobTrackMixin",
     "server.MobTrackEntryMixin",
     "server.MobLookMixin",
+    "server.GoneDataMixin",
     "server.MobTargetAfkMixin",
     "server.ChatSpamMixin",
     "server.PlayerListBoxMixin",

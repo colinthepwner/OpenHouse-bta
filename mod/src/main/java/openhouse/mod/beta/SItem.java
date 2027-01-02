@@ -22,6 +22,8 @@ public final class SItem {
     static final java.util.Map<Integer, Item> WAS = new java.util.HashMap<>();
     public static final java.util.Map<Item, Item> INSTEAD = new java.util.IdentityHashMap<>();
     public static void was(int beta, Item van) { WAS.putIfAbsent(beta, van); }
+
+    public static synchronized boolean just_his(int beta, Item it) { return !WAS.containsKey(beta) && (list == null || beta < 0 || beta >= list.length || list[beta] == it); }
     public static void set_static(Item it) {
         Item v = it instanceof openhouse.mod.beta.game.Item ? WAS.get(((openhouse.mod.beta.game.Item) it).shiftedIndex) : null;
         if (v != null) INSTEAD.put(v, it);

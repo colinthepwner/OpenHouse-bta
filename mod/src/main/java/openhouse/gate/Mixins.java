@@ -13,6 +13,7 @@ public final class Mixins implements IMixinConfigPlugin {
     static boolean handler;
     @Override public void onLoad(String pkg) {
         if (Gate.off()) { mine = false; return; }
+        Adopt.run();
 
         if (!handler) { handler = true; try { org.spongepowered.asm.mixin.Mixins.registerErrorHandlerClass("openhouse.gate.MixinErrors"); } catch (Throwable ignored) { } }
         MixinPrecheck.run();

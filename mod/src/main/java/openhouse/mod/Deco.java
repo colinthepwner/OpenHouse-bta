@@ -50,8 +50,6 @@ public final class Deco {
     public static boolean off;
     static volatile boolean rescued;
     static boolean mx_dead;
-    public static final List<Entity> buf = new ArrayList<>();
-    public static final List<Object> boxes = new ArrayList<>();
     public static long slices, stops, made, dirty, rescues;
     static volatile boolean waiting;
     static volatile long parked;

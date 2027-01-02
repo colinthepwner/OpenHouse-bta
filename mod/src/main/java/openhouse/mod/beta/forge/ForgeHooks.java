@@ -61,6 +61,13 @@ public class ForgeHooks {
     static HashSet<List<Object>> toolEffectiveness = new HashSet<>();
     static boolean tools;
 
+    public static final List<java.util.function.BiConsumer<Integer, Integer>> on_renum = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void renum(int old, int now) {
+        List<Object> c = toolClasses.remove(old);
+        if (c != null) toolClasses.put(now, c);
+        for (java.util.function.BiConsumer<Integer, Integer> f : on_renum) f.accept(old, now);
+    }
+
     static List<Object> cls(ItemStack s) { return s == null ? null : toolClasses.get(SItemStack.get_itemID(s)); }
     static ItemStack held(Player p) { return p == null ? null : p.inventory.getCurrentItem(); }
 

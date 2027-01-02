@@ -11,6 +11,7 @@ import openhouse.mod.beta.Beta;
 
 public class Item extends net.minecraft.core.item.Item {
     public int shiftedIndex;
+    public int lost;
     public int iconIndex;
     public boolean bFull3D, hasSubtypes;
     public int max_dmg;
@@ -59,13 +60,24 @@ public class Item extends net.minecraft.core.item.Item {
     static int make_id(int beta, String tag) {
         if (beta < 256 || beta >= 32000) throw new IllegalArgumentException("Item id " + beta + " is outside beta's 256-31999");
         int t = Beta.item_to_bta(beta);
-        if (t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] instanceof Item)
-            Beta.log("item " + beta + " of " + Beta.mod + ": " + ((Item) net.minecraft.core.item.Item.itemsList[t]).itemName + " had that number too");
-        else if (t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] != null)
+        Item had = t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] instanceof Item ? (Item) net.minecraft.core.item.Item.itemsList[t] : null;
+        if (had == null && t > 0 && t < net.minecraft.core.item.Item.itemsList.length && net.minecraft.core.item.Item.itemsList[t] != null)
             { openhouse.mod.beta.SItem.was(beta, net.minecraft.core.item.Item.itemsList[t]); Beta.log("item " + beta + " of " + Beta.mod + " takes a beta number a vanilla item has (" + net.minecraft.core.item.Item.itemsList[t].getKey() + ")"); }
         boolean[] taken = new boolean[net.minecraft.core.item.Item.itemsList.length];
         for (int i = 0; i < taken.length; i++) taken[i] = net.minecraft.core.item.Item.itemsList[i] != null || i < 20000;
-        return Beta.bta_id("item", "beta_" + Beta.mod + ":" + tag, 20000, taken.length, taken);
+        int id = Beta.bta_id("item", "beta_" + Beta.mod + ":" + tag, 20000, taken.length, taken);
+        if (had != null) {
+
+            int n = had.shiftedIndex == beta && openhouse.mod.beta.SItem.just_his(beta, had) ? Beta.moved_item(had.namespaceID.toString()) : 0;
+            if (n > 0) {
+                if (had.lost == 0) had.lost = beta;
+                had.shiftedIndex = n;
+                Beta.own_item(n, had.id); openhouse.mod.beta.SItem.put(n, had);
+                openhouse.mod.beta.forge.ForgeHooks.renum(beta, n);
+            }
+            Beta.log("item " + beta + " of " + Beta.mod + ": " + had.itemName + " had that number too" + (n > 0 ? ", it's " + n + " now" : ""));
+        }
+        return id;
     }
 
     public Item setIconIndex(int i) { iconIndex = i; return this; }

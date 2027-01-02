@@ -1,7 +1,7 @@
 package openhouse.mod;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
@@ -48,11 +48,15 @@ public final class WorldThread {
     public static volatile Object cur;
     static final ArrayDeque<Object> cur_up = new ArrayDeque<>();
     static Entity root, player, cam;
-    static final List<Entity> buf = new ArrayList<>();
-    static final List<Object> boxes = new ArrayList<>();
 
-    public static List<Entity> buf() { return Deco.mine() ? Deco.buf : buf; }
-    public static List<Object> boxes() { return Deco.mine() ? Deco.boxes : boxes; }
+    static final class Own {
+        static final Own tick = new Own(), deco = new Own();
+        final List<Entity> buf = new ObjectArrayList<>();
+        final List<Object> boxes = new ObjectArrayList<>();
+    }
+    static Own own() { return Deco.mine() ? Own.deco : Own.tick; }
+    public static List<Entity> buf() { return own().buf; }
+    public static List<Object> boxes() { return own().boxes; }
     public static long pass_ns;
 
     public static boolean here() { Thread c = Thread.currentThread(); return c == thread || c == side; }

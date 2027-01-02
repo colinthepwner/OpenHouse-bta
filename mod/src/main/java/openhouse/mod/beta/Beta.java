@@ -272,5 +272,25 @@ public final class Beta {
 
     public static boolean beta_block_free(int id) { return id > 0 && id < NB && b2t[id] < 0; }
 
+    static boolean item_num_free(int n) { return n >= 256 && n < NI && i2t[n] < 0 && (n >= t2i.length || Item.itemsList[n] == null || t2i[n] >= 0); }
+    public static synchronized int moved_item(String key) {
+        Properties p = ids();
+        String k = "moved.item." + key, v = p.getProperty(k);
+        if (v != null) try {
+            int n = Integer.parseInt(v.trim());
+            if (item_num_free(n)) return n;
+        } catch (NumberFormatException ignored) { }
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (String o : p.stringPropertyNames()) if (o.startsWith("moved.item.") && !o.equals(k)) used.add(p.getProperty(o).trim());
+        int lo = 28000, at = Math.floorMod(k.hashCode(), NI - lo);
+        for (int i = 0; i < NI - 256; i++) {
+            int n = i < NI - lo ? lo + (at + i) % (NI - lo) : NI - 1 - i;
+            if (!item_num_free(n) || used.contains(Integer.toString(n))) continue;
+            p.setProperty(k, Integer.toString(n)); save();
+            return n;
+        }
+        return 0;
+    }
+
     public static Block<?> bta_block(int id) { return id > 0 && id < Blocks.blocksList.length ? Blocks.blocksList[id] : null; }
 }
