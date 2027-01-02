@@ -4040,7 +4040,7 @@ V K ()V net/minecraft/core/entity/monster/MobSlime remove ()V 17 c2d98569:0,4cff
 V b (Lgs;)V net/minecraft/core/entity/monster/MobSlime playerTouch (Lnet/minecraft/core/entity/player/Player;)V 7 c2d98569:0,6ef8f399:1,371500ac:2,66ffb8a0:3,a7a91aa6,2d68ba96:5,b6bf2a52:6
 V j_ ()Ljava/lang/String; net/minecraft/core/entity/monster/MobSlime getHurtSound ()Ljava/lang/String; 1 cdfde0c:0
 V i ()Ljava/lang/String; net/minecraft/core/entity/monster/MobSlime getDeathSound ()Ljava/lang/String; 1 cdfde0c:0
-V j ()I net/minecraft/core/entity/monster/MobSlime getMaxHealth ()I 1 aa904390:0,b9eba77e,540cff01
+V j ()I - - - 0 aa904390,b9eba77e,540cff01
 V d ()Z net/minecraft/core/entity/monster/MobSlime canSpawnHere ()Z 8 96fa6ef9:0,aa904390,4dd0bece,804416af,835ef4b7:3,f0a3ba2e,b19b5130:4,540cff01:6
 V k ()F net/minecraft/core/entity/monster/MobSlime getSoundVolume ()F 1 ec008f68:0
 K ux net/minecraft/core/net/packet/PacketSetEntityData

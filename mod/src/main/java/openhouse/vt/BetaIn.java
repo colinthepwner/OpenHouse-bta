@@ -510,7 +510,7 @@ public final class BetaIn {
     String sup(ClassNode c) { Map<String, String> u = of(c.name).up; return u.containsKey(c.name) ? u.get(c.name) : c.superName; }
     final ClassNode gaps;
     final Set<String> gap_names = new HashSet<>();
-    final List<String> said = new ArrayList<>(), pops = new ArrayList<>();
+    final List<String> said = new ArrayList<>(), pops = new ArrayList<>(), drops = new ArrayList<>();
     int n_gap;
 
     BetaIn(String id, Consumer<String> log) {
@@ -677,6 +677,11 @@ public final class BetaIn {
         BetaBlast.look(os);
         BetaTurn.look(pkg, os, out);
         BetaSeen.look(pkg, os, out);
+        if (!drops.isEmpty()) {
+            StringBuilder p = new StringBuilder();
+            for (String s : drops) { String[] t = s.split(" "); p.append(t[0]).append(' ').append(cls(t[1]).replace('/', '.')).append(' ').append(t[2]).append(' ').append(t[3].replace('/', '.')).append('\n'); }
+            out.put(pkg + "drops.txt", p.toString().getBytes(StandardCharsets.UTF_8));
+        }
         if (!pops.isEmpty()) {
             StringBuilder p = new StringBuilder();
             for (String s : pops) p.append(s, 0, s.indexOf(' ') + 1).append(cls(s.substring(s.indexOf(' ') + 1)).replace('/', '.')).append('\n');

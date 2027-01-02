@@ -9371,7 +9371,7 @@ M uw K ()V setEntityDead - - - none
 M uw b (Lgs;)V onCollideWithPlayer net/minecraft/core/entity/monster/MobSlime playerTouch (Lnet/minecraft/core/entity/player/Player;)V ren
 M uw j_ ()Ljava/lang/String; getHurtSound net/minecraft/core/entity/monster/MobSlime getHurtSound ()Ljava/lang/String; ren
 M uw i ()Ljava/lang/String; getDeathSound net/minecraft/core/entity/monster/MobSlime getDeathSound ()Ljava/lang/String; ren
-M uw j ()I getDropItemId net/minecraft/core/entity/monster/MobSlime getMaxHealth ()I shape
+M uw j ()I getDropItemId - - - none
 M uw d ()Z getCanSpawnHere net/minecraft/core/entity/monster/MobSlime canSpawnHere ()Z ren
 M uw k ()F getSoundVolume net/minecraft/core/entity/monster/MobSlime getSoundVolume ()F ren
 F uw a F field_1951 - - - none
@@ -9937,7 +9937,7 @@ M ww a (Lnu;)V readEntityFromNBT net/minecraft/core/entity/animal/MobChicken rea
 M ww g ()Ljava/lang/String; getLivingSound net/minecraft/core/entity/animal/MobChicken getLivingSound ()Ljava/lang/String; ren
 M ww j_ ()Ljava/lang/String; getHurtSound net/minecraft/core/entity/animal/MobChicken getHurtSound ()Ljava/lang/String; ren
 M ww i ()Ljava/lang/String; getDeathSound net/minecraft/core/entity/animal/MobChicken getDeathSound ()Ljava/lang/String; ren
-M ww j ()I getDropItemId net/minecraft/core/entity/animal/MobChicken getMaxHealth ()I shape
+M ww j ()I getDropItemId - - - none
 F ww a Z field_2159 - - - none
 F ww b F field_2160 - - - none
 F ww c F destPos - - - none

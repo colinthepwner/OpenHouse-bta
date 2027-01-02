@@ -12,8 +12,6 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -79,7 +77,7 @@ public final class HalpLibeKeeper {
     }
 
     static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;", SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
-    static int misfits(byte[] jar) {
+    static synchronized int misfits(byte[] jar) {
         java.util.Map<String, byte[]> files = new java.util.HashMap<>();
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) if (!e.isDirectory()) files.put(e.getName(), z.readAllBytes());
@@ -91,6 +89,7 @@ public final class HalpLibeKeeper {
             JsonObject m = JsonParser.parseString(new String(files.get("fabric.mod.json"), StandardCharsets.UTF_8)).getAsJsonObject();
             if (m.has("mixins")) for (JsonElement ce : m.getAsJsonArray("mixins")) {
                 String cfg = ce.isJsonObject() ? str(ce.getAsJsonObject(), "config") : ce.getAsString();
+                if (ce.isJsonObject() && "server".equals(str(ce.getAsJsonObject(), "environment"))) continue;
                 byte[] cb = cfg == null ? null : files.get(cfg);
                 if (cb == null) continue;
                 JsonObject c = JsonParser.parseString(new String(cb, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -98,7 +97,8 @@ public final class HalpLibeKeeper {
                 int req = 0; JsonObject ref = null;
                 try { req = c.getAsJsonObject("injectors").get("defaultRequire").getAsInt(); } catch (Exception ignored) { }
                 try { ref = JsonParser.parseString(new String(files.get(str(c, "refmap")), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("mappings"); } catch (Exception ignored) { }
-                for (String k : new String[] { "mixins", "client", "server" }) if (c.has(k) && pkg != null)
+
+                for (String k : new String[] { "mixins", "client" }) if (c.has(k) && pkg != null)
                     for (JsonElement n : c.getAsJsonArray(k)) {
                         String mn = (pkg + "." + n.getAsString()).replace('.', '/');
                         mix.add(mn); req_of.put(mn, req);
@@ -233,7 +233,7 @@ public final class HalpLibeKeeper {
         return ord >= 0 ? (n > ord ? 1 : 0) : n;
     }
 
-    static int missing_statics(byte[] jar) {
+    static synchronized int missing_statics(byte[] jar) {
         int bad = 0;
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
@@ -480,16 +480,8 @@ public final class HalpLibeKeeper {
     }
     static String str(JsonObject o, String k) { JsonElement e = o == null ? null : o.get(k); return e == null || e.isJsonNull() ? null : e.getAsString(); }
     static byte[] get(String url, int cap) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(4000);
-        c.setReadTimeout(10000);
-        c.setRequestProperty("User-Agent", "openhouse/" + openhouse.Version.VERSION);
-        if (c.getResponseCode() != 200) throw new IOException(url + ": HTTP " + c.getResponseCode());
-        try (InputStream in = c.getInputStream()) {
-            byte[] b = in.readNBytes(cap + 1);
-            if (b.length > cap) throw new IOException(url + ": too big");
-            return b;
-        }
+        try { return openhouse.vt.Small.get(url, cap, "openhouse/" + openhouse.Version.VERSION, 30000); }
+        catch (openhouse.vt.Small.No | openhouse.vt.Small.Big e) { throw new IOException(url + ": " + e.getMessage()); }
     }
     static String sha512(byte[] b) {
         try {

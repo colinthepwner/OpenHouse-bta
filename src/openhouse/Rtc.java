@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
@@ -322,24 +323,70 @@ public final class Rtc {
         File f = new File(dir, name);
         if (f.isFile() && want != null && want.equals(sha256(f))) return f;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
+
+        File busy = new File(dir, name + ".busy");
+        java.nio.channels.FileLock k = null;
+        try (RandomAccessFile l = new RandomAccessFile(busy, "rw")) {
+            try { k = want == null ? null : l.getChannel().tryLock(); } catch (IOException e) { }
+            if (k != null) return fetch(new File(dir, name + ".part"), true, f, url, name, want, what, status);
+            File own = File.createTempFile(name + ".", ".part", dir);
+            try { return fetch(own, false, f, url, name, want, what, status); } finally { own.delete(); }
+        } finally { if (k != null || File.separatorChar == '\\') busy.delete(); }
+    }
+
+    private static File fetch(File tmp, boolean keep, File f, String url, String name, String want, String what, Consumer<String> status) throws IOException {
         status.accept("Downloading " + what + " (only once)...");
-        File tmp = new File(dir, name + ".part");
+        boolean kept = tmp.length() > 0;
+        for (int go = 0, dry = 0; ; go++) {
+            long was = tmp.length();
+            try { pull(url, name, tmp, want != null, go < 5 ? 3000 : 15000, what, status); break; }
+            catch (IOException e) {
+                dry = tmp.length() > was ? 0 : dry + 1;
+                if (want == null || go >= 30 || dry >= 2) throw new IOException(e.getMessage() != null && e.getMessage().startsWith("can't download") ? e.getMessage() : "can't download " + what + " (" + e.getMessage() + ")", e);
+            }
+        }
+        String got = sha256(tmp);
+        if (want != null && !want.equals(got)) {
+            tmp.delete();
+            if (kept && !tmp.exists()) return fetch(tmp, keep, f, url, name, want, what, status);
+            throw new IOException(name + " didn't match its expected checksum, not using it");
+        }
+
+        if (want != null && f.isFile() && want.equals(sha256(f))) { tmp.delete(); return f; }
+        if (f.exists()) f.delete();
+        if (!tmp.renameTo(f)) throw new IOException("can't move " + tmp + " to " + f);
+        return f;
+    }
+
+    public static void whole(HttpURLConnection c, long got) throws IOException {
+        if (got < c.getContentLengthLong()) throw new IOException("the connection dropped");
+    }
+    private static void pull(String url, String name, File tmp, boolean more, int look, String what, Consumer<String> status) throws IOException {
+        long got = more ? tmp.length() : 0;
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
-        c.setReadTimeout(60000);
+        c.setReadTimeout(more ? 15000 : 60000);
         c.setRequestProperty("User-Agent", "openhouse");
-        int code;
-        try { code = c.getResponseCode(); } catch (IOException e) { throw new IOException("can't download " + what + " (" + e.getMessage() + ")", e); }
-        if (code != 200) throw new IOException("can't download " + what + ": HTTP " + code + " for " + name);
-        long total = c.getContentLengthLong();
-        try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(tmp)) {
+        if (got > 0) c.setRequestProperty("Range", "bytes=" + got + "-");
+        int code = c.getResponseCode();
+        if (code == 416 && got > 0) { c.disconnect(); return; }
+        if (code != 200 && code != 206) throw new IOException("can't download " + what + ": HTTP " + code + " for " + name);
+        if (code == 200) got = 0;
+        long len = c.getContentLengthLong(), total = len > 0 ? got + len : 0;
+        try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(tmp, got > 0)) {
             byte[] buf = new byte[65536];
-            long got = 0;
             int lastPct = -1;
             int n;
+            long at = System.nanoTime(), mark = got;
             while ((n = in.read(buf)) > 0) {
                 o.write(buf, 0, n);
                 got += n;
+
+                long now = System.nanoTime();
+                if (more && got < total && now - at > look * 1_000_000L) {
+                    if (got - mark < 50L * look) { c.disconnect(); throw new IOException("the connection was crawling at " + got * 100 / total + "%"); }
+                    at = now; mark = got;
+                }
                 if (total > 0) {
                     int pct = (int) (got * 100 / total);
 
@@ -347,14 +394,7 @@ public final class Rtc {
                 }
             }
         }
-        String got = sha256(tmp);
-        if (want != null && !want.equals(got)) {
-            tmp.delete();
-            throw new IOException(name + " didn't match its expected checksum, not using it");
-        }
-        if (f.exists()) f.delete();
-        if (!tmp.renameTo(f)) throw new IOException("can't move " + tmp + " to " + f);
-        return f;
+        if (total > 0 && got < total) throw new IOException("the connection dropped at " + got * 100 / total + "%");
     }
 
     public static String sha256(byte[] data) {

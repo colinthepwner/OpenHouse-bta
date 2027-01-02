@@ -3,8 +3,6 @@ package openhouse.mod;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -205,16 +203,7 @@ final class ServerHalp {
     }
 
     static byte[] get(String url, int cap) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(5000);
-        c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "openhouse/" + openhouse.Version.VERSION);
-        if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
-        try (InputStream in = c.getInputStream()) {
-            byte[] b = in.readNBytes(cap + 1);
-            if (b.length > cap) throw new IOException("too big");
-            return b;
-        }
+        return openhouse.vt.Small.get(url, cap, "openhouse/" + openhouse.Version.VERSION, 60000);
     }
     static String sha512(byte[] b) {
         try {

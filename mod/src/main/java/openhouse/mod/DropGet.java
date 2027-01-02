@@ -9,8 +9,6 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -122,7 +120,8 @@ final class DropGet {
         if (url == null || name == null || want == null || !url.startsWith(CDN) || !name.matches("[A-Za-z0-9._+()\\- ]{1,120}")) return false;
         now = "Getting " + name;
         byte[] jar;
-        try { jar = get(url, JAR_MAX); } catch (IOException e) { return false; }
+        try { jar = get(url, JAR_MAX); } catch (Offline e) { throw new Offline("The connection dropped while getting " + name + ". Try again.", e); }
+        catch (IOException e) { return false; }
         if (jar == null || !want.equalsIgnoreCase(hex(digest(jar, "SHA-512")))) return false;
         if (BetaFab.of(jar) || JavaFit.needs(jar) != 0) return false;
         Set<String> ids = new LinkedHashSet<>(), cls = new java.util.HashSet<>();
@@ -206,22 +205,24 @@ final class DropGet {
         return b == null ? null : parse(new String(b, StandardCharsets.UTF_8));
     }
 
+    static final class Offline extends IOException { Offline(String s, IOException e) { super(s, e); } }
+
     static byte[] get(String url, int cap) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "openhouse-rube");
-        int code = c.getResponseCode();
-        if (code == 404) return null;
-        if (code != 200) throw new IOException("Modrinth answered " + code);
-        try (InputStream in = c.getInputStream()) {
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) {
-                if (out.size() + n > cap) throw new IOException("that file is bigger than a mod should be");
-                out.write(buf, 0, n);
-            }
-            return out.toByteArray();
+        for (int go = 0; ; go++) {
+            try { return get_now(url, cap); }
+            catch (Told e) { throw e; }
+
+            catch (IOException e) { if (go >= 1 || !(e.getCause() instanceof openhouse.vt.Small.No)) throw new Offline("Couldn't reach Modrinth (" + e.getMessage() + "). Check your internet and try again.", e); }
+        }
+    }
+    private static final class Told extends IOException { Told(String s) { super(s); } }
+    private static byte[] get_now(String url, int cap) throws IOException {
+        try { return openhouse.vt.Small.get(url, cap, "openhouse-rube", 120000); }
+        catch (openhouse.vt.Small.Big e) { throw new Told("that file is bigger than a mod should be"); }
+        catch (openhouse.vt.Small.No e) {
+            if (e.code == 404) return null;
+            if (e.code == 429 || e.code >= 500) throw new IOException("it answered " + e.code, e);
+            throw new Told("Modrinth answered " + e.code);
         }
     }
 

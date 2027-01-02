@@ -182,10 +182,21 @@ public final class ModMenuKeeper {
         took_back(st, game);
         if (FabricLoader.getInstance().isModLoaded(ID) || here()) return;
         if (st.getProperty("put") != null) return;
+        if (game.equals(st.getProperty("none"))) return;
 
-        long now = System.currentTimeMillis(), was = 0;
-        try { was = Long.parseLong(st.getProperty("tried", "0")); } catch (NumberFormatException ignored) { }
-        if (game.equals(st.getProperty("none")) || now - was < 24 * 3600_000L && now >= was) return;
+        Thread th = new Thread(() -> put_in(st, game), "OpenHouse Mod Menu");
+        th.setDaemon(true);
+        th.start();
+        try { th.join(st.getProperty("slow") == null ? WAIT : 1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        if (!th.isAlive()) return;
+        late = true;
+        st.setProperty("slow", "1");
+        SortPre.save(state_file(), st);
+        LOG.info("Mod Menu is taking a while to download, starting without it");
+    }
+    static final long WAIT = Long.getLong("openhouse.modmenuwait", 8000);
+    private static volatile boolean late;
+    private static void put_in(Properties st, String game) {
         try {
             Object[] got = pick();
             if (got == null) {
@@ -198,12 +209,13 @@ public final class ModMenuKeeper {
             Files.write(tmp.toPath(), (byte[]) got[2]);
             Files.move(tmp.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             st.setProperty("put", (String) got[0]);
+            st.remove("slow");
             SortPre.save(state_file(), st);
             LOG.info("put Mod Menu {} in (the mod list: how each of your mods is doing shows there)", got[0]);
 
-            again = !HalpLibeKeeper.beta();
+            again = !late && !HalpLibeKeeper.beta();
         } catch (Throwable t) {
-            st.setProperty("tried", String.valueOf(now));
+            st.setProperty("slow", "1");
             SortPre.save(state_file(), st);
             LOG.info("couldn't put Mod Menu in this time: {}", t.toString());
         }

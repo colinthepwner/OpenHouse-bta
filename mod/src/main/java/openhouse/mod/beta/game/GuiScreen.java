@@ -70,7 +70,7 @@ public class GuiScreen extends Gui {
     }
     public void updateScreen() { }
     public void onGuiClosed() { }
-    public void drawDefaultBackground() { drawWorldBackground(0); }
+    public void drawDefaultBackground() { if (host == null || !host.has_back()) drawWorldBackground(0); }
     public void drawWorldBackground(int scroll) {
         if (mc.field_2804 != null) drawGradientRect(0, 0, width, height, 0xC0101010, 0xD0101010);
         else drawBackground(scroll);

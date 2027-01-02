@@ -19,7 +19,7 @@ public interface Beta_ {
             Minecraft mc = Minecraft.getMinecraft();
             GL11.back_to(deep);
             if (mc.currentScreen != s || what.equals("close")) return;
-            if (mc.thePlayer != null && s instanceof BetaContainerScreen) mc.thePlayer.closeScreen();
+            if (mc.thePlayer != null && s instanceof net.minecraft.client.gui.container.ScreenContainerAbstract) mc.thePlayer.closeScreen();
             else mc.displayScreen(null);
         }
         finally { ClientGuis.alone = was; }

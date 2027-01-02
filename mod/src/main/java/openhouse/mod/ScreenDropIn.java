@@ -95,9 +95,10 @@ public final class ScreenDropIn extends Screen {
                 }
             } catch (Throwable e) {
 
-                if (e instanceof DropIn.Lacking) OpenHouseMod.LOG.info("mods/{}: {}", DropIn.FOLDER, e.getMessage());
+                if (e instanceof DropIn.Lacking || e instanceof DropGet.Offline) OpenHouseMod.LOG.info("mods/{}: {}", DropIn.FOLDER, e.getMessage());
                 else OpenHouseMod.LOG.warn("couldn't get mods/{} ready", DropIn.FOLDER, e);
                 if (e instanceof DropIn.Lacking) lack = (DropIn.Lacking) e;
+                if (e instanceof DropGet.Offline) lack = need;
                 err = e.getMessage() == null ? e.toString() : e.getMessage();
             } finally { getting = false; }
         }, "OpenHouse mod translation");

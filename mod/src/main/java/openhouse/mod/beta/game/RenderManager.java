@@ -57,7 +57,7 @@ public class RenderManager {
     public Render getEntityRenderObject(Entity e) { return getEntityClassRenderObject(e.getClass()); }
     public void renderEntity(Entity e, float pt) { EntityRendererDispatcher.instance.renderEntity(GLRenderer.getTessellator(), e, pt); }
     public void renderEntityWithPosYaw(Entity e, double x, double y, double z, float yaw, float pt) {
-        if (e instanceof net.minecraft.core.entity.player.Player) y -= openhouse.mod.beta.SEntity.get_yOffset(e);
+        if (!openhouse.mod.beta.SEye.OLD && e instanceof net.minecraft.core.entity.player.Player) y -= openhouse.mod.beta.SEntity.get_yOffset(e);
         if (e != null) EntityRendererDispatcher.instance.renderEntityWithPosYaw(GLRenderer.getTessellator(), e, x, y, z, yaw, pt);
     }
     public void method_1916(World w) { worldObj = w; }

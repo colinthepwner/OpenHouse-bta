@@ -19,9 +19,12 @@ public abstract class UuidCacheMixin {
         } catch (Throwable t) { return og.call(name); }
         String had = name == null ? null : p.getProperty(name.toLowerCase(java.util.Locale.ROOT));
         if (had == null) {
-            UUID u = og.call(name);
-            save(f, name, u);
-            return u;
+            UUID[] got = new UUID[1];
+            Thread ask = new Thread(() -> { try { got[0] = og.call(name); save(f, name, got[0]); } catch (Throwable ignored) { } }, "OpenHouse uuid");
+            ask.setDaemon(true);
+            ask.start();
+            try { ask.join(8000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            return got[0];
         }
         Thread side = new Thread(() -> { try { save(f, name, og.call(name)); } catch (Throwable ignored) { } }, "OpenHouse uuid refresh");
         side.setDaemon(true);
@@ -35,7 +38,8 @@ public abstract class UuidCacheMixin {
             java.util.Properties p = new java.util.Properties();
             if (f.isFile()) try (java.io.InputStream in = new java.io.FileInputStream(f)) { p.load(in); }
             String v = u == null ? "-" : u.toString();
-            if (v.equals(p.getProperty(name.toLowerCase(java.util.Locale.ROOT)))) return;
+            String was = p.getProperty(name.toLowerCase(java.util.Locale.ROOT));
+            if (v.equals(was) || u == null && was != null) return;
             p.setProperty(name.toLowerCase(java.util.Locale.ROOT), v);
             f.getParentFile().mkdirs();
             try (java.io.OutputStream out = new java.io.FileOutputStream(f)) { p.store(out, null); }

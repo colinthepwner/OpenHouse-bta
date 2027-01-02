@@ -296,17 +296,8 @@ public final class Live {
         return o.toByteArray();
     }
     static byte[] maven(String url) throws IOException {
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "openhouse-rube");
-        if (c.getResponseCode() != 200) throw new IOException("Maven Central answered " + c.getResponseCode() + " for " + url.substring(url.lastIndexOf('/') + 1));
-        try (InputStream in = c.getInputStream()) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) { if (o.size() + n > 16 << 20) throw new IOException("too big"); o.write(buf, 0, n); }
-            return o.toByteArray();
-        }
+        try { return Small.get(url, 16 << 20, "openhouse-rube", 60000); }
+        catch (Small.No e) { throw new IOException("Maven Central answered " + e.code + " for " + url.substring(url.lastIndexOf('/') + 1)); }
     }
     static String sha1(byte[] b) {
         try {

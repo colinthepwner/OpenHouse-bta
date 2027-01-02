@@ -9,6 +9,7 @@ import net.minecraft.core.player.inventory.container.ContainerInventory;
 import net.minecraft.core.player.inventory.container.ContainerResult;
 import net.minecraft.core.player.inventory.menu.MenuAbstract;
 import net.minecraft.core.player.inventory.menu.MenuInventory;
+import net.minecraft.core.player.inventory.menu.MenuInventoryCreative;
 import net.minecraft.core.player.inventory.slot.Slot;
 import openhouse.mod.beta.game.Container;
 import openhouse.mod.beta.game.IInventory;
@@ -58,10 +59,25 @@ public final class SMenu {
     public static boolean get_isSinglePlayer(MenuInventory m) { return m.inventory.player.world == null || !m.inventory.player.world.isClientSide; }
 
     private static final Own<Player, MenuInventory> his = new Own<>();
-    public static void his(Player p, MenuInventory m) { his.put(p, m); }
+
+    public static MenuAbstract seen(MenuAbstract m) { return m instanceof CreativeBag ? ((CreativeBag) m).his : m; }
+    public static MenuAbstract real(Player p, MenuAbstract m) { return p != null && p.inventoryMenu instanceof CreativeBag && ((CreativeBag) p.inventoryMenu).his == m ? p.inventoryMenu : m; }
+    public static void his(Player p, MenuInventory m) {
+        MenuAbstract was = p.inventoryMenu;
+        if (real(p, m) == was) return;
+        if (m instanceof MenuInventoryCreative) { p.inventoryMenu = m; return; }
+        his.put(p, m);
+        if (!(was instanceof MenuInventoryCreative)) { p.inventoryMenu = m; return; }
+        p.inventoryMenu = new CreativeBag(p.inventory, m);
+        get_field_2736(p.inventoryMenu).addAll(get_field_2736(was));
+        if (p.containerMenu == was) p.containerMenu = p.inventoryMenu;
+    }
     public static MenuInventory his(MenuInventory bta, Player p) {
-        MenuInventory m = p == null || bta.getClass() != MenuInventory.class ? null : his.get(p);
+        MenuInventory m = p == null ? null : his.get(p);
         if (m == null) return bta;
+        if (bta.getClass() == MenuInventoryCreative.class) return new CreativeBag(bta.inventory, m);
+        if (bta.getClass() != MenuInventory.class) return bta;
+        CreativeBag.back(m);
         if (p instanceof ContainerListener) get_field_2736(m).remove(p);
         return m;
     }

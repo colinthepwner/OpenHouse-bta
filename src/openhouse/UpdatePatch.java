@@ -4,8 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -53,25 +51,10 @@ final class UpdatePatch {
     }
 
     static byte[] range(String url, long from, long to, java.util.concurrent.atomic.AtomicLong got, long total, Update.Progress p, String[] where) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(6000);
-        c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "OpenHouse/" + Version.VERSION);
-        c.setRequestProperty("Range", "bytes=" + from + "-" + (to - 1));
-        c.setInstanceFollowRedirects(true);
-        if (c.getResponseCode() != 206) throw new IOException("no ranges there (HTTP " + c.getResponseCode() + ")");
-        if (where != null) where[0] = c.getURL().toString();
-        byte[] b = new byte[(int) (to - from)];
-        try (InputStream in = c.getInputStream()) {
-            int at = 0;
-            while (at < b.length) {
-                int n = in.read(b, at, Math.min(b.length - at, 16384));
-                if (n <= 0) throw new IOException("the download stopped short");
-                at += n;
-                if (got != null) { long g = got.addAndGet(n); if (p != null && total > 0) p.at(g, total); }
-            }
-            in.read();
-        }
+        byte[] b = openhouse.vt.Small.range(url, from, to, -1, "OpenHouse/" + Version.VERSION, 60000, where, n -> {
+            if (got != null) { long g = got.addAndGet(n); if (p != null && total > 0) p.at(g, total); }
+        });
+        if (b.length != to - from) throw new IOException("the download stopped short");
         return b;
     }
 

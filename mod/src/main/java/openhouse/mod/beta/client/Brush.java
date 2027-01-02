@@ -89,6 +89,8 @@ public final class Brush {
 
     public static void renderer(String what, Object r, Job j) {
         if (deep > 0) { guard(what + r.getClass().getName(), j); return; }
+
+        if (openhouse.mod.beta.game.Minecraft.theMinecraft.field_2806 != net.minecraft.client.Minecraft.getMinecraft().thePlayer) ClientGuis.fields();
         Pages.on = -1;
         draw(what, r, j);
     }

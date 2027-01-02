@@ -129,7 +129,7 @@ final class BetaJarCode {
         if (hunks.isEmpty()) return;
         j.want += hunks.size();
         String no = v.name == null ? "bta has no method like it" : hs == null || hs.size() != v.n ? "this bta's isn't the one it was lined up with" : null;
-        if (v.name == null && j.ours(c, n, heir, nice)) { j.done += hunks.size(); return; }
+        if (v.name == null && (j.ours(c, n, heir, nice) || j.drops(c, n, heir))) { j.done += hunks.size(); return; }
         if (no == null && !v.cls.equals(heir)) {
 
             if (!stat && !ctor && (v.key.length <= 6 || hunks.get(0)[2] == 0 && hunks.get(0)[3] == v.key.length) && BetaIn.sub(heir, v.cls)) { if (j.override(c, j.mirror.get(c.name), n, heir, c.name)) { j.want--; j.done += hunks.size() - 1; } else j.want += -1; return; }

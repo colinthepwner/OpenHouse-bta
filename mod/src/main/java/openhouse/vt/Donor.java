@@ -4,12 +4,9 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -174,22 +171,9 @@ public final class Donor {
         }
     }
     static byte[] get(String url, int cap) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "openhouse-rube");
-        int code = c.getResponseCode();
-        if (code == 404) return null;
-        if (code != 200) throw new IOException("Modrinth answered " + code);
-        try (InputStream in = c.getInputStream()) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] buf = new byte[65536];
-            for (int n; (n = in.read(buf)) > 0; ) {
-                if (o.size() + n > cap) throw new IOException("that file is bigger than a library mod should be");
-                o.write(buf, 0, n);
-            }
-            return o.toByteArray();
-        }
+        try { return Small.get(url, cap, "openhouse-rube", 60000); }
+        catch (Small.Big e) { throw new IOException("that file is bigger than a library mod should be"); }
+        catch (Small.No e) { if (e.code == 404) return null; throw new IOException("Modrinth answered " + e.code); }
     }
     static byte[] digest(byte[] b, String alg) throws IOException {
         try { return MessageDigest.getInstance(alg).digest(b); } catch (java.security.NoSuchAlgorithmException e) { throw new IOException(e); }

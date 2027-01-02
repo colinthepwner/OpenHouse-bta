@@ -1,10 +1,8 @@
 package openhouse.vt;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -160,31 +158,14 @@ public final class Parts implements Live.Src {
         return r;
     }
 
+    public static void whole(HttpURLConnection c, long got) throws IOException {
+        if (got < c.getContentLengthLong()) throw new IOException("the connection dropped");
+    }
+
     byte[] range(long a, long b, long len) throws IOException {
-        IOException last = null;
-        for (int tries = 0; tries < 3; tries++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            try {
-                c.setConnectTimeout(15000);
-                c.setReadTimeout(30000);
-                c.setRequestProperty("Range", "bytes=" + a + "-" + b);
-                c.setRequestProperty("User-Agent", "OpenHouse");
-                if (c.getResponseCode() != 206) throw new IOException("no ranged reads here (" + c.getResponseCode() + ")");
-                String cr = c.getHeaderField("Content-Range");
-                if (len >= 0 && (cr == null || !cr.endsWith("/" + len))) throw new IOException("BTA 8.0.1's client jar changed size (" + cr + ")");
-                try (InputStream in = c.getInputStream()) {
-                    ByteArrayOutputStream o = new ByteArrayOutputStream((int) Math.min(b - a + 1, 16 << 20));
-                    in.transferTo(o);
-                    return o.toByteArray();
-                }
-            } catch (IOException e) {
-                last = e;
-                if (e.getMessage() != null && (e.getMessage().startsWith("no ranged") || e.getMessage().contains("changed size"))) throw e;
-            } finally {
-                c.disconnect();
-            }
-        }
-        throw last;
+        try { return Small.range(url, a, b + 1, len, "OpenHouse", 60000, null, null); }
+        catch (Small.No e) { throw new IOException("no ranged reads here (" + e.code + ")"); }
+        catch (Small.Moved e) { throw new IOException("BTA 8.0.1's client jar: " + e.getMessage()); }
     }
 
     static int u16(byte[] b, int o) { return b[o] & 0xFF | (b[o + 1] & 0xFF) << 8; }

@@ -469,12 +469,25 @@ final class BetaJar {
         return true;
     }
 
+    boolean drops(ClassNode c, MethodNode x, String heir) {
+        String n = x.name + x.desc;
+        if (heir == null || !n.equals("j()I") && !n.equals("q()V") || (x.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) return false;
+        if (heir.equals(MOB) || !BetaIn.sub(heir, MOB) || !plain(c.name)) return false;
+        ClassNode m = mirror.get(c.name);
+        String to = "drop$" + x.name;
+        m.methods.add(copy(c, x, to, front(c.name, x.desc)));
+        b.drops.add((x.name.equals("j") ? "item " : "all ") + m.name + " " + to + " " + heir);
+        return true;
+    }
+    private static final String MOB = "net/minecraft/core/entity/Mob";
+
     boolean override(ClassNode c, ClassNode m, MethodNode x, String heir, String p) {
         if (p == null || (x.access & Opcodes.ACC_ABSTRACT) != 0) return false;
         V v = at(p, x.name, x.desc);
         String nice = mcp(c.name) + "." + BetaIn.M.getOrDefault(p + " " + x.name + " " + x.desc, x.name);
         want++;
         if (heir == null) { fail(nice, "no class for it here"); return false; }
+        if ((v == null || v.name == null) && drops(c, x, heir)) { done++; return true; }
         if (v == null || v.name == null) { fail(nice, "bta has no such method to override"); return false; }
         MethodNode up = BetaIn.method(heir, v.name, v.desc);
         if (up == null || (up.access & (Opcodes.ACC_FINAL | Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) != 0) { fail(nice, "bta doesn't let anyone override it"); return false; }

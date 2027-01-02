@@ -278,7 +278,7 @@ public final class ModUpdates {
         else if (code == 404) return null;
         else if (code != 200) throw new IOException("HTTP " + code);
         else {
-            try (InputStream in = c.getInputStream()) { text = new String(Update.readAll(in, 4 << 20), StandardCharsets.UTF_8); }
+            try (InputStream in = c.getInputStream()) { byte[] b = Update.readAll(in, 4 << 20); Rtc.whole(c, b.length); text = new String(b, StandardCharsets.UTF_8); }
             String et = c.getHeaderField("ETag");
             cache.mkdirs();
             Files.write(body.toPath(), text.getBytes(StandardCharsets.UTF_8));

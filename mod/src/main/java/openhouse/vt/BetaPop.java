@@ -30,11 +30,25 @@ final class BetaPop {
         c.accept(new ClassRemapper(n, new SimpleRemapper(c.name, name(b, c))));
         if (!what.equals("hell")) {
             int left = 0;
+            if (what.equals("nether")) ground(b, n);
             for (MethodNode m : n.methods) if (m.name.equals("a") && m.desc.equals("(Lcl;II)V")) left = strip(b, m);
             if (left == 0) return;
         }
         b.mine.put(n.name, n);
         b.pops.add(what + " " + n.name);
+    }
+
+    private static void ground(BetaIn b, ClassNode n) {
+        boolean his = false;
+        for (MethodNode m : n.methods) if (m.name.equals("b") && m.desc.equals("(II[B)V")) for (AbstractInsnNode i : m.instructions) his |= own(b, i);
+        if (!his) return;
+        MethodNode g = new MethodNode(Opcodes.ACC_PUBLIC, "ground$", "(II[B)V", null, null);
+        g.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0)); g.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1)); g.instructions.add(new VarInsnNode(Opcodes.ILOAD, 2)); g.instructions.add(new VarInsnNode(Opcodes.ALOAD, 3));
+        g.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, n.name, "b", "(II[B)V", false)); g.instructions.add(new InsnNode(Opcodes.RETURN));
+        g.maxStack = 4; g.maxLocals = 4;
+        n.methods.add(g);
+        b.mine.put(n.name, n);
+        b.pops.add("ground " + n.name);
     }
 
     private static int strip(BetaIn b, MethodNode m) {

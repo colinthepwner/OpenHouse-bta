@@ -277,7 +277,7 @@ final class DropIn {
         }
     }
 
-    static File sit_file() { return new File(OpenHouseMod.dataDir(), "left-out.properties"); }
+    static File sit_file() { return new File(OpenHouseMod.dataDir(), "left-out-2.properties"); }
     static void cant_find(File jar, String name, java.util.Collection<String> ids) {
         java.util.Properties p = SortPre.load(sit_file());
         p.setProperty(jar.getName() + "|" + jar.length(), (name == null ? jar.getName() : name) + "\n" + String.join("\n", ids));

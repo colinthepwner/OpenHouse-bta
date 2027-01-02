@@ -82,12 +82,12 @@ public final class SEntity {
         if (p != null && i != null) p.displayContainerScreen(STileEntity.as_container(i));
     }
 
-    public static net.minecraft.core.player.inventory.menu.MenuAbstract get_craftingInventory(Player p) { return p.containerMenu; }
+    public static net.minecraft.core.player.inventory.menu.MenuAbstract get_craftingInventory(Player p) { return SMenu.seen(p.containerMenu); }
 
     public static void set_inventory(Player p, net.minecraft.core.player.inventory.container.ContainerInventory i) { if (i != null && p.inventory != i) Priv.put(Player.class, "inventory", p, i); }
-    public static void set_craftingInventory(Player p, net.minecraft.core.player.inventory.menu.MenuAbstract m) { p.containerMenu = m; }
-    public static net.minecraft.core.player.inventory.menu.MenuAbstract get_inventorySlots(Player p) { return p.inventoryMenu; }
-    public static void set_inventorySlots(Player p, net.minecraft.core.player.inventory.menu.MenuAbstract m) { if (m instanceof net.minecraft.core.player.inventory.menu.MenuInventory) { p.inventoryMenu = m; SMenu.his(p, (net.minecraft.core.player.inventory.menu.MenuInventory) m); } }
+    public static void set_craftingInventory(Player p, net.minecraft.core.player.inventory.menu.MenuAbstract m) { p.containerMenu = SMenu.real(p, m); }
+    public static net.minecraft.core.player.inventory.menu.MenuAbstract get_inventorySlots(Player p) { return SMenu.seen(p.inventoryMenu); }
+    public static void set_inventorySlots(Player p, net.minecraft.core.player.inventory.menu.MenuAbstract m) { if (m instanceof net.minecraft.core.player.inventory.menu.MenuInventory) SMenu.his(p, (net.minecraft.core.player.inventory.menu.MenuInventory) m); }
     public static void closeScreen(Player p) { Guis.open(p, null); }
     public static void displayWorkbenchGUI(Player p, int x, int y, int z) { p.displayWorkbenchScreen(new net.minecraft.core.world.pos.TilePos(x, y, z)); }
     public static void displayGUIFurnace(Player p, net.minecraft.core.block.entity.TileEntityFurnace t) { p.displayFurnaceScreen(t); }
@@ -144,6 +144,8 @@ public final class SEntity {
     }
 
     public static int getDropItemId(Mob m) {
+        int his = openhouse.mod.beta.jar.Drops.item(m);
+        if (his >= 0) return his;
         for (net.minecraft.core.WeightedRandomLootObject o : m.mobDrops) if (o.getDefinedItemStack() != null) return o.getDefinedItemStack().itemID;
         return 0;
     }

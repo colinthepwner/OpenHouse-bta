@@ -6,4 +6,6 @@ public interface GuiHost {
     void slot_key(char c, int key);
     void draw_slots(int x, int y, float pt);
     void draw_held(int x, int y, float pt);
+
+    default boolean has_back() { return false; }
 }

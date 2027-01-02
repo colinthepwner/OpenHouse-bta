@@ -11,7 +11,7 @@ public abstract class GuiContainer extends GuiScreen {
     public int ySize = 166;
     public MenuAbstract inventorySlots;
 
-    public GuiContainer(MenuAbstract m) { inventorySlots = m; }
+    public GuiContainer(MenuAbstract m) { net.minecraft.client.Minecraft g = net.minecraft.client.Minecraft.getMinecraft(); inventorySlots = openhouse.mod.beta.SMenu.real(g == null ? null : g.thePlayer, m); }
 
     @Override public void initGui() {
         super.initGui();

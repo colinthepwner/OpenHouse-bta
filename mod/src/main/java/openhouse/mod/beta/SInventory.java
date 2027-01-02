@@ -33,20 +33,23 @@ public final class SInventory {
     public static void setItemStack(ContainerInventory i, ItemStack s) { i.setHeldItemStack(s); }
     public static float getStrVsBlock(ContainerInventory i, openhouse.mod.beta.game.Block b) { return b == null || b.block == null || i.player == null ? 1.0F : i.player.getCurrentPlayerStrVsBlock(b.block); }
     public static boolean canHarvestBlock(ContainerInventory i, openhouse.mod.beta.game.Block b) { return b != null && b.block != null && i.player != null && i.player.canHarvestBlock(b.block); }
-    private static int slot(int n) { return n >= 36 && n < 40 ? 75 - n : n; }
+
+    private static int at(ContainerInventory i, int k) { return SEye.OLD ? k : i.armorInventory.length - 1 - k; }
+    private static int slot(int n) { return !SEye.OLD && n >= 36 && n < 40 ? 75 - n : n; }
     public static int slot(Object c, int n) { return c instanceof ContainerInventory ? slot(n) : n; }
-    public static ItemStack armorItemInSlot(ContainerInventory i, int n) { return n >= 0 && n < i.armorInventory.length ? i.armorInventory[i.armorInventory.length - 1 - n] : null; }
+    public static ItemStack armorItemInSlot(ContainerInventory i, int n) { return n >= 0 && n < i.armorInventory.length ? i.armorInventory[at(i, n)] : null; }
 
     private static final java.util.Map<ContainerInventory, ItemStack[]> worn = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private static final java.util.Map<Object[], java.lang.ref.WeakReference<ContainerInventory>> whose = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     public static ItemStack[] get_armorInventory(ContainerInventory i) {
+        if (SEye.OLD) return i.armorInventory;
         ItemStack[] a = worn.get(i);
         int n = i.armorInventory.length;
         if (a == null) { worn.put(i, a = new ItemStack[n]); whose.put(a, new java.lang.ref.WeakReference<>(i)); }
         for (int k = 0; k < n; k++) a[k] = i.armorInventory[n - 1 - k];
         return a;
     }
-    public static void set_armorInventory(ContainerInventory i, ItemStack[] a) { for (int k = 0, n = i.armorInventory.length; k < n; k++) i.armorInventory[n - 1 - k] = k < a.length ? a[k] : null; }
+    public static void set_armorInventory(ContainerInventory i, ItemStack[] a) { for (int k = 0, n = i.armorInventory.length; k < n; k++) i.armorInventory[at(i, k)] = k < a.length ? a[k] : null; }
     public static void store(Object[] a, int k, Object v) {
         a[k] = v;
         java.lang.ref.WeakReference<ContainerInventory> w = whose.get(a);

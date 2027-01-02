@@ -377,6 +377,7 @@ public final class Update {
     static void whole(Release r, File part, Progress p) throws IOException {
         MessageDigest md;
         try { md = MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IOException(e.toString()); }
+        if (r.size > 0 && pieces(r, part, p, md)) return;
         HttpURLConnection c = open(r.url, null);
         long total = r.size > 0 ? r.size : c.getContentLengthLong(), got = 0;
         try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
@@ -390,6 +391,36 @@ public final class Update {
                 if (got > (64L << 20)) throw new IOException("the download is far too big");
             }
         }
+        right(r, part, got, md);
+    }
+
+    private static boolean pieces(Release r, File part, Progress p, MessageDigest md) throws IOException {
+        if (r.size > (64L << 20)) throw new IOException("the download is far too big");
+        String[] where = { r.url };
+        long[] got = { 0 };
+        try (OutputStream out = new FileOutputStream(part)) {
+            for (long at = 0; at < r.size; ) {
+                long to = Math.min(r.size, at + (4 << 20));
+                java.util.function.LongConsumer on = n -> { got[0] += n; if (p != null) p.at(Math.min(got[0], r.size), r.size); };
+                byte[] b;
+                try { b = openhouse.vt.Small.range(where[0], at, to, r.size, "OpenHouse/" + Version.VERSION, 60000, where, on); }
+                catch (openhouse.vt.Small.No e) {
+                    if (at == 0) return false;
+
+                    got[0] = at;
+                    b = openhouse.vt.Small.range(r.url, at, to, r.size, "OpenHouse/" + Version.VERSION, 60000, where, on);
+                }
+                if (b.length != to - at) throw new IOException("the download stopped short");
+                out.write(b);
+                md.update(b);
+                at = to;
+            }
+        }
+        right(r, part, r.size, md);
+        return true;
+    }
+
+    private static void right(Release r, File part, long got, MessageDigest md) throws IOException {
         StringBuilder hex = new StringBuilder();
         for (byte b : md.digest()) hex.append(String.format("%02x", b & 0xff));
         if ((r.size > 0 && got != r.size) || (r.sha256 != null && !hex.toString().equals(r.sha256))) {

@@ -129,6 +129,7 @@ public final class Boot {
             if (bad > 0) BROKE.put(id, good > 0);
             openhouse.mod.beta.Turns.load(id, cl, ModLoader.mods());
             openhouse.mod.beta.Pops.load(id, cl);
+            openhouse.mod.beta.jar.Drops.load(id, cl);
             openhouse.mod.beta.jar.JarRun.late(id);
             openhouse.mod.beta.Mobs.load(id, cl);
             openhouse.mod.beta.Seen.load(id, cl);

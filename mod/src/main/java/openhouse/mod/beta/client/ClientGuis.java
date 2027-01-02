@@ -83,12 +83,19 @@ public final class ClientGuis {
     }
     static void show(GuiScreen g) {
         if (g instanceof GuiContainer && ((GuiContainer) g).inventorySlots == null) { Beta.log(g.getClass().getName() + " has no container, not opened"); return; }
+
+        if (g instanceof GuiContainer && BetaCreativeScreen.is((GuiContainer) g) && !BetaCreativeScreen.fits((GuiContainer) g) && mc().currentScreen instanceof net.minecraft.client.gui.container.ScreenInventoryCreative) {
+            if (wide.add(g.getClass().getName())) Beta.log(g.getClass().getName() + " is too big to sit beside the creative list, that stays");
+            return;
+        }
         mc().displayScreen(host(g));
         seen();
     }
+    static final java.util.Set<String> wide = new java.util.HashSet<>();
     static Screen host(GuiScreen g) {
         if (!(g instanceof GuiContainer)) return new BetaScreen(g);
         GuiContainer c = (GuiContainer) g;
+        if (BetaCreativeScreen.is(c) && BetaCreativeScreen.fits(c)) return c.host instanceof BetaCreativeScreen ? (BetaCreativeScreen) c.host : new BetaCreativeScreen(c);
         return c.host instanceof BetaContainerScreen ? (BetaContainerScreen) c.host : new BetaContainerScreen(c);
     }
 

@@ -5,6 +5,7 @@ import net.minecraft.client.option.GameSettings;
 import net.minecraft.client.render.renderer.GLRenderer;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.player.inventory.slot.Slot;
+import net.minecraft.core.player.inventory.slot.SlotCreative;
 import openhouse.mod.beta.GuiHost;
 import openhouse.mod.beta.game.GuiContainer;
 import openhouse.mod.beta.game.GuiScreen;
@@ -23,6 +24,7 @@ public class BetaContainerScreen extends ScreenContainerAbstract implements Beta
 
     @Override public void init() {
         size();
+        bag |= mc.thePlayer != null && mc.thePlayer.inventoryMenu == gui.inventorySlots;
         super.init();
         Beta_.run(this, "init", () -> gui.setWorldAndResolution(Minecraft.theMinecraft, width, height));
         ClientGuis.sized(gui);
@@ -31,7 +33,11 @@ public class BetaContainerScreen extends ScreenContainerAbstract implements Beta
     @Override protected void drawGuiContainerBackgroundLayer(float pt) { }
     @Override public void render(int x, int y, float pt) { size(); Beta_.run(this, "draw", () -> gui.drawScreen(x, y, pt)); }
     @Override public void updateEvents() { Beta_.run(this, "input", gui::handleInput); }
-    @Override public void tick() { Beta_.run(this, "tick", gui::updateScreen); }
+
+    @Override public boolean getIsMouseOverSlot(Slot s, int x, int y) { return !(s instanceof SlotCreative) && super.getIsMouseOverSlot(s, x, y); }
+
+    boolean bag;
+    @Override public void tick() { if (bag && mc.thePlayer != null && mc.thePlayer.inventoryMenu != gui.inventorySlots) { mc.displayScreen(null); return; } Beta_.run(this, "tick", gui::updateScreen); }
     @Override public void removed() { Keyboard.enableRepeatEvents(false); Beta_.run(this, "close", gui::onGuiClosed); ClientGuis.gone(gui); super.removed(); }
     @Override public void mouseClicked(int x, int y, int b) { ClientGuis.mouse_at(gui, x, y, b, true); Beta_.run(this, "input", () -> gui.mouseClicked(x, y, b)); }
     @Override public void mouseReleased(int x, int y, int b) { ClientGuis.mouse_at(gui, x, y, b, false); Beta_.run(this, "input", () -> gui.mouseMovedOrUp(x, y, b)); }
@@ -50,6 +56,7 @@ public class BetaContainerScreen extends ScreenContainerAbstract implements Beta
         GLRenderer.pushFrame();
         GLRenderer.modelM4f().translate((width - xSize) / 2, (height - ySize) / 2, 0F);
         for (Slot s : inventorySlots.slots) {
+            if (s instanceof SlotCreative) continue;
             boolean on = getIsMouseOverSlot(s, mx, my);
             if (!itemDragHandler.isSlotDragged(s)) itemElement.render(s.getItemStack(), s.x, s.y, on, s);
             if (on) over = s;
