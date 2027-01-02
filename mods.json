@@ -178,5 +178,5 @@
 {"name": "WW2 Guns", "version": "v3", "game": "Beta 1.7.3", "creator": "jamioflan", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"blocks": 1, "items": 1, "mobs": 0, "textures": 38, "sounds": 30, "classes": 8}},
 {"name": "Zan's Minimap", "version": "0.10.5", "game": "Beta 1.7.3", "creator": "", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"textures": 6, "sounds": 0, "classes": 5}},
 {"name": "Zeppelin", "version": "0.13", "game": "Beta 1.7.3", "creator": "blakmajik", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"blocks": 1, "items": 1, "mobs": 0, "textures": 3, "sounds": 0, "classes": 21}},
-{"name": "Emerald Tools & Ore", "version": "4", "game": "Beta 1.7.3", "creator": "", "icon": "", "status": "partly", "note": "ruby ore drops the wrong item", "needs": "", "link": "", "contents": {"blocks": 3, "items": 30, "mobs": 0, "textures": 33, "sounds": 0, "classes": 16}}
+{"name": "Emerald Tools & Ore", "version": "4", "game": "Beta 1.7.3", "creator": "", "icon": "", "status": "works", "note": "", "needs": "", "link": "", "contents": {"blocks": 3, "items": 30, "mobs": 0, "textures": 33, "sounds": 0, "classes": 16}}
 ]
